@@ -128,9 +128,14 @@ Aquí, el mapa y las reglas.
   (unos 10 minutos; en una ventana, 38); `--solo=M3,E2`, solo esas; `--ventanas 1`, entera en una. Lo que cae lo repite sin carga y,
   si pasa, lo dice. Sale con 0 solo si están todas y en verde. Su prueba, sin red: `node tests/bateria.mjs`, antes de cada PR que
   toque `tools/bateria.mjs` o el corredor de `tests/regresion.js`.
+- Qué Chrome (D-898): el de pruebas de Google (`chrome-headless-shell`) más nuevo de `~/.cache/puppeteer/`, que no asoma en el Dock; si no
+  está, Google Chrome (su icono salta cada vez que arranca), y lo dice. Un guion que lance su propio Chrome sin ventana, con el de
+  `node tools/bateria.mjs --cual`. Nunca dentro de Documentos, Escritorio o Descargas: macOS pregunta y sus páginas no arrancan. Cómo
+  bajarlo (con el OK de Kevin) y ponerlo al día, en la cabecera de `tools/bateria.mjs`.
 - Cada fallo corregido suma su prueba en `tests/regresion.js`.
 - Lo propio de Safari se prueba en WebKit con el arnés `wk2` (`.claude/rediseno/mesa-60/scripts/lote-2/`, fuera de git): un WKWebView con
-  su propio almacén que pasa `tests/regresion.html?auto&solo=…`, con ratón de verdad y capturas (YB3). Safari solo lee
+  su propio almacén que pasa `tests/regresion.html?auto&solo=…`, con ratón de verdad y capturas (YB3). Su ventana no se ve ni se pone
+  delante y la página se cree con foco, como en el Safari de delante (para verla, `WK_VISIBLE=1`). Safari solo lee
   `-webkit-user-select` (D-456): cada `user-select` lleva su gemelo (YB1). `MESA.fotosRotas()` dice qué foto está en gris y cuál (D-457).
 - `tools/zernio.mjs resumen` tiene su prueba aparte, sin red ni clave de verdad: `node tests/zernio-resumen.mjs`.
   Desde D-718 prueba también las demás órdenes, por la v2 y por la reserva (JM9 a JM13).

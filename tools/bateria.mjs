@@ -10,6 +10,16 @@
 //   --tiempos          tras una pasada entera en verde, apunta lo que tardó cada prueba en tests/bateria-tiempos.json
 //   --raiz <carpeta>   otra copia del repo · --salida <archivo.json>   dónde dejar el resultado entero
 //   --tope <min>       cuánto esperar a cada ventana (60) · --chrome <ruta>   otro Chrome (o la variable CHROME)
+//   --cual             dice qué Chrome usaría y sale, para los guiones que lanzan el suyo
+//
+// Qué Chrome (D-898): el que se pida; si no, el Chrome de pruebas de Google (`chrome-headless-shell`, de «Chrome for Testing») más
+// nuevo que haya en ~/.cache/puppeteer/ (o en PUPPETEER_CACHE_DIR), que no es una app: macOS no lo pone en el Dock ni un instante;
+// si no está, Google Chrome, cuyo icono salta en el Dock cada vez que arranca. El de pruebas, nunca dentro de Documentos, Escritorio
+// o Descargas: macOS pregunta si puede leer esa carpeta y, hasta que se contesta, sus páginas no arrancan. No se pone al día solo:
+// cuando Google Chrome le saca una versión mayor, la orden lo dice. Se baja a mano, una vez y con el OK de Kevin, de
+// https://storage.googleapis.com/chrome-for-testing-public/<versión>/mac-arm64/chrome-headless-shell-mac-arm64.zip (la versión
+// estable, en https://googlechromelabs.github.io/chrome-for-testing/) y se descomprime en
+// ~/.cache/puppeteer/chrome-headless-shell/mac_arm-<versión>/ (donde lo deja Puppeteer).
 //
 // El reparto: trozos seguidos, en el orden de siempre y cortados solo entre familias (M, E, JW…), para que cada prueba lleve
 // delante las mismas de su familia que en la pasada entera. Lo que cae se repite después, sin carga, con las de su familia que van
@@ -25,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CACHE = () => process.env.PUPPETEER_CACHE_DIR || path.join(os.homedir(), '.cache', 'puppeteer');
 const AQUI = fileURLToPath(import.meta.url);
 
 export const familia = id => (/^[A-Za-z]+/.exec(id) || [id])[0];
@@ -164,9 +175,51 @@ export function servidor(raiz) {
   });
 }
 
+// El Chrome de pruebas más nuevo de una caché como la de Puppeteer (D-898):
+// <caché>/chrome-headless-shell/<plataforma>-<versión>/chrome-headless-shell-<plataforma>/chrome-headless-shell
+const versionDe = d => { const m = /-(\d+(?:\.\d+)*)$/.exec(d); return m ? m[1].split('.').map(Number) : null; };
+const masNueva = (a, b) => { for (let k = 0; k < Math.max(a.length, b.length); k++) { const d = (b[k] || 0) - (a[k] || 0); if (d) return d; } return 0; };
+export function chromeDePruebas(cache = CACHE()) {
+  const base = path.join(cache, 'chrome-headless-shell');
+  let dirs = [];
+  try { dirs = fs.readdirSync(base); } catch (e) { return null; }
+  for (const d of dirs.filter(versionDe).sort((x, y) => masNueva(versionDe(x), versionDe(y)))) {
+    let dentro = [];
+    try { dentro = fs.readdirSync(path.join(base, d)); } catch (e) { continue; }
+    for (const s of dentro.filter(s => s.startsWith('chrome-headless-shell-')).sort()) {
+      for (const exe of ['chrome-headless-shell', 'chrome-headless-shell.exe']) {
+        const f = path.join(base, d, s, exe);
+        try { if (fs.statSync(f).isFile()) return f; } catch (e) { /* esa versión está a medias: la siguiente */ }
+      }
+    }
+  }
+  return null;
+}
+export const cualChrome = (pedido, cache) => pedido || chromeDePruebas(cache) || CHROME;
+const esApp = exe => /\.app\/Contents\/MacOS\//.test(exe);
+// En macOS, una app que arranca sin ventana asoma un instante en el Dock (nace como app normal y se esconde a los 40 ms).
+export const saltaEnElDock = (exe, plataforma = process.platform) => plataforma === 'darwin' && esApp(exe);
+// El Chrome de pruebas no se pone al día solo: va atrasado cuando Google Chrome le saca una versión mayor.
+export const versionDePruebas = exe => (/chrome-headless-shell[\\/][^\\/]*-(\d+(?:\.\d+)+)[\\/]/.exec(exe || '') || [])[1] || null;
+export const atrasado = (dePruebas, deGoogle) => { const a = /^(\d+)\./.exec(dePruebas || ''), b = /^(\d+)\./.exec(deGoogle || ''); return !!(a && b && +a[1] < +b[1]); };
+function versionDeGoogle() {                              // sin arrancarlo: las carpetas de sus versiones
+  try {
+    const vs = fs.readdirSync(path.join(path.dirname(path.dirname(CHROME)), 'Frameworks', 'Google Chrome Framework.framework', 'Versions')).filter(v => /^\d+(\.\d+)+$/.test(v));
+    return vs.sort((x, y) => masNueva(x.split('.').map(Number), y.split('.').map(Number)))[0] || null;
+  } catch (e) { return null; }
+}
+const real = f => { try { return fs.realpathSync(f); } catch (e) { return f; } };
+// En macOS, un programa suelto dentro de Documentos, Escritorio o Descargas hace que el sistema pregunte si puede leer esa
+// carpeta; hasta que alguien contesta, las páginas de ese Chrome no arrancan y la batería se queda esperando (29/12/2026).
+export function enCarpetaProtegida(exe, casa = os.homedir(), plataforma = process.platform) {
+  if (plataforma !== 'darwin' || esApp(exe)) return null;
+  const f = path.resolve(exe);
+  return ['Documents', 'Desktop', 'Downloads'].find(c => f.startsWith(path.join(casa, c) + path.sep)) || null;
+}
+
 export function opciones(argv) {
   const o = { ventanas: null, solo: [], raiz: path.resolve(path.dirname(AQUI), '..'), salida: null, tope: 60, repetir: true, tiempos: false,
-    chrome: process.env.CHROME || CHROME };
+    chrome: process.env.CHROME || null, cual: false };
   const a = [...argv];
   while (a.length) {
     let [k, v] = a.shift().split(/=(.*)/s);
@@ -183,9 +236,11 @@ export function opciones(argv) {
     else if (k === '--chrome') o.chrome = val();
     else if (k === '--sin-repetir') o.repetir = false;
     else if (k === '--tiempos') o.tiempos = true;
+    else if (k === '--cual') o.cual = true;
     else throw new Error('no conozco ' + k);
   }
   if (o.tiempos && o.solo.length) throw new Error('--tiempos va con la batería entera');
+  o.chrome = cualChrome(o.chrome);
   return o;
 }
 
@@ -254,10 +309,16 @@ const dura = s => (s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStar
 
 async function principal(argv) {
   const o = opciones(argv);
+  const miraChrome = () => {
+    if (!fs.existsSync(o.chrome)) throw new Error(`no encuentro Chrome en ${o.chrome} (--chrome <ruta> o la variable CHROME)`);
+    const protegida = enCarpetaProtegida(real(o.chrome), real(os.homedir()));
+    if (protegida) throw new Error(`ese Chrome está dentro de ${protegida}: macOS preguntaría si puede leer esa carpeta y, hasta que alguien conteste, sus páginas no arrancan. Muévelo a ~/.cache/puppeteer/chrome-headless-shell/`);
+  };
+  if (o.cual) { miraChrome(); console.log(o.chrome); return 0; }
   for (const d of ['mesa', 'portal', 'tests']) {
     if (!fs.existsSync(path.join(o.raiz, d)) || !fs.statSync(path.join(o.raiz, d)).isDirectory()) throw new Error(`no encuentro ${d}/ en ${o.raiz}`);
   }
-  if (!fs.existsSync(o.chrome)) throw new Error(`no encuentro Chrome en ${o.chrome} (--chrome <ruta> o la variable CHROME)`);
+  miraChrome();
   const ctx = { hijos: [], carpetas: [] };
   process.on('exit', () => {                             // solo lo que creó esta orden: sus Chrome y sus carpetas temporales
     for (const h of ctx.hijos) { try { h.kill(); } catch (e) { /* */ } }
@@ -323,8 +384,11 @@ async function principal(argv) {
     || Math.max(...paredes) > 1.4 * paredes.reduce((a, b) => a + b, 0) / paredes.length)) {
     L.push(`El reparto se ha quedado viejo (${sinTiempo} pruebas sin tiempo apuntado): pásala una vez con --tiempos.`);
   }
+  if (saltaEnElDock(o.chrome)) L.push('Con Google Chrome, su icono salta en el Dock cada vez que arranca; con el Chrome de pruebas, no (CLAUDE.md, «Probar»).');
+  const vp = versionDePruebas(o.chrome), vg = vp && versionDeGoogle();
+  if (atrasado(vp, vg)) L.push(`El Chrome de pruebas (${vp}) va por detrás de Google Chrome (${vg}): baja el nuevo (cómo, en la cabecera de tools/bateria.mjs).`);
   const salida = o.salida || path.join(os.tmpdir(), `mesa-bateria-${process.pid}.json`);
-  fs.writeFileSync(salida, JSON.stringify({ fecha: new Date().toISOString(), version, segundos: total,
+  fs.writeFileSync(salida, JSON.stringify({ fecha: new Date().toISOString(), version, segundos: total, chrome: o.chrome,
     ventanas: corridas.map(c => ({ de: c.ids[0], a: c.ids[c.ids.length - 1], pruebas: c.ids.length, segundos: c.pared, error: c.error || null })),
     repeticion: repe ? { pruebas: repe.ids, segundos: repe.pared, error: repe.error || null } : null, ...j }));
   L.push('Todo: ' + salida);

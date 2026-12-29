@@ -133,7 +133,8 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   almacén): trozos seguidos, cortados solo entre familias, con lo que tardó cada prueba (`tests/bateria-tiempos.json`; se pone al
   día con `--tiempos`). Comprueba que las pruebas de la página (`window.PRUEBAS`, de `tests/regresion.js`) son las repartidas y que
   al juntar está cada una, una sola vez; lo que cae lo repite sin carga con las de su familia que van delante. Sale con 0, con 1
-  (algo falla) o con 2 (no se pudo pasar entera). Su prueba: `tests/bateria.mjs`.
+  (algo falla) o con 2 (no se pudo pasar entera). Qué Chrome (D-898): el que se pida (`--chrome`, `CHROME`), el de pruebas más nuevo
+  de `~/.cache/puppeteer/` o Google Chrome; `--cual` lo dice y sale. Su prueba: `tests/bateria.mjs`.
 - `mesa.js` pesa unos 1,3 MB: busca con grep en vez de leerlo entero. Una función nueva grande va
   en su propio archivo, como `libre.js`.
 - El portal también en Fly.io (D-468), con su propia dirección (los fines de semana de partido bloquean las de Cloudflare): la app

@@ -747,6 +747,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-898 · 29/12 · La batería pasa con el Chrome de pruebas de Google (`chrome-headless-shell`, el más nuevo de `~/.cache/puppeteer/`), que no asoma en el Dock; si no está, con Google Chrome, y lo dice; nunca con uno suelto dentro de Documentos, Escritorio o Descargas…
 - D-899 · 29/12 · Las esperas de la batería: `hasta` nunca se rinde antes de 6 s (con `justo`, el plazo es lo que se prueba); nunca un `espera` corto con una afirmación detrás; y una prueba pasa sola: prepara lo suyo y no pulsa hasta que la Mesa acaba lo que tenía a medias…
 - D-900 · 30/12 · El calendario de «Reprogramar», «/fecha», «Más adelante» y el día clave de una campaña no se cierra solo en Safari: su hueco escondido lleva `overflow:clip`, que no se puede desplazar
+- D-901 · 30/12 · En el iPhone, un símbolo junto a «Caption» copia el caption elegido entero, con sus saltos de línea y sin el tono, y lo dice; solo en la página de la publicación y si hay uno elegido
 
 ## Sustituidas
 

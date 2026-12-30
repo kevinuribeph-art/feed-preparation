@@ -331,7 +331,7 @@
       igual(xsT(cn), 'Ideas para la apertura\nLlamar al local', 'el segundo ⌫ no borra la barra con su salto');
       igual(xsCaret(cn), 22, 'borrada, el cursor no queda al final de la línea de arriba');
       igual(xsMarcada(cn), [0, 0, false], 'borrada, sigue marcada');
-      naCmdZ(cn); await espera(60);
+      naCmdZ(cn); await hasta(() => xsT(cn) === T1 && xsCaret(cn) === 24, 3000, '⌘Z');
       igual(xsT(cn), T1, '⌘Z no devuelve la barra en un paso');
       igual(xsCaret(cn), 24, 'tras ⌘Z, el cursor no queda en la barra (o la deja elegida: lo que se escribiera la borraría)');
       igual(xsMarcada(cn), [1, 1, true], 'tras ⌘Z, la barra no está marcada');
@@ -371,7 +371,7 @@
       igual([cn.textContent, xsCaret(cn), xsMarcada(cn)], [T, 17, [1, 1, true]], 'Supr al final de la línea de encima no lleva a la barra');
       ok(naTecla(cn, 'Delete'), 'Supr en la barra es el del navegador'); await espera(40);
       igual([cn.textContent, xsCaret(cn)], ['Arriba del todo\nabajo', 16], 'Supr en la barra no la borra con el salto de debajo o el cursor no queda al principio de la línea de debajo');
-      naCmdZ(cn); await espera(60);
+      naCmdZ(cn); await hasta(() => cn.textContent === T && xsCaret(cn) === 17, 3000, '⌘Z');
       igual([cn.textContent, xsCaret(cn)], [T, 17], '⌘Z tras Supr no la devuelve con el cursor en ella');
       // un teclado sin teclas (lo que el iPhone a veces manda): igual
       cn._esc.poner(18); await espera(30);
@@ -435,7 +435,7 @@
         xsSeVe(el, xsColor(xsCapa(el), 'var(--pp-marca,var(--acc-ink))'), que);
         ok(naTecla(el, 'Backspace'), que + ': ⌫ en la barra es el del navegador'); await espera(40);
         igual([xsT(el), xsCaret(el)], ['Material\nluces', 8], que + ': el segundo ⌫');
-        naCmdZ(el); await espera(60);
+        naCmdZ(el); await hasta(() => xsT(el) === T && xsCaret(el) === 10, 3000, '⌘Z');
         igual([xsT(el), xsCaret(el)], [T, 10], que + ': ⌘Z');
       };
       await dos(await naDetalles(t), '«Detalles»');
@@ -464,8 +464,8 @@
         xsSeVe(cn, xsColor(md, W.getComputedStyle(md).getPropertyValue('--acc-ink').trim()), 'en el iPhone');
         ok(naTecla(cn, 'Backspace'), '⌫ en la barra es el del navegador'); await espera(40);
         igual([xsT(cn), xsCaret(cn), xsMarcada(cn)], ['Ideas para la apertura\nLlamar al local', 22, [0, 0, false]], 'el segundo ⌫');
-        clicCara('#movil .hoja [data-ed-a="cancelar"]'); await espera(450);
-        if (W.document.querySelector('#movil .hoja [data-desc="si"]')) { clicCara('#movil .hoja [data-desc="si"]'); await espera(450); }
+        clicCara('#movil .hoja [data-ed-a="cancelar"]'); await hasta(() => !W.document.querySelector('#movil .hoja') || W.document.querySelector('#movil .hoja [data-desc="si"]'), 3000, 'cerrada o su pregunta');
+        if (W.document.querySelector('#movil .hoja [data-desc="si"]')) { clicCara('#movil .hoja [data-desc="si"]'); await sinHoja(); }
       });
     } finally { await sinTareas(); }
   });
@@ -531,7 +531,7 @@
       };
       const t = await M.personal.tarea({ txt: 'XA27 tarea', fecha: '2026-10-03' }); await M.personal.render();
       await dos(await naDetalles(t), '«Detalles»');
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
       const r = await M.sesiones._test.crear({ txt: 'XA27 sesión', clase: 'foto', fecha: '2026-11-20' });
       await seAbrir(r.id); seDbl(seQ('[data-campo="ap:orden"]')); await espera(60);
       const tx = seQ('[data-campo="ap:orden"]'); ok(tx.isContentEditable && tx._esc, 'el texto de la sesión no se escribe');

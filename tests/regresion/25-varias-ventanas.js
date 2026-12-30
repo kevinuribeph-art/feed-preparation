@@ -689,9 +689,9 @@
       igual([(W.MESA_CARGA || {}).solomira, SM.activo(), SM.alUsarAqui, typeof SM.poner, typeof M._test.soloMira], ['ok', false, null, 'function', 'function'], 'apagado al abrir (con el turno, sin «Usar aquí»)');
       // apagado, lo que cambia cambia: «Quitar» quita la foto de la publicación
       vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) [data-act="unpick"]'), 3000, '«Quitar»');
-      const f0 = slot('r2').photos.slice(); vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await espera(80);
+      const f0 = slot('r2').photos.slice(); vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await hasta(() => slot('r2').photos.length === f0.length - 1, 3000, '«Quitar»');
       ok(slot('r2').photos.length === f0.length - 1, 'apagado, «Quitar» no quitó: ' + json(slot('r2').photos));
-      M._test.undo(); await espera(80); igual(slot('r2').photos, f0, 'el ⌘Z no la devolvió'); igual(SM.frenados(), [], 'apagado, la guarda frenó algo');
+      M._test.undo(); await hasta(() => slot('r2').photos.length === f0.length, 3000, '⌘Z'); igual(slot('r2').photos, f0, 'el ⌘Z no la devolvió'); igual(SM.frenados(), [], 'apagado, la guarda frenó algo');
       // encendido: no quita, avisa y lo apunta
       igual(vaOn(), true, 'poner(true) no dice que mira'); ok(SM.activo(), 'activo() no lo dice');
       vaSinAviso(); vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await espera(80);
@@ -708,7 +708,7 @@
       // apagado otra vez: todo como antes
       igual(M._test.soloMira(false), false, 'poner(false)'); ok(!SM.activo(), 'sigue activo');
       ok(!q('.vv-est') && !D.getElementById('mesa-solomira-css') && !q('#mesa').classList.contains('vv-mira'), 'quedó algo suyo al apagar');
-      vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await espera(80); ok(slot('r2').photos.length === f0.length - 1, 'apagado otra vez, «Quitar» no quitó');
+      vaClic(q('.detail:not([hidden]) [data-act="unpick"]')); await hasta(() => slot('r2').photos.length === f0.length - 1, 3000, '«Quitar»'); ok(slot('r2').photos.length === f0.length - 1, 'apagado otra vez, «Quitar» no quitó');
       M._test.undo(); await espera(80);
     } finally { await vaFin(); }
   });
@@ -852,12 +852,12 @@
       igual(malos, [], 'lo que no se frenó del todo');
       // «ver» hace lo suyo (y estos tampoco escriben)
       const nv = await vaEscrituras(async () => {
-        vaClic(q('.side > .cal [data-cal="fold"]')); await espera(60); ok(q('.side > .cal.fold'), '«Calendario» no se plegó');
-        vaClic(q('.side > .cal [data-cal="fold"]')); await espera(60); ok(!q('.side > .cal.fold'), '«Calendario» no se desplegó');
+        vaClic(q('.side > .cal [data-cal="fold"]')); await hasta(() => q('.side > .cal.fold'), 3000, 'plegarlo'); ok(q('.side > .cal.fold'), '«Calendario» no se plegó');
+        vaClic(q('.side > .cal [data-cal="fold"]')); await hasta(() => !q('.side > .cal.fold'), 3000, 'desplegarlo'); ok(!q('.side > .cal.fold'), '«Calendario» no se desplegó');
         vaClic(q('[data-act="tfil"]:not(.on)')); await espera(60); ok(qa('[data-act="tfil"].on').length === 1, 'el filtro de la bandeja');
-        vaClic(q('[data-hv="ver"][data-v="1"]')); await espera(80); ok(M.hs.activo(), '«Historias» no se abrió'); vaClic(q('[data-hv="ver"][data-v="0"]')); await espera(80); ok(!M.hs.activo(), '«Feed» no volvió');
+        vaClic(q('[data-hv="ver"][data-v="1"]')); await hasta(() => M.hs.activo(), 3000, '«Historias»'); ok(M.hs.activo(), '«Historias» no se abrió'); vaClic(q('[data-hv="ver"][data-v="0"]')); await hasta(() => !M.hs.activo(), 3000, '«Feed»'); ok(!M.hs.activo(), '«Feed» no volvió');
         vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) .card.post'), 3000, 'abrir para mirar');
-        vaTecla('ArrowRight'); await espera(60); igual(M._test.cur().idx, 1, 'la flecha del visor'); vaTecla('Escape'); await espera(80); ok(!dialogo(), 'Esc no cerró');
+        vaTecla('ArrowRight'); await hasta(() => M._test.cur().idx === 1, 3000, 'la foto siguiente'); igual(M._test.cur().idx, 1, 'la flecha del visor'); vaTecla('Escape'); await hasta(() => !dialogo(), 3000, 'cerrar con Esc'); ok(!dialogo(), 'Esc no cerró');
       });
       vaNada(nv, '«ver»');
       ok(Object.values(cuenta).reduce((a, b) => a + b, 0) >= 100, 'pocos controles pulsados: ' + json(cuenta));
@@ -916,11 +916,11 @@
       await M.open(E.key); await hasta(() => q('.side > .cal .chip[data-slot="r1"]') && q('.tray .titem[data-file]'), 6000, 'el tablero');
       const foto = () => q(`.tray .titem[data-file="${E.sueltas[0]}"]`);
       // apagado, los tres gestos funcionan (la prueba no es de mentira)
-      vaArrastre(foto(), q('.feed .cell[data-slot="r4"]')); await espera(150);
-      ok(slot('r4').photos.includes(E.sueltas[0]), 'apagado, la foto no llegó a la casilla'); M._test.undo(); await espera(120); ok(!slot('r4').photos.includes(E.sueltas[0]), 'el ⌘Z no la quitó');
+      vaArrastre(foto(), q('.feed .cell[data-slot="r4"]')); await hasta(() => slot('r4').photos.includes(E.sueltas[0]), 3000, 'la foto en su casilla');
+      ok(slot('r4').photos.includes(E.sueltas[0]), 'apagado, la foto no llegó a la casilla'); M._test.undo(); await hasta(() => !slot('r4').photos.includes(E.sueltas[0]), 3000, '⌘Z'); ok(!slot('r4').photos.includes(E.sueltas[0]), 'el ⌘Z no la quitó');
       const d0 = slot('r1').date;
-      vaArrastre(q('.side > .cal .chip[data-slot="r1"]'), q('.side > .cal .cday[data-day="2026-11-12"]')); await espera(150);
-      ok(slot('r1').date.slice(0, 10) === '2026-11-12', 'apagado, el calendario no movió la publicación: ' + slot('r1').date); M._test.undo(); await espera(120); igual(slot('r1').date, d0, 'el ⌘Z no la devolvió');
+      vaArrastre(q('.side > .cal .chip[data-slot="r1"]'), q('.side > .cal .cday[data-day="2026-11-12"]')); await hasta(() => slot('r1').date.slice(0, 10) === '2026-11-12', 3000, 'el día nuevo');
+      ok(slot('r1').date.slice(0, 10) === '2026-11-12', 'apagado, el calendario no movió la publicación: ' + slot('r1').date); M._test.undo(); await hasta(() => slot('r1').date === d0, 3000, '⌘Z'); igual(slot('r1').date, d0, 'el ⌘Z no la devolvió');
       ok(vaQuieto(), 'quedó un arrastre a medias apagado');
       // encendido: ninguno empieza
       vaOn();
@@ -941,7 +941,7 @@
       igual(M.board().slots.map(x => x.id + ':' + x.photos.join(',') + ':' + x.date).join('|'), ord0, 'algo se movió');
       ok(!M.board().tray.some(f => /finder/.test(String(f))) && !(await M._in.idbAll('files')).some(f => /finder/.test(f.name || '')), 'el archivo soltado entró');
       // y apagado de nuevo, la foto vuelve a llegar
-      vaOff(); vaArrastre(foto(), q('.feed .cell[data-slot="r4"]')); await espera(150); ok(slot('r4').photos.includes(E.sueltas[0]), 'apagado otra vez, no llegó'); M._test.undo(); await espera(100);
+      vaOff(); vaArrastre(foto(), q('.feed .cell[data-slot="r4"]')); await hasta(() => slot('r4').photos.includes(E.sueltas[0]), 3000, 'la foto en su casilla'); ok(slot('r4').photos.includes(E.sueltas[0]), 'apagado otra vez, no llegó'); M._test.undo(); await hasta(() => !slot('r4').photos.includes(E.sueltas[0]), 3000, '⌘Z');
     } finally { await vaFin(); }
   });
 
@@ -1008,9 +1008,9 @@
         igual(ups, [], 'el keyup de una tecla frenada llega');
         vaClic(q('.feed .cell[data-slot="r2"]')); await hasta(() => q('.detail:not([hidden]) .card.post'), 3000, 'la publicación');
         ok(vaTecla('e', { meta: true }).defaultPrevented, '⌘E pasa'); await espera(300); ok(!M.libre.abierto(), '⌘E abrió el editor');
-        ok(!vaTecla('ArrowRight').defaultPrevented || M._test.cur().idx === 1, 'la flecha del visor se frena'); await espera(60); igual(M._test.cur().idx, 1, 'la flecha del visor no pasó');
+        ok(!vaTecla('ArrowRight').defaultPrevented || M._test.cur().idx === 1, 'la flecha del visor se frena'); await hasta(() => M._test.cur().idx === 1, 3000, 'la foto siguiente'); igual(M._test.cur().idx, 1, 'la flecha del visor no pasó');
         ok(!vaTecla('Tab').defaultPrevented && !vaTecla('c', { meta: true }).defaultPrevented, 'Tab o ⌘C se frenan');
-        vaTecla('Escape'); await espera(80); ok(!dialogo(), 'Esc no cerró');
+        vaTecla('Escape'); await hasta(() => !dialogo(), 3000, 'cerrar con Esc'); ok(!dialogo(), 'Esc no cerró');
         // ⌘V con una foto copiada en la bandeja (copiar es de mirar)
         vaMenu(q('.tray .titem[data-file]')); const cp = await hasta(() => qa('.cpmenu [role="menuitem"]').find(b => /^Copiar/.test(b.textContent)), 2000, '«Copiar»'); vaClic(cp); await espera(60);
         const t0 = M.board().tray.length; q('.tray').focus && q('.tray').focus();
@@ -1019,7 +1019,7 @@
         const ps = q('.side > .cal .cpaso.sig'); ps.focus(); vaSinAviso(); ok(vaTecla('Enter', { en: ps }).defaultPrevented && vaAviso(), 'Intro sobre «cambiar» pasa o no avisa');
         const fo = q('.side > .cal [data-cal="fold"]'); fo.focus(); ok(!vaTecla('Enter', { en: fo }).defaultPrevented, 'Intro sobre «ver» se frena');
         // ⇧F10 en el feed: su menú (mirar)
-        q('.feed > .grid').focus(); vaTecla('F10', { shift: true, en: q('.feed > .grid') }); await espera(80); ok(q('.cpmenu'), '⇧F10 no abrió el menú del feed'); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove());
+        q('.feed > .grid').focus(); vaTecla('F10', { shift: true, en: q('.feed > .grid') }); await hasta(() => q('.cpmenu'), 3000, 'el menú del feed'); ok(q('.cpmenu'), '⇧F10 no abrió el menú del feed'); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove());
         // la página personal: su ⌘Z
         vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal');
         ok(vaTecla('z', { meta: true, en: D.body }).defaultPrevented && vaTecla('z', { meta: true, shift: true, en: D.body }).defaultPrevented, 'el ⌘Z de la página personal pasa');

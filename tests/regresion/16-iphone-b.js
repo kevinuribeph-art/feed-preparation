@@ -19,7 +19,7 @@
         await irMovil(`#ret/${key}/r1/1`, '#movil [data-ret]');
         const t = W.document.querySelector('#movil [data-ret]'); t.value = 'BORRADOR DEL IPHONE'; t.dispatchEvent(new W.Event('input', { bubbles: true })); t.blur();
         const rec = await M._in.idbGet('boards', key); rec.slots.find(x => x.id === 'r1').caption.text[1] = 'RETOCADO EN EL MAC'; await M._in.idbPut('boards', key, rec);   // lo bajó una mirada
-        await M._in.movil.releer(); await M.movil.releer(); await espera(200);   // como tras una bajada: el núcleo y la cara releen
+        await M._in.movil.releer(); await M.movil.releer(); await hasta(() => /cambió en la Mesa desde que empezaste/.test(W.document.getElementById('movil').innerText), 3000, 'que cambió');   // como tras una bajada: el núcleo y la cara releen
         ok(/cambió en la Mesa desde que empezaste/.test(W.document.getElementById('movil').innerText), 'la pantalla no dice que cambió');
         clicCara('#movil [data-a="listo"]');
         const h = await hojaCara('[data-r="mesa"]', 'la hoja del choque');
@@ -39,7 +39,7 @@
       try {
         await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60); clicCara('#movil .hoja [data-a2="guardar"]');
+        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await elDia('2026-11-10'); clicCara('#movil .hoja [data-a2="guardar"]');
         await hojaCara('[data-r="forzar"]', '«no contesta»');
         W.document.querySelector('#movil .hoja').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));   // la cierra sin contestar
         await hasta(() => !M.movil._ST.guardando, 6000, 'que «Guardar» acabe');
@@ -87,7 +87,7 @@
       try {
         await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-11"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-11"]'); await elDia('2026-11-11');
         W.dispatchEvent(new W.Event('offline')); await espera(100);
         clicCara('#movil .hoja [data-a2="guardar"]');
         await hasta(() => /sin subir/.test(avisoCara()), 4000, 'el aviso');
@@ -211,14 +211,14 @@
       try {
         await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await elDia('2026-11-10');
         C.corte.demora = 700;
         clicCara('#movil .hoja [data-a2="guardar"]');
         await hasta(async () => M._in.localDay((await M._in.idbGet('boards', key)).slots.find(s => s.id === 'r1').date) === '2026-11-10', 15000, 'A aplicado');
         W.dispatchEvent(new W.PopStateEvent('popstate')); await espera(60);
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha otra vez');
         const f0 = (W.document.querySelector('#movil .hoja .selcal [aria-current], #movil .hoja .selcal .on') || {}).textContent;
-        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await elDia('2026-11-12');
         clicCara('#movil .hoja [data-a2="guardar"]'); C.corte.demora = 0;
         let choque = false, txt = '';
         await hasta(() => { const h = W.document.querySelector('#movil .hoja [data-r="mio"]'); if (h) { choque = true; txt = W.document.querySelector('#movil .hoja').innerText.replace(/\s+/g, ' '); return true; } return !M.movil._ST.guardando; }, 20000, 'acabar o choque');
@@ -255,7 +255,7 @@
       try {
         await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await elDia('2026-11-10');
         C.corte.demora = 500;
         clicCara('#movil .hoja [data-a2="guardar"]');
         await hasta(async () => M._in.localDay((await M._in.idbGet('boards', key)).slots.find(s => s.id === 'r1').date) === '2026-11-10', 15000, 'A aplicado');
@@ -263,7 +263,7 @@
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha otra vez');   // abierta durante el guardado
         C.corte.demora = 0;
         await hasta(() => !M.movil._ST.guardando, 15000, 'que acabe el primer «Guardar»');
-        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await espera(60); sinAviso();
+        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await elDia('2026-11-12'); sinAviso();
         clicCara('#movil .hoja [data-a2="guardar"]');
         let choque = false;
         await hasta(() => { if (W.document.querySelector('#movil .hoja [data-r="mio"]')) { choque = true; return true; } return !M.movil._ST.guardando && /Guardado/.test(avisoCara()); }, 20000, 'acabar o el choque');
@@ -341,7 +341,7 @@
         ok(r2.fotos.every(f => f.blob instanceof W.Blob), 'el registro sin sus fotos bajadas');
         igual((await M._in.diario.leer()).filter(e => e.a === 'tareas').length, 0, 'bajar se apuntó en el diario');
         // marcarla hecha: el registro sube con sus fotos como referencias, sin volver a subir ninguna
-        clicCara('#movil .hoja [data-ed-a="cancelar"]'); await espera(400);   // la hoja de la tarea es editable (D-272)
+        clicCara('#movil .hoja [data-ed-a="cancelar"]'); await sinHoja();   // la hoja de la tarea es editable (D-272)
         await hasta(() => M.movil._ST.fase === 'mirando', 4000, 'la cara mirando');
         clicCara(`#movil .casilla[data-id="${id}"]`);
         await hasta(async () => !M.movil._ST.guardando && F.valor('tareas', id) && F.valor('tareas', id).hecha, 15000, 'la tarea hecha arriba');
@@ -436,7 +436,7 @@
         await toca('#movil .top .back', '‹ Hoy');
         await hasta(() => hash() === 'hoy', 4000, 'Hoy');
         const fh = W.document.querySelector(`#movil .fila[data-ir^="mes/${key}/hist"]`);
-        if (fh) { fh.click(); await espera(250); igual(volver(), 'Hoy', 'el mes abierto desde las historias de Hoy'); await toca('#movil .top .back', '‹ Hoy desde el mes'); await hasta(() => hash() === 'hoy', 4000, 'Hoy desde el mes'); }
+        if (fh) { fh.click(); await hasta(() => volver() === 'Hoy', 3000, '«‹ Hoy»'); igual(volver(), 'Hoy', 'el mes abierto desde las historias de Hoy'); await toca('#movil .top .back', '‹ Hoy desde el mes'); await hasta(() => hash() === 'hoy', 4000, 'Hoy desde el mes'); }
         await toca('#movil .tab[data-ir="clientes"]'); await toca(`#movil .cli[data-ir^="mes/${key}/"]`); const b0 = c.back;
         await toca('#movil .tab[data-ir="clientes"]', 'la pestaña Clientes desde el mes');
         await hasta(() => hash() === 'clientes', 4000, 'Clientes desde la pestaña'); igual(c.back, b0 + 1, 'la pestaña no volvió atrás (el gesto de Safari haría otra cosa)');
@@ -605,12 +605,12 @@
         ok(ajusta ? tEl.scrollWidth > tEl.clientWidth - 1 || t.width >= 80 : Math.abs((t.left + t.right) / 2 - W.innerWidth / 2) <= 2, 'el título no va centrado sin estado (o, si no cabe centrado, no ocupa el hueco)');
         ok(t.width >= 80, 'sin estado el título se queda en ' + Math.round(t.width) + ' px');
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60); clicCara('#movil .hoja [data-a2="guardar"]');
+        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await elDia('2026-11-10'); clicCara('#movil .hoja [data-a2="guardar"]');
         await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, 'guardar');
         await espera(300); ok(!chip(), 'tras guardar, arriba sale «' + txt() + '»');
         // sin conexión: lo dice, y un cambio guardado sin red queda en «1 sin subir»
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await elDia('2026-11-12');
         W.dispatchEvent(new W.Event('offline')); await espera(150);
         ok(/Sin conexión|Sin red/.test(txt()), 'sin conexión no lo dice: «' + txt() + '»');
         const tt = W.document.querySelector('#movil .top-t').getBoundingClientRect(), ch = chip().getBoundingClientRect();
@@ -618,7 +618,7 @@
         ok(tt.width >= 80, 'sin conexión el título se queda en ' + Math.round(tt.width) + ' px (revisión de dibujo, ALTA 1)');
         ok(!/\d:\d/.test(txt()), 'el estado lleva la hora: «' + txt() + '»');
         clicCara('#movil .hoja [data-a2="guardar"]'); await espera(200);
-        W.dispatchEvent(new W.Event('online')); await espera(150);
+        W.dispatchEvent(new W.Event('online'));
         await hasta(() => /1 sin subir/.test(txt()), 4000, '«1 sin subir»');
       } finally { W.localStorage.removeItem('mesa-movil-ops'); await C.fin(); }
     }, { w: 375, h: 667 });
@@ -645,7 +645,7 @@
         const nombre = M.movil._L.vista.posts.find(x => x.id === 'r1').nombre;
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
         const rec = await M._in.idbGet('boards', key); rec.slots.find(s => s.id === 'r1').date = '2026-11-08T12:00:00.000+01:00'; C.sv.escribirMac('boards', key, rec);   // el Mac, entretanto
-        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await elDia('2026-11-10');
         C.corte.demora = 400;
         clicCara('#movil .hoja [data-a2="guardar"]'); await espera(30);
         W.location.hash = '#tareas';   // Kevin sigue: se va a Tareas y abre la hoja de la fecha de una tarea nueva
@@ -675,12 +675,12 @@
       await irMovil('#hoy', '#movil .cifras');
       bajan(1, 0); await espera(150); bajan(0, 1); await espera(500);
       ok(!grande().classList.contains('trabaja'), 'lo que dura menos de 0,4 s se vio');
-      bajan(4, 0); await espera(550);
+      bajan(4, 0); await hasta(() => grande().classList.contains('trabaja') && vacio(grande()) > 90, 3000, 'el monograma, vacío');
       ok(grande().classList.contains('trabaja') && vacio(grande()) > 90, 'bajando 4 fotos, el monograma no se vació: ' + grande().className + ' ' + vacio(grande()));
       bajan(2, 2); await espera(60);
       ok(Math.abs(vacio(grande()) - 50) < 1, 'con la mitad bajada, no está a la mitad: ' + vacio(grande()));
       ok(/Bajando la Mesa · 50 %/.test(grande().getAttribute('aria-label') || ''), 'VoiceOver no dice lo que baja: ' + grande().getAttribute('aria-label'));
-      bajan(0, 4); await espera(600);
+      bajan(0, 4); await hasta(() => !grande().classList.contains('trabaja') && vacio(grande()) === 0, 3000, 'el monograma, lleno');
       ok(!grande().classList.contains('trabaja') && vacio(grande()) === 0, 'al acabar no vuelve a estar lleno');
       // guardar en la publicación (con «‹ atrás»): el pequeño de la derecha, mientras guarda
       const C = await nubeCara(key);
@@ -689,7 +689,7 @@
         const mini = () => W.document.querySelector('#movil .top-r .top-fila > .mono-w.mini');
         ok(mini() && mini().hidden, 'el pequeño se ve sin trabajo');
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await elDia('2026-11-10');
         C.corte.demora = 500; clicCara('#movil .hoja [data-a2="guardar"]');
         await hasta(() => mini() && !mini().hidden && mini().classList.contains('trabaja'), 3000, 'el monograma pequeño mientras guarda');
         ok(!/Guardando/.test((W.document.querySelector('#movil .top-r [data-chip]') || {}).textContent || ''), 'el estado de arriba dice «Guardando…»');
@@ -736,7 +736,7 @@
       await irMovil(`#mes/${key}/lista`, '#movil .seg');
       ok(pubs() && /Publicadas/.test(pubs().textContent) && /· 2/.test(pubs().textContent) && pubs().getAttribute('aria-expanded') === 'false', 'sin «Publicadas · 2» plegada: ' + (pubs() && pubs().textContent));
       ok(!fila('r1') && !fila('r2') && fila('r3'), 'plegada, se ven las publicadas o no la del pasado sin publicar');
-      pubs().click(); await espera(150);
+      pubs().click(); await hasta(() => pubs().getAttribute('aria-expanded') === 'true' && fila('r1') && fila('r2'), 3000, 'desplegada');
       ok(pubs().getAttribute('aria-expanded') === 'true' && fila('r1') && fila('r2'), 'al tocarla no se despliega');
       fila('r1').click(); await hasta(() => W.document.querySelector('#movil .pub-h'), 4000, 'la publicación');
       W.document.querySelector('#movil .top .back').click(); await hasta(() => pubs(), 4000, 'el mes otra vez');
@@ -868,7 +868,7 @@
         await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, 'guardar el texto');
         // la fecha y la hora: el fin se mueve con el inicio
         sinAviso(); clicCara('#movil [data-a="sesfecha"]'); await hojaCara('.selcal', 'el calendario de la sesión');
-        clicCara('#movil .hoja [data-dia="2026-11-26"]'); await espera(60); clicCara('#movil .hoja [data-a2="guardar"]');
+        clicCara('#movil .hoja [data-dia="2026-11-26"]'); await elDia('2026-11-26'); clicCara('#movil .hoja [data-a2="guardar"]');
         await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, 'guardar la fecha');
         // los clientes: un mensual y un esporádico
         sinAviso(); clicCara('#movil [data-a="sesclis"]'); await hojaCara(`[data-scl="${es}"]`, 'los clientes de la sesión');
@@ -940,33 +940,33 @@
       await M.movil.releer(); await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${id}"]`);
       // sin cambios: tocar fuera la cierra
       clicCara(`#movil [data-a="tver"][data-id="${id}"]`); await hojaCara('.mv-ttxt', 'la hoja de la tarea');
-      clicCara('#movil .velo.on'); await espera(450); ok(!hoja(), 'sin cambios, tocar fuera no la cerró');
+      clicCara('#movil .velo.on'); await sinHoja(); ok(!hoja(), 'sin cambios, tocar fuera no la cerró');
       // con cambios: tocar fuera, Esc, arrastrar y «Cancelar» preguntan
       clicCara(`#movil [data-a="tver"][data-id="${id}"]`); await hojaCara('.mv-ttxt', 'la hoja de la tarea');
       pon('[data-ed="txt"]', 'Revisar la lista de planos del obrador con todo el equipo');
-      clicCara('#movil .velo.on'); await espera(450); ok(hoja() && preg(), 'tocar fuera con cambios la cerró sin preguntar');
+      clicCara('#movil .velo.on'); await hasta(preg, 3000, 'la pregunta'); ok(hoja() && preg(), 'tocar fuera con cambios la cerró sin preguntar');
       clicCara('#movil .hoja [data-desc="seguir"]'); await espera(60);
       ok(!preg() && hoja().querySelector('[data-ed-a="guardar"]') && hoja().querySelector('[data-ed="txt"]').value === 'Revisar la lista de planos del obrador con todo el equipo', '«Seguir editando» no vuelve con lo escrito');
-      W.document.getElementById('movil').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(450); ok(hoja() && preg(), 'Esc con cambios la cerró sin preguntar');
+      W.document.getElementById('movil').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await hasta(preg, 3000, 'la pregunta'); ok(hoja() && preg(), 'Esc con cambios la cerró sin preguntar');
       clicCara('#movil .hoja [data-desc="seguir"]'); await espera(60);
-      await arrastrarMv(hoja().querySelector('h2'), 600, 3); await espera(500); ok(hoja() && preg() && !hoja().style.transform, 'arrastrarla con cambios la cerró sin preguntar');
+      await arrastrarMv(hoja().querySelector('h2'), 600, 3); await hasta(() => preg() && !hoja().style.transform, 3000, 'la pregunta'); ok(hoja() && preg() && !hoja().style.transform, 'arrastrarla con cambios la cerró sin preguntar');
       clicCara('#movil .hoja [data-desc="seguir"]'); await espera(60);
-      clicCara('#movil .hoja [data-ed-a="cancelar"]'); await espera(450); ok(hoja() && preg(), '«Cancelar» con cambios la cerró sin preguntar');
-      clicCara('#movil .hoja [data-desc="si"]'); await espera(450);
+      clicCara('#movil .hoja [data-ed-a="cancelar"]'); await hasta(preg, 3000, 'la pregunta'); ok(hoja() && preg(), '«Cancelar» con cambios la cerró sin preguntar');
+      clicCara('#movil .hoja [data-desc="si"]'); await sinHoja();
       ok(!hoja(), '«Descartar» no la cerró');
       ok(!W.localStorage.getItem('mesa-movil-ops2') && !W.localStorage.getItem('mesa-movil-ops'), '«Descartar» guardó algo');
       igual((await M._in.idbGet('tareas', id)).txt, T0.txt, '«Descartar» cambió la tarea');
       // una subtarea nueva vacía no cuenta como cambio
       clicCara(`#movil [data-a="tver"][data-id="${id}"]`); await hojaCara('.mv-ttxt', 'la hoja otra vez');
-      clicCara('#movil .hoja [data-ed-mas]'); await espera(60); clicCara('#movil .velo.on'); await espera(450);
+      clicCara('#movil .hoja [data-ed-mas]'); await espera(60); clicCara('#movil .velo.on'); await sinHoja();
       ok(!hoja(), 'una subtarea nueva vacía cuenta como cambio');
       // el nombre de una sesión
       await irMovil('#tareas/semana', `#movil [data-a="tver"][data-id="${ss}"]`); clicCara(`#movil [data-a="tver"][data-id="${ss}"]`);
       await hasta(() => W.document.querySelector('#movil [data-a="sesnom"]'), 6000, 'la sesión');
       clicCara('#movil [data-a="sesnom"]'); await hojaCara('[data-sc]', 'la hoja del nombre');
-      pon('[data-sc]', 'Sesión de invierno en el obrador'); clicCara('#movil .hoja [data-sc-a="no"]'); await espera(450);
+      pon('[data-sc]', 'Sesión de invierno en el obrador'); clicCara('#movil .hoja [data-sc-a="no"]'); await hasta(preg, 3000, 'la pregunta');
       ok(hoja() && preg(), '«Cancelar» del nombre con cambios la cerró sin preguntar');
-      clicCara('#movil .hoja [data-desc="si"]'); await espera(450); ok(!hoja(), '«Descartar» no cerró la hoja del nombre');
+      clicCara('#movil .hoja [data-desc="si"]'); await sinHoja(); ok(!hoja(), '«Descartar» no cerró la hoja del nombre');
       igual((await M._in.idbGet('tareas', ss)).txt, S0.txt, '«Descartar» cambió el nombre');
     });
     await sinTareas();
@@ -1018,7 +1018,7 @@
         await sfElige('Todos');
         // se cambia y se elimina, y con la última se va el grupo
         clicCara('#movil [data-a="tver"][data-id="ntmv64sincli001"]'); await hojaCara('[data-ed="txt"]', 'la hoja de la nota'); { const i = W.document.querySelector('#movil .hoja [data-ed="txt"]'); if (i.isContentEditable) i.textContent = 'Nota MV64 cambiada'; else i.value = 'Nota MV64 cambiada'; i.dispatchEvent(new W.Event('input', { bubbles: true })); } sinAviso(); W.document.querySelector('#movil .hoja [data-ed-a="guardar"]').click();
-        await hasta(async () => (await M._in.idbGet('tareas', 'ntmv64sincli001')).txt === 'Nota MV64 cambiada' && !M.movil._ST.guardando, 15000, 'cambiarla'); await espera(450); ok(/Nota MV64 cambiada/.test(W.document.querySelector('#movil main').textContent), 'cambiada, no se ve');
+        await hasta(async () => (await M._in.idbGet('tareas', 'ntmv64sincli001')).txt === 'Nota MV64 cambiada' && !M.movil._ST.guardando, 15000, 'cambiarla'); await hasta(() => /Nota MV64 cambiada/.test(W.document.querySelector('#movil main').textContent), 3000, 'el cambio, en la lista'); await sinHoja(); ok(/Nota MV64 cambiada/.test(W.document.querySelector('#movil main').textContent), 'cambiada, no se ve');
         for (const id of ['ntmv64sincli001', 'ntmv64concli001']) { sinAviso(); W.document.querySelector(`#movil .mv-dzw[data-dz="${id}"] [data-a="dzelim"]`).click(); await hasta(async () => !(await M._in.idbGet('tareas', id)) && !ids().includes(id), 15000, 'eliminar ' + id); await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(400); }
         igual([W.document.querySelectorAll('#movil main .mv-tks').length, !!(await M._in.idbGet('tareas', 'ntmv64hecha0001')), !!(await M._in.idbGet('tareas', 'ntmv64espor0001'))], [1, true, true], 'sin notas queda su grupo, o se tocó otra');
       } finally { await C.fin(); }
@@ -1127,7 +1127,7 @@
         ok(rm.scrollTop > 0 && rm.scrollTop + rm.clientHeight < rm.scrollHeight - 1, 'la rueda no está en medio: ' + rm.scrollTop);
         igual(mueve(rm.firstElementChild || rm, 0, -40), [false, false, false], 'la rueda en medio no se desplaza');
         rm.scrollTop = 0; await espera(30); igual(mueve(rm.firstElementChild || rm, 0, 40), [true, true, true], 'la rueda arriba del todo deja pasar el gesto a la página');
-        W.document.getElementById('movil').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(450);
+        W.document.getElementById('movil').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sinHoja();
         // una hoja larga: la de una nota de 60 líneas, sin teclado; se desplaza ella hasta su final, y luego nada
         await irMovil('#tareas/sinfecha', `#movil [data-a="tver"][data-id="${nt}"]`); clicCara(`#movil [data-a="tver"][data-id="${nt}"]`);
         const hl = await hojaCara('[data-ed="txt"]', 'la hoja de la nota larga'); await espera(400);
@@ -1138,7 +1138,7 @@
         desl.scrollTop = desl.scrollHeight; await espera(30);
         igual(mueve(dentro, 0, -40), [true, true, true], 'pasado su final, el gesto llega a la página');
         // arrastrar la hoja por su asa la cierra, como siempre
-        const yp = W.scrollY; await arrastrarMv(hl.querySelector('.asa'), 600, 3); await espera(500);
+        const yp = W.scrollY; await arrastrarMv(hl.querySelector('.asa'), 600, 3); await sinHoja();
         ok(!W.document.querySelector('#movil .hoja.on'), 'arrastrar el asa no cerró la hoja');
         igual(W.scrollY, yp, 'la página se movió');
       } finally { await C.fin(); }
@@ -1256,7 +1256,7 @@
           ok(hj.querySelector('[data-a="cmpent"][data-id="e000000000000004"]').getAttribute('aria-pressed') === 'false', 'la hoja no lo enseña al momento');
           await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, '«Guardado» otra vez');
           igual((await M._in.idbGet('campanas', id)).entregables.find(x => x.id === 'e000000000000004').estado, 'pendiente', 'desmarcar no lo vuelve pendiente');
-          const velo = W.document.querySelector('#movil .velo.on'); if (velo) velo.click(); await espera(300);
+          const velo = W.document.querySelector('#movil .velo.on'); if (velo) velo.click(); await sinHoja();
           // what was seen changed: a choque, nothing written (with the Mesa held here a moment, as the queue does)
           let ch; M._in.movil.turno(true); try { ch = await M._in.movil.aplicar({ slot: id, campo: 'campEnt', valor: { ent: 'e000000000000003', hecho: true }, visto: { hecho: true } }); } finally { M._in.movil.turno(false); }
           ok(ch && ch.choque && ch.choque.ahora && ch.choque.ahora.hecho === false, 'lo visto que cambió no es un choque: ' + json(ch));

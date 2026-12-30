@@ -549,7 +549,7 @@
     await enMovilPagina(async () => {
       const MV = W.MESA; await MV.movil.releer();   // con el reloj de la batería (aMarco lo pone tras cargar)
       const R = await MV.personal.datos({ modo: 'semana', desp: 0, avTareas: false });   // Hoy abre con «Tareas» apagado, como el Mac (D-271, punto 2)
-      await hasta(() => W.document.querySelector('#movil .cifras'), 6000, 'las cifras'); await espera(200);
+      await hasta(() => W.document.querySelector('#movil .cifras'), 6000, 'las cifras'); await hasta(() => json([...W.document.querySelectorAll('#movil .cifra .v')].map(x => +x.textContent)) === json(['pasado', 'hoy', 'man', 'espera', 'falta'].map(k => R.cifras[k] || 0)), 3000, 'las cifras del núcleo');
       igual([...W.document.querySelectorAll('#movil .cifra .v')].map(x => +x.textContent), ['pasado', 'hoy', 'man', 'espera', 'falta'].map(k => R.cifras[k] || 0), 'las cifras de Hoy no son las del núcleo');
       const textos = [], malos = [];
       const mira = nombre => {
@@ -568,7 +568,7 @@
       ok(JSON.parse(lams[0].querySelector('img.mi').dataset.r).w > 0, 'la foto sin su recorte');
       ok(/uno 2|dos 2|tres 2|Sin elegir/.test(W.document.querySelector('#movil .cap').innerText), 'el caption');
       // sin red: los cambios se apagan y lo dicen
-      W.dispatchEvent(new W.Event('offline')); await espera(200);
+      W.dispatchEvent(new W.Event('offline')); await hasta(() => W.document.querySelector('#movil [data-a="fecha"]').disabled, 3000, 'los cambios, apagados');
       ok(W.document.querySelector('#movil [data-a="fecha"]').disabled && W.document.querySelector('#movil [data-a="estado"]').disabled && /Sin conexión: no se puede cambiar/.test(W.document.getElementById('movil').innerText), 'sin red se puede cambiar');
       W.dispatchEvent(new W.Event('online'));
     });
@@ -591,6 +591,8 @@
   const sinAviso = () => { const t = W.document.querySelector('#movil .toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } };
   const clicCara = sel => { const b = W.document.querySelector(sel); ok(b, 'falta ' + sel); b.click(); return b; };
   const hojaCara = async (sel, que) => { await hasta(() => W.document.querySelector('#movil .hoja ' + sel), 4000, que); await espera(60); return W.document.querySelector('#movil .hoja'); };
+  // lo que se espera al cerrarla o al tocar un día, y no unos ms (D-904): su salida acabada (340 ms, y fuera), y el día ya elegido
+  const sinHoja = () => hasta(() => !W.document.querySelector('#movil .hoja'), 4000, 'que se vaya la hoja'), elDia = d => hasta(() => W.document.querySelector(`#movil .hoja .sd.sel[data-dia="${d}"]`), 3000, 'el día ' + d);
   const tareaDe = async txt => (await M._in.idbAll('tareas')).filter(t => t.txt === txt);
 
   prueba('MV23', 'Guardar desde el móvil (D-268, D-270, D-271 punto 9): la fecha se elige en el calendario de la Mesa; «Guardar» la enseña al momento con su aro, sin hoja que tape la pantalla, coge la Mesa (el Mac sube y la suelta), aplica la operación y la suelta; un doble toque guarda una vez', async () => {
@@ -600,7 +602,7 @@
       try {
         await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-10"]'); await elDia('2026-11-10');
         C.corte.demora = 300;   // un servidor algo lento: se ve lo que hay mientras guarda
         const g = W.document.querySelector('#movil .hoja [data-a2="guardar"]'); g.click(); g.click();   // el doble toque
         await espera(60);
@@ -630,7 +632,7 @@
           await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
           clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
           const rec = await M._in.idbGet('boards', key); rec.slots.find(s => s.id === 'r1').date = `${mac}T12:00:00.000+01:00`; C.sv.escribirMac('boards', key, rec);   // el Mac, entretanto
-          clicCara('#movil .hoja [data-dia="2026-11-10"]'); await espera(60);
+          clicCara('#movil .hoja [data-dia="2026-11-10"]'); await elDia('2026-11-10');
           clicCara('#movil .hoja [data-a2="guardar"]');
           const h = await hojaCara('[data-r="mio"]', 'la hoja del choque').catch(e => { throw new Error(e.message + ' · ronda ' + resp + ' · aviso «' + avisoCara() + '» · hoja «' + ((W.document.querySelector('#movil .hoja') || {}).innerText || '') + '» · ' + C.sv.llamadas.slice(-10).join(',') + ' · ' + (W.localStorage.getItem('mesa-movil-ops') || '')); });
           ok(/Lo tuyo/.test(h.innerText) && /En la Mesa/.test(h.innerText) && /10 nov/i.test(h.innerText) && new RegExp(+mac.slice(8) + ' nov', 'i').test(h.innerText), 'el choque no enseña los dos valores: ' + h.innerText);
@@ -651,7 +653,7 @@
       try {
         await irMovil(`#pub/${key}/r1`, '#movil [data-a="fecha"]');
         clicCara('#movil [data-a="fecha"]'); await hojaCara('.selcal', 'la hoja de la fecha');
-        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await espera(60);
+        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await elDia('2026-11-12');
         C.corte.red = false;
         clicCara('#movil .hoja [data-a2="guardar"]');
         await hasta(() => /sin subir/.test(avisoCara()), 15000, 'el aviso sin conexión');
@@ -714,7 +716,7 @@
         clicCara('#movil .hoja [data-a2="ponhora"]'); await hojaCara('[data-rueda="h"]', 'las ruedas otra vez'); await espera(200);
         W.document.querySelector('#movil .hoja [data-rueda="h"]').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
         await hasta(() => W.document.querySelector('#movil .hoja [data-rueda="h"]').getAttribute('aria-valuenow') === '20', 3000, 'la flecha a las 20'); await espera(400);
-        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await espera(120);
+        clicCara('#movil .hoja [data-dia="2026-11-12"]'); await elDia('2026-11-12');
         clicCara('#movil .hoja [data-a2="guardar"]');
         await hasta(() => /Guardado/.test(avisoCara()), 15000, '«Guardado»');
         const d = (await M._in.idbGet('boards', key)).slots.find(s => s.id === 'r1').date;
@@ -1153,10 +1155,10 @@
         clicCara('#movil [data-a="reconv"]');
         await hasta(() => /No se pudo releer\./.test(avisoCara()), 4000, 'el aviso del reintento');
         // dos toques seguidos: la primera lectura falla pero ya es vieja; la segunda va bien
-        sinAviso(); let veces = 0;
-        M.web.conversacion = async () => { const n = ++veces; await espera(n === 1 ? 200 : 600); if (n === 1) throw new TypeError('Failed to fetch'); return { porSlot: { r2: fxHilo('pid-fx20', 'un comentario') } }; };
+        sinAviso(); let veces = 0, acaban = 0;
+        M.web.conversacion = async () => { const n = ++veces; await espera(n === 1 ? 200 : 600); acaban++; if (n === 1) throw new TypeError('Failed to fetch'); return { porSlot: { r2: fxHilo('pid-fx20', 'un comentario') } }; };
         const re = W.document.querySelector('#movil [data-a="reconv"]'); re.click(); re.click();
-        await espera(1200);
+        await hasta(() => acaban === 2, 4000, 'que acaben las dos lecturas'); await espera(500);
         igual(veces, 2, 'las dos lecturas');
         ok(!/No se pudo releer/.test(avisoCara()) && !W.document.querySelector('#movil [data-a="reconv"]'), 'dice que no se pudo releer cuando la última fue bien: ' + avisoCara());
       } finally { await C.fin(); }
@@ -1168,10 +1170,10 @@
     const rb = await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [pub(2, 'Carrusel')], past: [], force: true });
     ok(rb && rb.key, 'el mes del otro cliente'); const keyB = rb.key; await M.flush();
     await enMovilPagina(async () => {
-      const C = await nubeCara(keyA), enviados = []; let lentoA = false, lentas = 0;
+      const C = await nubeCara(keyA), enviados = []; let lentoA = false, lentas = 0, lentasFin = 0;
       const claves = ['mesa-movil-resp:pid-fx-a', 'mesa-movil-resp:pid-fx-b'];
       M.web.leido = () => {};
-      M.web.conversacion = async B => { const deB = B.client === CLIENTE2; if (!deB && lentoA) { lentas++; await espera(1500); } return { porSlot: { r2: { ...fxHilo(deB ? 'pid-fx-b' : 'pid-fx-a', deB ? 'hilo del segundo' : 'hilo del primero'), puedeEscribir: true } } }; };
+      M.web.conversacion = async B => { const deB = B.client === CLIENTE2; if (!deB && lentoA) { lentas++; await espera(1500); lentasFin++; } return { porSlot: { r2: { ...fxHilo(deB ? 'pid-fx-b' : 'pid-fx-a', deB ? 'hilo del segundo' : 'hilo del primero'), puedeEscribir: true } } }; };
       M.web.contestar = async (B, slot, t) => { await espera(1200); enviados.push([B.client, t]); return { ok: true }; };
       const escribe = t => { const x = W.document.querySelector('#movil [data-resp]'); ok(x, 'sin el campo de contestar'); x.value = t; x.dispatchEvent(new W.Event('input', { bubbles: true })); };
       try {
@@ -1185,7 +1187,7 @@
         igual([W.localStorage.getItem(claves[1]), W.localStorage.getItem(claves[0])], ['borrador para el segundo', null], 'los borradores tras enviar');
         // la lectura del primero, lenta, llega cuando ya se ve la publicación del segundo
         lentoA = true; W.location.hash = `#pub/${keyA}/r2`; await espera(250); W.location.hash = `#pub/${keyB}/r2`;
-        await espera(2000); M.movil.pintar(); await espera(150);
+        await hasta(() => lentas >= 1 && lentasFin === lentas, 4000, 'que acabe la lectura lenta'); await espera(500); M.movil.pintar(); await espera(150);
         ok(lentas >= 1, 'la prueba no vale: la lectura lenta no llegó a empezar');
         ok(/hilo del segundo/.test(fxTexto()) && !/hilo del primero/.test(fxTexto()), 'tras llegar la lectura vieja, «Del cliente» no es el de esta publicación');
       } finally { claves.forEach(k => W.localStorage.removeItem(k)); await C.fin(); }

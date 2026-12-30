@@ -25,6 +25,8 @@
 // delante las mismas de su familia que en la pasada entera. Lo que cae se repite después, sin carga, con las de su familia que van
 // delante: si entonces pasa, cuenta como verde y se dice; si no, es un fallo. Cada ventana comprueba que las pruebas de la página
 // (window.PRUEBAS) son las que se repartieron, y al juntar tiene que estar cada una, una sola vez.
+// Las pruebas están en tests/regresion/, un archivo por zona, y su orden lo dice el índice de tests/regresion.js (D-902): si la
+// carpeta y el índice no llevan lo mismo, no empieza. Con `--raiz` vale también una copia de antes, de una sola pieza.
 // Sale con 0 (todo en verde), 1 (algo falla) o 2 (no se pudo pasar entera).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,12 +42,42 @@ const AQUI = fileURLToPath(import.meta.url);
 
 export const familia = id => (/^[A-Za-z]+/.exec(id) || [id])[0];
 
-// Los ids de las pruebas, en su orden, leídos de tests/regresion.js (cada una se apunta con `prueba('ID', …)` al principio de su línea).
+// Los archivos de la batería, en su orden: el índice de tests/regresion.js (D-902). `null` si no lleva índice: una de antes, de una pieza.
+export function indiceDe(fuente) {
+  const L = fuente.split('\n'), a = L.findIndex(l => l.trim() === '// ---- índice ----'), b = L.findIndex(l => l.trim() === '// ---- /índice ----');
+  if (a < 0 && b < 0) return null;
+  const dentro = L.slice(a + 1, b), archivos = [];
+  if (a < 0 || b < a || dentro.length < 3 || dentro.shift().trim() !== 'const INDICE = [' || dentro.pop().trim() !== '];') throw new Error('no entiendo el índice de tests/regresion.js');
+  for (const l of dentro) {
+    const m = /^\s*'([a-z0-9-]+\.js)',\s*\/\/ \S/.exec(l);
+    if (!m) throw new Error('no entiendo esta línea del índice de tests/regresion.js: ' + l.trim().slice(0, 80));
+    if (archivos.includes(m[1])) throw new Error('dos veces en el índice de tests/regresion.js: ' + m[1]);
+    archivos.push(m[1]);
+  }
+  return archivos;
+}
+
+// El texto de las pruebas de una carpeta `tests/`. El índice y la carpeta tests/regresion/ tienen que llevar lo mismo, en los dos
+// sentidos: una página no puede saber qué hay en una carpeta, así que un archivo sin apuntar daría verde sin sus pruebas.
+export function fuenteDe(tests) {
+  const cargador = fs.readFileSync(path.join(tests, 'regresion.js'), 'utf8'), indice = indiceDe(cargador), dir = path.join(tests, 'regresion');
+  const hay = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => !f.startsWith('.')).sort() : null;
+  if (!indice && !hay) return cargador;                    // una copia de antes, de una pieza (--raiz)
+  if (!indice) throw new Error('hay una carpeta tests/regresion/ y tests/regresion.js no lleva su índice');
+  const faltan = indice.filter(f => !(hay || []).includes(f)), sueltos = (hay || []).filter(f => !indice.includes(f));
+  if (faltan.length || sueltos.length) {
+    throw new Error('el índice de tests/regresion.js y la carpeta tests/regresion/ no cuadran' + (faltan.length ? ` · en el índice y no en la carpeta: ${faltan.join(', ')}` : '')
+      + (sueltos.length ? ` · en la carpeta y no en el índice: ${sueltos.join(', ')}` : ''));
+  }
+  return indice.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+}
+
+// Los ids de las pruebas, en su orden, leídos de ese texto (cada una se apunta con `prueba('ID', …)` al principio de su línea).
 export function listaDe(fuente) {
   const ids = [...fuente.matchAll(/^[ \t]*prueba\('([^']+)'/gm)].map(m => m[1]);
   const vistos = new Set(), dobles = [];
   for (const id of ids) { if (vistos.has(id)) dobles.push(id); vistos.add(id); }
-  if (dobles.length) throw new Error('pruebas repetidas en tests/regresion.js: ' + dobles.slice(0, 5).join(', '));
+  if (dobles.length) throw new Error('pruebas repetidas en la batería: ' + dobles.slice(0, 5).join(', '));
   return ids;
 }
 
@@ -289,9 +321,11 @@ async function ventana(exe, url, lista, topeMs, ctx) {
     let vista = false;
     while (Date.now() - t0 < topeMs) {
       await sleep(1000);
-      if (!vista) {                                      // primero, que las pruebas de la página sean las repartidas
+      if (!vista) {                                      // primero, que estén todos sus archivos (D-902) y que sus pruebas sean las repartidas
+        const quejas = await mira('window.BATERIA && (window.PRUEBAS || document.readyState === "complete") ? BATERIA.quejas() : ""');
+        if (quejas) throw new Error(quejas);
         const p = await mira('window.PRUEBAS ? JSON.stringify(window.PRUEBAS) : ""');
-        if (p) { vista = true; if (JSON.parse(p).join() !== lista.join()) throw new Error('las pruebas de la página no son las de tests/regresion.js'); }
+        if (p) { vista = true; if (JSON.parse(p).join() !== lista.join()) throw new Error('las pruebas de la página no son las que se leen en sus archivos'); }
         else if (Date.now() - t0 > 60000) throw new Error('la página no dice sus pruebas (window.PRUEBAS) tras un minuto');
         continue;
       }
@@ -330,8 +364,8 @@ async function principal(argv) {
   const copia = fs.mkdtempSync(path.join(os.tmpdir(), 'mesa-bateria-'));
   ctx.carpetas.push(copia);
   for (const d of ['mesa', 'portal', 'tests']) fs.cpSync(path.join(o.raiz, d), path.join(copia, d), { recursive: true });
-  const lista = listaDe(fs.readFileSync(path.join(copia, 'tests', 'regresion.js'), 'utf8'));
-  if (!lista.length) throw new Error('no encuentro ninguna prueba en tests/regresion.js');
+  const lista = listaDe(fuenteDe(path.join(copia, 'tests')));
+  if (!lista.length) throw new Error('no encuentro ninguna prueba en tests/regresion.js ni en tests/regresion/');
   const raras = o.solo.filter(i => !lista.includes(i));
   if (raras.length) throw new Error('no existen las pruebas ' + raras.join(', '));
   const elegidas = o.solo.length ? lista.filter(i => o.solo.includes(i)) : lista;

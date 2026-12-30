@@ -76,7 +76,7 @@ export function fuenteDe(tests) {
 
 // Los nombres de primer nivel (dos espacios de sangría) que se declaran dos veces: los archivos los comparten, y una `function`
 // repetida tapa a la otra sin decir nada, así que otras pruebas pasarían a usar una ayuda que no es la suya.
-export function nombresDobles(archivos, txt) {
+function nombresDobles(archivos, txt) {
   const de = new Map(), dobles = [];
   txt.forEach((x, k) => {
     for (const m of x.matchAll(/^  (?:(?:async )?function\*? ?|const |let |class )([\w$]+)/gm)) {

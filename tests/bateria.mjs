@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atrasado, chromeDePruebas, cualChrome, enCarpetaProtegida, familia, fuenteDe, indiceDe, juntar, listaDe, nombresDobles, opciones, paraRepetir, repartir, saltaEnElDock, servidor, tramos, versionDePruebas } from '../tools/bateria.mjs';
+import { atrasado, chromeDePruebas, cualChrome, enCarpetaProtegida, familia, fuenteDe, indiceDe, juntar, listaDe, opciones, paraRepetir, repartir, saltaEnElDock, servidor, tramos, versionDePruebas } from '../tools/bateria.mjs';
 
 const BATERIA = fileURLToPath(new URL('../tools/bateria.mjs', import.meta.url));
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
@@ -337,7 +337,6 @@ try {
     igual(archivos.slice(0, -1).filter((a, k) => !/^BATERIA\.llega\(\);/.test(txt[k].trimEnd().split('\n').pop())), [], 'JT39 y acaba apuntando que ha llegado: es su última línea');
     ok(/\nBATERIA\.llega\(\);[^\n]*\n  if \(new URLSearchParams\(location\.search\)\.has\('auto'\)\) pasar\(\);\n$/.test(txt[txt.length - 1]), 'JT39 el último se apunta justo antes de `?auto`');
     igual(archivos.slice(1, -1).filter((a, k) => !listaDe(txt[k + 1]).length), [], 'JT39 ningún archivo sin pruebas, salvo el primero y el último');
-    igual(nombresDobles(archivos, txt), [], 'JT39 ningún nombre de primer nivel está dos veces');
     const junto = join(DIR, 'junto.js'); writeFileSync(junto, txt.join('\n'));
     const c = spawnSync(process.execPath, ['--check', junto], { encoding: 'utf8' });
     ok(c.status === 0, 'JT39 todos juntos, sin errores de escritura ni nombres que choquen', c.stderr);

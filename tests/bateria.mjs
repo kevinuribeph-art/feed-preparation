@@ -3,14 +3,16 @@
 // entera contra una batería inventada en una carpeta temporal: en verde, un fallo de verdad, una que cae con carga y pasa al
 // repetirla, una prueba que falta, una ventana colgada y una lista que no es la del archivo. Sin Chrome, esa parte se salta y
 // se dice. Y qué Chrome usa (D-898): el pedido, el de pruebas más nuevo de la caché o Google Chrome; el que está en una carpeta
-// protegida de macOS no arranca, y `--cual` lo dice sin pasar nada. Node 22+: node tests/bateria.mjs
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+// protegida de macOS no arranca, y `--cual` lo dice sin pasar nada. Y que las pruebas estén en varios archivos (D-902): el índice
+// frente a la carpeta, un archivo que falta o que no llega al final, una prueba repetida, fuera de local y una copia de una pieza.
+// Node 22+: node tests/bateria.mjs
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atrasado, chromeDePruebas, cualChrome, enCarpetaProtegida, familia, juntar, listaDe, opciones, paraRepetir, repartir, saltaEnElDock, servidor, tramos, versionDePruebas } from '../tools/bateria.mjs';
+import { atrasado, chromeDePruebas, cualChrome, enCarpetaProtegida, familia, fuenteDe, indiceDe, juntar, listaDe, opciones, paraRepetir, repartir, saltaEnElDock, servidor, tramos, versionDePruebas } from '../tools/bateria.mjs';
 
 const BATERIA = fileURLToPath(new URL('../tools/bateria.mjs', import.meta.url));
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
@@ -33,7 +35,9 @@ function orden(args, { tmp = null, env = {} } = {}) {
 
 // Una batería inventada: cuatro familias de cinco pruebas y un guion que dice cuál cae y cuándo.
 const FAMILIAS = ['A', 'B', 'C', 'D'], IDS = FAMILIAS.flatMap(f => [1, 2, 3, 4, 5].map(i => f + i));
-function falsa(guion = {}, { fuera = false } = {}) {
+// `partida`: repartida en archivos, con el cargador de verdad y un índice inventado (D-902); `rompe(tests)`, para estropearla.
+const TROZOS = ['01-herramientas.js', '02-a.js', '03-b-c.js', '04-d.js', '99-pasar.js'];
+function falsa(guion = {}, { fuera = false, partida = false, rompe = null } = {}) {
   const dir = realpathSync(mkdtempSync(join(DIR, 'falsa-')));
   for (const d of ['mesa', 'portal', 'tests']) mkdirSync(join(dir, d));
   writeFileSync(join(dir, 'mesa', 'index.html'), '<!doctype html><title>mesa inventada</title>');
@@ -71,8 +75,24 @@ ${fuera ? "  T.push({ id: 'Z9' });   // una que no se apunta con prueba('…'): 
   })();
 })();
 `);
+  if (partida) partir(join(dir, 'tests'));
+  if (rompe) rompe(join(dir, 'tests'));
   return dir;
 }
+// De la batería inventada de una pieza a la partida: mismo corredor, mismas pruebas, y el cargador que se publica.
+function partir(tests) {
+  const una = readFileSync(join(tests, 'regresion.js'), 'utf8').split('\n').slice(1, -2), i = una.findIndex(l => /^  prueba\(/.test(l)), pr = una.filter(l => /^  prueba\(/.test(l));
+  const de = (...f) => pr.filter(l => f.includes(/'([A-Z])/.exec(l)[1])), dir = join(tests, 'regresion'), fin = 'BATERIA.llega();';
+  mkdirSync(dir);
+  const pon = (n, L) => writeFileSync(join(dir, TROZOS[n]), ["'use strict';", ...L, ''].join('\n'));
+  pon(0, [una[0], "  const prueba = (id) => { if (T.some(t => t.id === id)) BATERIA.repetida(id); T.push({ id }); };", fin]);
+  pon(1, [...de('A'), fin]); pon(2, [...de('B', 'C'), fin]); pon(3, [...de('D'), fin]);
+  pon(4, [fin, '  (() => {', ...una.slice(i + pr.length), '  })();']);
+  const real = readFileSync(join(RAIZ, 'tests', 'regresion.js'), 'utf8').split('\n'), a = real.findIndex(l => l.trim() === 'const INDICE = ['), b = real.findIndex((l, k) => k > a && l.trim() === '];');
+  writeFileSync(join(tests, 'regresion.js'), [...real.slice(0, a + 1), ...TROZOS.map(t => `    '${t}',   // inventado`), ...real.slice(b)].join('\n'));
+  writeFileSync(join(tests, 'regresion.html'), '<!doctype html><meta charset="utf-8"><main><button id="go"></button><p id="resumen">Cargando…</p></main><script src="regresion.js"></script>');
+}
+const cambia = (tests, archivo, fn) => writeFileSync(join(tests, archivo), fn(readFileSync(join(tests, archivo), 'utf8')));
 
 const pide = (puerto, ruta, method = 'GET', headers = {}) => new Promise((ok_, no) => {
   const r = http.request({ host: '127.0.0.1', port: puerto, path: ruta, method, headers }, res => {
@@ -88,16 +108,16 @@ try {
   ok(/repetidas.*M1/.test(lanza(() => listaDe("prueba('M1', 1)\nprueba('M1', 2)\n"))), 'JT16 dos pruebas con el mismo nombre: se dice y no sigue');
   igual(tramos(['M1', 'M2', 'E1', 'M3', 'JW1', 'JW2']), [['M1', 'M2'], ['E1'], ['M3'], ['JW1', 'JW2']], 'JT16 los tramos: las seguidas de una misma familia');
   igual(['M1', 'JW12', 'x'].map(familia), ['M', 'JW', 'x'], 'JT16 la familia: las letras del principio');
-  const fuente = readFileSync(join(RAIZ, 'tests', 'regresion.js'), 'utf8'), LISTA = listaDe(fuente);
+  const fuente = fuenteDe(join(RAIZ, 'tests')), LISTA = listaDe(fuente);
   ok(LISTA.length > 1600 && new Set(LISTA).size === LISTA.length, 'JT16 la batería de verdad: ' + LISTA.length + ' pruebas, ninguna repetida');
   const iP = fuente.indexOf('window.PRUEBAS = T.map(t => t.id);'), iA = fuente.lastIndexOf(".has('auto')) pasar();");
-  ok(iP > 0 && iA > iP, 'JT16 tests/regresion.js dice sus pruebas (window.PRUEBAS) antes de lanzarse sola');
+  ok(iP > 0 && iA > iP, 'JT16 la batería dice sus pruebas (window.PRUEBAS) antes de lanzarse sola');
   ok(LISTA.every(i => /^[A-Za-z]+[0-9]/.test(i)), 'JT16 cada prueba se llama familia y número', LISTA.filter(i => !/^[A-Za-z]+[0-9]/.test(i)).slice(0, 5));
 
   // ---- JT29: una espera de la batería no se rinde antes de 6 s (D-899) ----
   {
     const a = fuente.indexOf('  const HASTA_MIN = '), b = fuente.indexOf('\n  function ok(', a);
-    ok(a > 0 && b > a, 'JT29 tests/regresion.js lleva su espera (`hasta`) con su mínimo');
+    ok(a > 0 && b > a, 'JT29 la batería lleva su espera (`hasta`) con su mínimo');
     let reloj = 0; const real = Date.now;   // la espera de verdad, con un reloj inventado: 50 ms por vuelta, sin esperar nada
     const H = a > 0 && b > a ? new Function('espera', fuente.slice(a, b) + '\n  return { hasta, HASTA_MIN };')(ms => { reloj += ms; return Promise.resolve(); }) : null;
     const cuando = async (llega, ...args) => { reloj = 0; Date.now = () => reloj; try { await H.hasta(() => reloj >= llega, ...args); return ['llega', reloj]; } catch (e) { return ['cae', reloj, e.message]; } finally { Date.now = real; } };
@@ -279,8 +299,59 @@ try {
   r = orden(['--cual', '--raiz', join(DIR, 'no-hay')], { env: { PUPPETEER_CACHE_DIR: cache, CHROME: '' } });
   ok(r.code === 0 && r.out.trim() === v10, 'JT28 --cual no pide el repo: vale desde cualquier carpeta', r.out);
 
+  // ---- JT33: el índice de tests/regresion.js y la carpeta tests/regresion/ llevan lo mismo, en los dos sentidos (D-902) ----
+  const ind = (...L) => ['(() => {', '  // ---- índice ----', '  const INDICE = [', ...L, '  ];', '  // ---- /índice ----', '})();'].join('\n');
+  igual(indiceDe(ind("    '01-a.js',   // una", "    '02-b.js',   // otra")), ['01-a.js', '02-b.js'], 'JT33 el índice: sus archivos, en su orden');
+  igual(indiceDe("(() => {\n  prueba('A1');\n})();"), null, 'JT33 una batería de una pieza no lleva índice');
+  const malos = { vacío: ind(), 'una línea tachada': ind("    '01-a.js',   // una", "    // '02-b.js',   // otra"), 'dos en una línea': ind("    '01-a.js', '02-b.js',   // las dos"), 'sin decir qué lleva': ind("    '01-a.js',"),
+    'otra carpeta': ind("    '../01-a.js',   // una"), repetido: ind("    '01-a.js',   // una", "    '01-a.js',   // otra"), 'sin cierre': ind("    '01-a.js',   // una").replace('// ---- /índice ----', '') };
+  igual(Object.keys(malos).filter(k => !/índice de tests\/regresion\.js/.test(lanza(() => indiceDe(malos[k])))), [], 'JT33 un índice que no se entiende se dice: no se lee a medias');
+  const ordenSin = (rompe, mas = []) => orden(['--raiz', falsa({}, { partida: true, rompe }), '--chrome', process.execPath, ...mas]);   // no llega a lanzar ningún Chrome
+  for (const [que, rompe, dice] of [
+    ['un archivo de en medio borrado', t => rmSync(join(t, 'regresion', '03-b-c.js')), /en el índice y no en la carpeta: 03-b-c\.js/],
+    ['el primero borrado', t => rmSync(join(t, 'regresion', '01-herramientas.js')), /en el índice y no en la carpeta: 01-herramientas\.js/],
+    ['el último borrado', t => rmSync(join(t, 'regresion', '99-pasar.js')), /en el índice y no en la carpeta: 99-pasar\.js/],
+    ['una línea del índice que falta', t => cambia(t, 'regresion.js', x => x.replace("    '03-b-c.js',   // inventado\n", '')), /en la carpeta y no en el índice: 03-b-c\.js/],
+    ['un archivo nuevo sin apuntar', t => writeFileSync(join(t, 'regresion', '05-e.js'), "'use strict';\n  prueba('E1');\nBATERIA.llega();\n"), /en la carpeta y no en el índice: 05-e\.js/],
+    ['la carpeta entera borrada', t => rmSync(join(t, 'regresion'), { recursive: true }), /en el índice y no en la carpeta: 01-herramientas\.js, 02-a\.js/],
+    ['el índice perdido', t => cambia(t, 'regresion.js', x => x.replace(/ *\/\/ ---- índice[^]*\/índice ----/, '')), /no lleva su índice/],
+    ['una ayuda con el nombre de otra', t => ['02-a.js', '04-d.js'].forEach((a, k) => cambia(t, join('regresion', a), x => x.replace("'use strict';\n", `'use strict';\n  ${k ? 'async function' : 'function'} mira() {}\n`))), /mira \(02-a\.js y 04-d\.js\)/],
+  ]) {
+    r = ordenSin(rompe);
+    ok(r.code === 2 && dice.test(r.out) && !r.res, `JT33 ${que}: la orden lo dice, sale con 2 y no pasa nada`, r.out);
+  }
+  r = ordenSin(t => rmSync(join(t, 'regresion', '03-b-c.js')), ['--solo=A1']);
+  ok(r.code === 2 && /03-b-c\.js/.test(r.out) && !r.res, 'JT33 también con --solo de una prueba de otro archivo', r.out);
+  {
+    const t = join(falsa({}, { partida: true, rompe: t => writeFileSync(join(t, 'regresion', '.DS_Store'), 'x') }), 'tests');
+    igual(listaDe(fuenteDe(t)), IDS, 'JT33 cuando cuadran, la lista sale de los archivos en su orden (un .DS_Store no cuenta)');
+    const una = join(falsa(), 'tests');
+    igual(fuenteDe(una), readFileSync(join(una, 'regresion.js'), 'utf8'), 'JT38 una copia de una pieza, de antes: se lee tests/regresion.js como siempre');
+  }
+
+  // ---- JT39: los archivos de la batería de verdad (D-902) ----
+  {
+    const T = join(RAIZ, 'tests'), archivos = indiceDe(readFileSync(join(T, 'regresion.js'), 'utf8')), txt = archivos.map(a => readFileSync(join(T, 'regresion', a), 'utf8'));
+    igual([archivos[0], archivos[archivos.length - 1]], ['01-herramientas.js', '99-pasar.js'], 'JT39 lo común va el primero y lo que pasa las pruebas, el último');
+    igual(archivos.filter((a, k) => !txt[k].startsWith("'use strict';")), [], "JT39 cada archivo empieza por 'use strict'");
+    igual(archivos.slice(0, -1).filter((a, k) => !/^BATERIA\.llega\(\);/.test(txt[k].trimEnd().split('\n').pop())), [], 'JT39 y acaba apuntando que ha llegado: es su última línea');
+    ok(/\nBATERIA\.llega\(\);[^\n]*\n  if \(new URLSearchParams\(location\.search\)\.has\('auto'\)\) pasar\(\);\n$/.test(txt[txt.length - 1]), 'JT39 el último se apunta justo antes de `?auto`');
+    igual(archivos.slice(1, -1).filter((a, k) => !listaDe(txt[k + 1]).length), [], 'JT39 ningún archivo sin pruebas, salvo el primero y el último');
+    const junto = join(DIR, 'junto.js'); writeFileSync(junto, txt.join('\n'));
+    const c = spawnSync(process.execPath, ['--check', junto], { encoding: 'utf8' });
+    ok(c.status === 0, 'JT39 todos juntos, sin errores de escritura ni nombres que choquen', c.stderr);
+  }
+
+  // Una página con su resumen y su botón, tal como quedan: con un Chrome sin ventana que la escribe y se cierra.
+  const pagina = (url, mas = []) => new Promise(res => {
+    const perfil = mkdtempSync(join(DIR, 'perfil-')), h = spawn(CHROME, ['--headless=new', '--dump-dom', '--virtual-time-budget=3000', '--timeout=30000', '--no-first-run', '--user-data-dir=' + perfil, ...mas, url], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let o = ''; const fin = setTimeout(() => h.kill(), 60000);
+    h.stdout.on('data', d => { o += d; }); h.on('error', () => {});
+    h.on('close', () => { clearTimeout(fin); res({ dom: o, resumen: (/<p id="resumen">([^]*?)<\/p>/.exec(o) || [])[1] || '', apagado: /<button id="go" disabled/.test(o), empezo: /<iframe id="mesa"[^>]* src=/.test(o) }); });
+  });
+
   // ---- JT22 a JT25: la orden entera, con Chrome y una batería inventada ----
-  if (!existsSync(CHROME)) console.log('  --   sin Chrome en ' + CHROME + ': me salto JT22 a JT25 (la orden entera)');
+  if (!existsSync(CHROME)) console.log('  --   sin Chrome en ' + CHROME + ': me salto JT22 a JT25 (la orden entera) y JT34 a JT37 (la página)');
   else {
     const tmp = realpathSync(mkdtempSync(join(DIR, 'tmp-')));
     r = orden(['--raiz', falsa({ enOrden: true }), '--ventanas', '3'], { tmp });
@@ -306,7 +377,7 @@ try {
     r = orden(['--raiz', falsa({ cuelga: true }), '--ventanas', '2', '--tope', '0.08']);
     ok(r.code === 2 && /ventana 1: sin terminar/.test(r.out) && /Pasando A1/.test(r.out), 'JT24 una ventana que no acaba: sale con 2 y dice por dónde iba', r.out);
     r = orden(['--raiz', falsa({}, { fuera: true }), '--ventanas', '2']);
-    ok(r.code === 2 && /las pruebas de la página no son las de tests\/regresion\.js/.test(r.out), 'JT24 la página tiene una prueba que el archivo no nombra: sale con 2, no la deja sin pasar', r.out);
+    ok(r.code === 2 && /las pruebas de la página no son las que se leen en sus archivos/.test(r.out), 'JT24 la página tiene una prueba que el archivo no nombra: sale con 2, no la deja sin pasar', r.out);
     r = orden(['--raiz', falsa({ limpieza: 'quedó un cliente de prueba' }), '--ventanas', '1']);
     ok(r.code === 1 && /la limpieza falló: quedó un cliente de prueba/.test(r.out), 'JT24 la limpieza falla: sale con 1', r.out);
     r = orden(['--raiz', falsa({ error: 'hay datos de otro cliente' }), '--ventanas', '1']);
@@ -321,6 +392,60 @@ try {
     const sinT = falsa({ siempre: ['A1'] });
     r = orden(['--raiz', sinT, '--ventanas', '2', '--tiempos']);
     ok(r.code === 1 && /No apunto los tiempos/.test(r.out) && !existsSync(join(sinT, 'tests', 'bateria-tiempos.json')), 'JT25 --tiempos con un fallo: no apunta nada', r.out);
+
+    // ---- JT34: repartida en archivos, la orden pasa igual; con uno a medias, no es verde y dice cuál y por qué (D-902) ----
+    const partida = (rompe = null, mas = [], guion = { enOrden: true }) => orden(['--raiz', falsa(guion, { partida: true, rompe }), '--ventanas', '3', ...mas]);
+    r = partida();
+    ok(r.code === 0 && /20 de 20 pasan\./.test(r.out) && r.res.pruebas.map(t => t.id).join() === IDS.join(), 'JT34 repartida en cinco archivos: las mismas pruebas, en su orden y en verde', r.out);
+    r = partida(null, [], { enOrden: true, siempre: ['B3'] });
+    ok(r.code === 1 && / ✗ B3: rota a propósito/.test(r.out), 'JT34 repartida, un fallo de verdad sigue siendo un fallo', r.out);
+    const cola = 'BATERIA.llega();\n';
+    for (const [que, archivo, fn, dice, mas] of [
+      ['un error de escritura', '03-b-c.js', x => x + 'const = 1;\n', /03-b-c\.js \(.*SyntaxError.*línea \d+\)/],
+      ['un error de escritura, con --solo de otro archivo', '03-b-c.js', x => x + 'const = 1;\n', /03-b-c\.js/, ['--solo=A1']],
+      ['uno que falla a medias', '03-b-c.js', x => x.replace(cola, 'noExiste();\n' + cola), /03-b-c\.js \(.*noExiste is not defined.*\)/],
+      ['uno que falla después de su última línea', '03-b-c.js', x => x + 'noExiste();\n', /03-b-c\.js \(.*noExiste is not defined.*\)/],
+      ['uno cortado', '04-d.js', x => x.replace(cola, ''), /04-d\.js/],
+      ['el primero, roto', '01-herramientas.js', x => x + 'const = 1;\n', /01-herramientas\.js \(.*SyntaxError/],
+      ['el último, roto', '99-pasar.js', x => x + 'const = 1;\n', /99-pasar\.js \(.*SyntaxError/],
+    ]) {
+      r = partida(t => cambia(t, join('regresion', archivo), fn), mas);
+      ok(r.code === 2 && /archivos que faltan o no cargan enteros/.test(r.out) && dice.test(r.out) && !/ de \d+ pasan\./.test(r.out), `JT34 ${que}: sale con 2 y dice cuál`, r.out);
+    }
+
+    // ---- JT35: una prueba repetida en dos archivos ----
+    r = partida(t => cambia(t, 'regresion/04-d.js', x => x.replace(cola, "  prueba('A2');\n" + cola)));
+    ok(r.code === 2 && /pruebas repetidas en la batería: A2/.test(r.out) && !r.res, 'JT35 una prueba en dos archivos: la orden lo dice y no empieza', r.out);
+    r = partida(t => cambia(t, 'regresion/04-d.js', x => x.replace(cola, "  if (T) prueba('A2');\n" + cola)));
+    ok(r.code === 2 && /pruebas repetidas: A2/.test(r.out) && !/ de 20 pasan\./.test(r.out), 'JT35 una que solo se ve al cargar: lo dice la página, y no es verde', r.out);
+
+    // ---- JT36: la página de verdad, sin la orden: al abrirla, con `?auto` y con `?solo=` de otro archivo ----
+    const web2 = join(DIR, 'pagina'), T2 = join(web2, 'tests'), limpia = () => { rmSync(web2, { recursive: true, force: true }); mkdirSync(web2); cpSync(join(RAIZ, 'tests'), T2, { recursive: true }); };
+    limpia();
+    const sv2 = await servidor(web2);
+    try {
+      const u = (q = '', host = '127.0.0.1') => `http://${host}:${sv2.puerto}/tests/regresion.html${q}`;
+      let g = await pagina(u());
+      ok(g.resumen === LISTA.length + ' pruebas listas.' && !g.apagado, 'JT36 con todo en su sitio: las ' + LISTA.length + ' listas y el botón encendido', g.resumen);
+      for (const [que, archivo, fn] of [
+        ['borrado, el primero', '01-herramientas.js'], ['borrado, uno de en medio', '19-feed-continuo.js'], ['borrado, el último', '99-pasar.js'],
+        ['con un error de escritura', '19-feed-continuo.js', x => x.replace('BATERIA.llega();', 'const = 1;\nBATERIA.llega();')],
+        ['cortado, el último', '99-pasar.js', x => x.slice(0, x.length >> 1)],
+        ['con una prueba de otro', '19-feed-continuo.js', x => x.replace('BATERIA.llega();', "prueba('M1', 'otra', async () => {});\nBATERIA.llega();")],
+      ]) {
+        limpia();
+        if (fn) cambia(T2, join('regresion', archivo), fn); else rmSync(join(T2, 'regresion', archivo));
+        const dice = /otro/.test(que) ? /^No se pudo pasar la batería: pruebas repetidas: M1$/ : new RegExp('^No se pudo pasar la batería: archivos que faltan o no cargan enteros: ' + archivo.replace('.', '\\.') + (fn ? ' \\(.*(SyntaxError)' : ' \\(no está'));
+        const v = await Promise.all(['', '?auto', '?auto&solo=M1'].map(q => pagina(u(q))));
+        ok(v.every(g => dice.test(g.resumen) && g.apagado && !g.empezo), `JT36 ${archivo} ${que}: lo dice y no empieza (al abrir, con ?auto y con ?solo=)`, JSON.stringify(v.map(g => [g.resumen.slice(0, 200), g.apagado, g.empezo])));
+      }
+
+      // ---- JT37: fuera de 127.0.0.1 no corre ninguno de los archivos ----
+      limpia();
+      g = await pagina(u('?auto', 'mesa-publicada.test'), ['--host-resolver-rules=MAP mesa-publicada.test 127.0.0.1']);
+      ok(/<main><p class="no"><b>Esta batería solo corre en 127\.0\.0\.1 o localhost<\/b>, sobre una copia de la mesa\. Aquí trabajaría con los datos reales de este navegador\. Ver CLAUDE\.md, «Probar»\.<\/p><\/main>/.test(g.dom)
+        && !/regresion\/\d\d-/.test(g.dom), 'JT37 en otro sitio: el aviso de siempre y ningún archivo de pruebas', g.dom.slice(-600));
+    } finally { await sv2.cerrar(); }
   }
 } finally {
   rmSync(DIR, { recursive: true, force: true });

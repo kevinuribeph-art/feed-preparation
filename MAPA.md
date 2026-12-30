@@ -131,11 +131,15 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
 - La batería, de una orden (D-897): `tools/bateria.mjs` copia `mesa/`, `portal/` y `tests/` a una carpeta temporal, la sirve en
   127.0.0.1 en un puerto libre (nunca la carpeta del repo) y la reparte en varios Chrome sin ventana, cada uno con su perfil (su
   almacén): trozos seguidos, cortados solo entre familias, con lo que tardó cada prueba (`tests/bateria-tiempos.json`; se pone al
-  día con `--tiempos`). Comprueba que las pruebas de la página (`window.PRUEBAS`, de `tests/regresion.js`) son las repartidas y que
+  día con `--tiempos`). Comprueba que las pruebas de la página (`window.PRUEBAS`, de `tests/regresion/99-pasar.js`) son las repartidas y que
   al juntar está cada una, una sola vez; lo que cae lo repite sin carga con las de su familia que van delante. Sale con 0, con 1
   (algo falla) o con 2 (no se pudo pasar entera). Qué Chrome (D-898): el que se pida (`--chrome`, `CHROME`), el de pruebas más nuevo
   de `~/.cache/puppeteer/` o Google Chrome; `--cual` lo dice y sale. Su prueba: `tests/bateria.mjs`.
-  Las esperas de `tests/regresion.js` (D-899): `hasta` no se rinde antes de 6 s (`HASTA_MIN`), salvo con `justo`.
+  Las pruebas (D-902): `tests/regresion.js` mira que sea local y carga, en el orden de su índice, los archivos de `tests/regresion/`:
+  `01-herramientas.js` (lo común), uno por zona y `99-pasar.js` (`pasar()`, el botón, `?auto`). Son archivos clásicos: comparten nombres.
+  Si falta uno, no llega a su última línea (`BATERIA.llega()`) o repite una prueba, la página no empieza y lo dice (`BATERIA.quejas()`);
+  la carpeta frente al índice y los nombres repetidos los mira `tools/bateria.mjs` (`fuenteDe`), que con `--raiz` lee también una de antes, de una pieza.
+  Las esperas de la batería (D-899, `01-herramientas.js`): `hasta` no se rinde antes de 6 s (`HASTA_MIN`), salvo con `justo`.
 - `mesa.js` pesa unos 1,3 MB: busca con grep en vez de leerlo entero. Una función nueva grande va
   en su propio archivo, como `libre.js`.
 - El portal también en Fly.io (D-468), con su propia dirección (los fines de semana de partido bloquean las de Cloudflare): la app

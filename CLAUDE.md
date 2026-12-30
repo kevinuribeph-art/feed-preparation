@@ -127,12 +127,13 @@ Aquí, el mapa y las reglas.
 - De una orden (D-897): `node tools/bateria.mjs` hace esa copia, la sirve y pasa la batería repartida en cuatro Chrome sin ventana
   (unos 10 minutos; en una ventana, 38); `--solo=M3,E2`, solo esas; `--ventanas 1`, entera en una. Lo que cae lo repite sin carga y,
   si pasa, lo dice. Sale con 0 solo si están todas y en verde. Su prueba, sin red: `node tests/bateria.mjs`, antes de cada PR que
-  toque `tools/bateria.mjs` o el corredor de `tests/regresion.js`.
+  toque `tools/bateria.mjs`, `tests/regresion.js`, `tests/regresion/99-pasar.js` o `01-herramientas.js`.
 - Qué Chrome (D-898): el de pruebas de Google (`chrome-headless-shell`) más nuevo de `~/.cache/puppeteer/`, que no asoma en el Dock; si no
   está, Google Chrome (su icono salta cada vez que arranca), y lo dice. Un guion que lance su propio Chrome sin ventana, con el de
   `node tools/bateria.mjs --cual`. Nunca dentro de Documentos, Escritorio o Descargas: macOS pregunta y sus páginas no arrancan. Cómo
   bajarlo (con el OK de Kevin) y ponerlo al día, en la cabecera de `tools/bateria.mjs`.
-- Cada fallo corregido suma su prueba en `tests/regresion.js`.
+- Cada fallo corregido suma su prueba en el archivo de su zona de `tests/regresion/`, con su prefijo y detrás de las suyas (D-902). El índice y
+  el orden, en `tests/regresion.js`, que solo los carga; un archivo nuevo, con su línea allí, delante de `99-pasar.js`.
 - Las esperas de la batería (D-899): `hasta(fn, ms, qué)` nunca se rinde antes de 6 s, diga lo que diga `ms` (con el Mac cargado lo
   esperado llega, pero tarde; la prueba que pasa no tarda más). Si el plazo es lo que se prueba, `hasta(fn, ms, qué, true)`. Nunca un
   `espera(n)` corto con una afirmación detrás: `hasta` con lo que se espera. Una prueba prepara todo lo que necesita: tiene que pasar sola.

@@ -69,7 +69,22 @@ export function fuenteDe(tests) {
     throw new Error('el índice de tests/regresion.js y la carpeta tests/regresion/ no cuadran' + (faltan.length ? ` · en el índice y no en la carpeta: ${faltan.join(', ')}` : '')
       + (sueltos.length ? ` · en la carpeta y no en el índice: ${sueltos.join(', ')}` : ''));
   }
-  return indice.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
+  const txt = indice.map(f => fs.readFileSync(path.join(dir, f), 'utf8')), dobles = nombresDobles(indice, txt);
+  if (dobles.length) throw new Error('nombres de primer nivel en dos sitios de tests/regresion/ (el segundo tapa al primero): ' + dobles.slice(0, 5).join(', '));
+  return txt.join('\n');
+}
+
+// Los nombres de primer nivel (dos espacios de sangría) que se declaran dos veces: los archivos los comparten, y una `function`
+// repetida tapa a la otra sin decir nada, así que otras pruebas pasarían a usar una ayuda que no es la suya.
+export function nombresDobles(archivos, txt) {
+  const de = new Map(), dobles = [];
+  txt.forEach((x, k) => {
+    for (const m of x.matchAll(/^  (?:(?:async )?function\*? ?|const |let |class )([\w$]+)/gm)) {
+      if (de.has(m[1])) dobles.push(`${m[1]} (${de.get(m[1])} y ${archivos[k]})`);
+      de.set(m[1], archivos[k]);
+    }
+  });
+  return dobles;
 }
 
 // Los ids de las pruebas, en su orden, leídos de ese texto (cada una se apunta con `prueba('ID', …)` al principio de su línea).

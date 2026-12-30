@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { atrasado, chromeDePruebas, cualChrome, enCarpetaProtegida, familia, fuenteDe, indiceDe, juntar, listaDe, opciones, paraRepetir, repartir, saltaEnElDock, servidor, tramos, versionDePruebas } from '../tools/bateria.mjs';
+import { atrasado, chromeDePruebas, cualChrome, enCarpetaProtegida, familia, fuenteDe, indiceDe, juntar, listaDe, nombresDobles, opciones, paraRepetir, repartir, saltaEnElDock, servidor, tramos, versionDePruebas } from '../tools/bateria.mjs';
 
 const BATERIA = fileURLToPath(new URL('../tools/bateria.mjs', import.meta.url));
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
@@ -315,6 +315,7 @@ try {
     ['un archivo nuevo sin apuntar', t => writeFileSync(join(t, 'regresion', '05-e.js'), "'use strict';\n  prueba('E1');\nBATERIA.llega();\n"), /en la carpeta y no en el índice: 05-e\.js/],
     ['la carpeta entera borrada', t => rmSync(join(t, 'regresion'), { recursive: true }), /en el índice y no en la carpeta: 01-herramientas\.js, 02-a\.js/],
     ['el índice perdido', t => cambia(t, 'regresion.js', x => x.replace(/ *\/\/ ---- índice[^]*\/índice ----/, '')), /no lleva su índice/],
+    ['una ayuda con el nombre de otra', t => ['02-a.js', '04-d.js'].forEach((a, k) => cambia(t, join('regresion', a), x => x.replace("'use strict';\n", `'use strict';\n  ${k ? 'async function' : 'function'} mira() {}\n`))), /mira \(02-a\.js y 04-d\.js\)/],
   ]) {
     r = ordenSin(rompe);
     ok(r.code === 2 && dice.test(r.out) && !r.res, `JT33 ${que}: la orden lo dice, sale con 2 y no pasa nada`, r.out);
@@ -336,10 +337,7 @@ try {
     igual(archivos.slice(0, -1).filter((a, k) => !/^BATERIA\.llega\(\);/.test(txt[k].trimEnd().split('\n').pop())), [], 'JT39 y acaba apuntando que ha llegado: es su última línea');
     ok(/\nBATERIA\.llega\(\);[^\n]*\n  if \(new URLSearchParams\(location\.search\)\.has\('auto'\)\) pasar\(\);\n$/.test(txt[txt.length - 1]), 'JT39 el último se apunta justo antes de `?auto`');
     igual(archivos.slice(1, -1).filter((a, k) => !listaDe(txt[k + 1]).length), [], 'JT39 ningún archivo sin pruebas, salvo el primero y el último');
-    // un nombre de primer nivel en dos archivos: con const no carga el segundo; con function, uno tapa al otro sin decir nada
-    const de = new Map(), dobles = [];
-    txt.forEach((x, k) => { for (const m of x.matchAll(/^  (?:(?:async )?function\*? ?|const |let |class )([\w$]+)/gm)) { if (de.has(m[1])) dobles.push(`${m[1]} (${de.get(m[1])} y ${archivos[k]})`); de.set(m[1], archivos[k]); } });
-    ok(de.size > 1000 && !dobles.length, 'JT39 ningún nombre de primer nivel está dos veces (' + de.size + ' nombres)', dobles.slice(0, 5).join(', '));
+    igual(nombresDobles(archivos, txt), [], 'JT39 ningún nombre de primer nivel está dos veces');
     const junto = join(DIR, 'junto.js'); writeFileSync(junto, txt.join('\n'));
     const c = spawnSync(process.execPath, ['--check', junto], { encoding: 'utf8' });
     ok(c.status === 0, 'JT39 todos juntos, sin errores de escritura ni nombres que choquen', c.stderr);
@@ -407,12 +405,13 @@ try {
       ['un error de escritura', '03-b-c.js', x => x + 'const = 1;\n', /03-b-c\.js \(.*SyntaxError.*línea \d+\)/],
       ['un error de escritura, con --solo de otro archivo', '03-b-c.js', x => x + 'const = 1;\n', /03-b-c\.js/, ['--solo=A1']],
       ['uno que falla a medias', '03-b-c.js', x => x.replace(cola, 'noExiste();\n' + cola), /03-b-c\.js \(.*noExiste is not defined.*\)/],
+      ['uno que falla después de su última línea', '03-b-c.js', x => x + 'noExiste();\n', /03-b-c\.js \(.*noExiste is not defined.*\)/],
       ['uno cortado', '04-d.js', x => x.replace(cola, ''), /04-d\.js/],
       ['el primero, roto', '01-herramientas.js', x => x + 'const = 1;\n', /01-herramientas\.js \(.*SyntaxError/],
       ['el último, roto', '99-pasar.js', x => x + 'const = 1;\n', /99-pasar\.js \(.*SyntaxError/],
     ]) {
       r = partida(t => cambia(t, join('regresion', archivo), fn), mas);
-      ok(r.code === 2 && /archivos que faltan o no llegan a su última línea/.test(r.out) && dice.test(r.out) && !/ de \d+ pasan\./.test(r.out), `JT34 ${que}: sale con 2 y dice cuál`, r.out);
+      ok(r.code === 2 && /archivos que faltan o no cargan enteros/.test(r.out) && dice.test(r.out) && !/ de \d+ pasan\./.test(r.out), `JT34 ${que}: sale con 2 y dice cuál`, r.out);
     }
 
     // ---- JT35: una prueba repetida en dos archivos ----
@@ -437,7 +436,7 @@ try {
       ]) {
         limpia();
         if (fn) cambia(T2, join('regresion', archivo), fn); else rmSync(join(T2, 'regresion', archivo));
-        const dice = /otro/.test(que) ? /^No se pudo pasar la batería: pruebas repetidas: M1$/ : new RegExp('^No se pudo pasar la batería: archivos que faltan o no llegan a su última línea: ' + archivo.replace('.', '\\.') + (fn ? ' \\(.*(SyntaxError)' : ' \\(no está'));
+        const dice = /otro/.test(que) ? /^No se pudo pasar la batería: pruebas repetidas: M1$/ : new RegExp('^No se pudo pasar la batería: archivos que faltan o no cargan enteros: ' + archivo.replace('.', '\\.') + (fn ? ' \\(.*(SyntaxError)' : ' \\(no está'));
         const v = await Promise.all(['', '?auto', '?auto&solo=M1'].map(q => pagina(u(q))));
         ok(v.every(g => dice.test(g.resumen) && g.apagado && !g.empezo), `JT36 ${archivo} ${que}: lo dice y no empieza (al abrir, con ?auto y con ?solo=)`, JSON.stringify(v.map(g => [g.resumen.slice(0, 200), g.apagado, g.empezo])));
       }

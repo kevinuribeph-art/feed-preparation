@@ -6,8 +6,8 @@
 // De una orden y repartida en varias ventanas: node tools/bateria.mjs (D-897), que lee window.PRUEBAS.
 //
 // Las pruebas están en tests/regresion/, un archivo por zona (D-902). Este solo los carga, uno detrás de otro y en el orden del
-// índice, que es el orden en que pasan. Son archivos clásicos: lo que uno declara lo ven los siguientes, y ningún nombre se repite.
-//   · Dónde está una prueba: grep -l "prueba('MV31'" tests/regresion/*.js
+// índice, que es el orden en que pasan. Son archivos clásicos: lo que uno declara lo ven los siguientes, y ningún nombre de primer nivel se repite.
+//   · Dónde está una prueba: grep -n "('MV31'" tests/regresion/*.js (si sale también con `rehacer`, la que corre es esa)
 //   · Una prueba nueva: en el archivo de su zona, con su prefijo y detrás de las suyas. Un archivo nuevo: con su línea en el
 //     índice (99-pasar.js, siempre el último), y dentro la primera y la última línea de cualquiera de los otros.
 //   · Un archivo que falta, que no llega a su última línea o que repite una prueba: la batería no empieza y dice cuál. Un archivo
@@ -44,8 +44,8 @@
     '18-acuerdos-iva-y-paquetes.js',            // los acuerdos, el IVA, los paquetes y «Tu plan»
     '19-feed-continuo.js',                      // el feed seguido de todos los meses
     '20-sin-notion-y-esporadicos.js',           // sin Notion, los esporádicos y cambiar el tipo de una publicación
-    '21-tareas-web-e-iphone.js',                // las hechas de hoy, el nombre del mes y la web del cliente al día
-    '22-iphone-sesiones-y-avisos.js',           // sesiones y avisos en el iPhone, y programar desde el servidor
+    '21-tareas-web-e-iphone.js',                // las hechas de hoy, el nombre del mes, la web del cliente al día y retoques del iPhone
+    '22-iphone-sesiones-y-avisos.js',           // arreglos rápidos, sesiones y avisos en el iPhone, y programar desde el servidor
     '23-iphone-deslizar.js',                    // deslizar las filas en el iPhone
     '24-planos-ajustes-y-facturas.js',          // los planos, «Ajustes» del iPhone, subir fotos iguales y las facturas solas
     '25-varias-ventanas.js',                    // la ventana que solo mira, varias ventanas y otros aparatos
@@ -58,7 +58,7 @@
     '32-clientes-y-tareas.js',                  // las filas de clientes y tareas
     '33-ruedas-y-mesa-dentro.js',               // las ruedas del iPhone y Finanzas dentro de la Mesa
     '34-sin-frontera-a.js',                     // tareas y cobros desde las dos apps, primera parte
-    '35-sin-frontera-b.js',                     // segunda parte, lo escrito que no se pierde y copiar el caption
+    '35-sin-frontera-b.js',                     // segunda parte, lo que no se pierde, el calendario en Safari y copiar el caption
     '99-pasar.js',                              // el botón, `?auto` y `?solo=`: siempre el último
   ];
   // ---- /índice ----
@@ -66,22 +66,25 @@
   const hechos = new Set(), repetidas = [], porque = new Map();
   const nombre = u => String(u || '').split(/[?#]/)[0].split('/').pop();
   window.BATERIA = {
-    llega: () => { hechos.add(nombre(document.currentScript && document.currentScript.src)); },
+    llega: () => {
+      const a = nombre(document.currentScript && document.currentScript.src);
+      hechos.add(a);
+      if (a === INDICE[INDICE.length - 1]) removeEventListener('error', alFallar, true);   // empiezan las pruebas: sus errores no son de cargar
+    },
     repetida: id => { repetidas.push(id); },
     // por qué no se puede pasar, o '' si está todo
     quejas() {
-      const faltan = INDICE.filter(a => !hechos.has(a)), unas = v => v.slice(0, 3).join(' · ') + (v.length > 3 ? ` · y ${v.length - 3} más` : '');
-      return [faltan.length && `archivos que faltan o no llegan a su última línea: ${unas(faltan.map(a => a + (porque.has(a) ? ` (${porque.get(a)})` : '')))}`,
+      const faltan = INDICE.filter(a => !hechos.has(a) || porque.has(a)), unas = v => v.slice(0, 3).join(' · ') + (v.length > 3 ? ` · y ${v.length - 3} más` : '');
+      return [faltan.length && `archivos que faltan o no cargan enteros: ${unas(faltan.map(a => a + (porque.has(a) ? ` (${porque.get(a)})` : '')))}`,
         repetidas.length && `pruebas repetidas: ${unas(repetidas)}`].filter(Boolean).join('; ');
     },
   };
-  const alFallar = e => {                              // por qué no llegó: solo mientras cargan, no durante las pruebas
+  const alFallar = e => {                              // por qué no carga entero, aunque falle después de su última línea
     const a = nombre(e.target && e.target.src || e.filename);
     if (INDICE.includes(a) && !porque.has(a)) porque.set(a, e.message ? `${e.message}, línea ${e.lineno}` : 'no está');
   };
   addEventListener('error', alFallar, true);
   addEventListener('load', () => {
-    removeEventListener('error', alFallar, true);
     const error = BATERIA.quejas();
     if (!error) return;
     document.getElementById('go').disabled = true;

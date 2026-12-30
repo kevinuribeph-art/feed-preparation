@@ -138,7 +138,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   Las pruebas (D-902): `tests/regresion.js` mira que sea local y carga, en el orden de su índice, los archivos de `tests/regresion/`:
   `01-herramientas.js` (lo común), uno por zona y `99-pasar.js` (`pasar()`, el botón, `?auto`). Son archivos clásicos: comparten nombres.
   Si falta uno, no llega a su última línea (`BATERIA.llega()`) o repite una prueba, la página no empieza y lo dice (`BATERIA.quejas()`);
-  la carpeta frente al índice la compara `tools/bateria.mjs` (`fuenteDe`), que con `--raiz` lee también una de antes, de una pieza.
+  la carpeta frente al índice y los nombres repetidos los mira `tools/bateria.mjs` (`fuenteDe`), que con `--raiz` lee también una de antes, de una pieza.
   Las esperas de la batería (D-899, `01-herramientas.js`): `hasta` no se rinde antes de 6 s (`HASTA_MIN`), salvo con `justo`.
 - `mesa.js` pesa unos 1,3 MB: busca con grep en vez de leerlo entero. Una función nueva grande va
   en su propio archivo, como `libre.js`.

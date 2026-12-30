@@ -49459,6 +49459,37 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
   });
   // ---- /pa3-pp13 ----
 
+  // ---- copiar-caption ----
+  prueba('JT32', 'Copiar el caption elegido en el iPhone (D-901): un símbolo junto a «Caption» copia el texto entero, con sus saltos de línea y sin el tono, y lo dice; si no se puede, también lo dice; sin caption elegido no sale, y no escribe nada en la Mesa', async () => {
+    const key = await tableroMovil(), txt = 'Pan & café «de verdad» <hoy>\n\nSegunda línea 🥐\n#obrador #cafe';
+    M.loadCaptions([{ slotId: 'r1', options: [{ tone: 'Cercano', text: txt }, { tone: 'Profesional', text: 'dos' }, { tone: 'Poético', text: 'tres' }], force: true }]);
+    M._test.setSlot('r1', { caption: { ...slot('r1').caption, pick: 0 } }); await M.flush();
+    await enMovilPagina(async () => {
+      const Q = s => W.document.querySelector('#movil ' + s), copiado = []; let falla = false;
+      Object.defineProperty(W.navigator, 'clipboard', { configurable: true, value: { writeText: async t => { if (falla) throw new Error('no'); copiado.push(t); } } });
+      await irMovil(`#pub/${key}/r1`, '#movil .cap-b .cap-t');
+      const b = Q('.cap-h [data-a="copiar"]'); ok(b, 'no sale el símbolo de copiar');
+      igual(b.getAttribute('aria-label'), 'Copiar el caption', 'su nombre para VoiceOver');
+      const r = b.getBoundingClientRect(), h = Q('.cap-h h2').getBoundingClientRect(), l = Q('.cap-h .lnk').getBoundingClientRect();
+      ok(r.width >= 44 && r.height >= 44, 'se toca mal: ' + r.width + ' × ' + r.height);
+      ok(r.left >= h.right && r.right <= l.left && l.right <= 375, 'el símbolo pisa el título o las opciones');
+      const dibujo = b.innerHTML, antes = await leerTodo(), dj0 = await djN();
+      b.click(); await hasta(() => Q('.toast.on'), 3000, 'el aviso');
+      igual(copiado, [txt], 'lo copiado');
+      igual(Q('.toast span').textContent, 'Caption copiado.', 'el aviso');
+      ok(b.innerHTML !== dibujo, 'el símbolo no cambia al copiar');
+      await hasta(() => b.innerHTML === dibujo, 6000, 'el símbolo de siempre');
+      falla = true; b.click(); await hasta(() => Q('.toast.error.on'), 3000, 'el aviso de que no se pudo');
+      igual([copiado.length, b.innerHTML === dibujo], [1, true], 'sin copiar, parece copiado');
+      ok((await leerTodo()) === antes && await djN() === dj0, 'copiar escribió en la Mesa');
+      await irMovil(`#pub/${key}/r2`, '#movil .cap-b.vacia');   // con opciones y ninguna elegida
+      ok(!Q('[data-a="copiar"]'), 'sin caption elegido, sale el símbolo');
+      await irMovil(`#pub/${key}/r4`, '#movil .cap-b.vacia');   // sin opciones
+      ok(!Q('[data-a="copiar"]'), 'sin opciones, sale el símbolo');
+    }, { w: 375, h: 667 });
+  });
+  // ---- /copiar-caption ----
+
   window.PRUEBAS = T.map(t => t.id);               // los ids, en su orden: tools/bateria.mjs comprueba que reparte estas y no otras (D-897)
   window.pasarBateria = pasar;
   $('go').disabled = false; $('go').onclick = pasar;

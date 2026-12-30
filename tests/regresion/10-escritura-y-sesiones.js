@@ -754,29 +754,29 @@
       ok(W.getSelection().anchorOffset < 3, 'el cursor no va donde se pulsó: ' + W.getSelection().anchorOffset);
       // Esc escribiendo la cierra y lo escrito se guarda
       const ct2 = card.querySelector('[data-pp="ct"]'); ct2.textContent = 'Revisar la luz ya'; ct2.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
-      ppTecla('Escape'); await espera(200); ok(!ppCard(), 'Esc escribiendo no la cierra');
+      ppTecla('Escape'); await ppFuera(); ok(!ppCard(), 'Esc escribiendo no la cierra');
       await hasta(async () => (await M.personal.tareas()).find(k => k.id === t.id).txt === 'Revisar la luz ya', 3000, 'que se guarde lo escrito al cerrar con Esc');
       // «Detalles» y una subtarea: un clic escribe en ellos
       card = await abre(); ppRaton(card.querySelector('.pp-cd'), 'click', 1); await espera(30);
       ok(D.activeElement === ppCard().querySelector('[data-pp="cd"]') && D.activeElement.isContentEditable, 'un clic en «Detalles» no escribe');
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
       card = await abre(); ppRaton(card.querySelector('.pp-csub > span'), 'click', 1); await espera(30);
       ok(ppCard() && ppCard().classList.contains('ed') && D.activeElement.matches('.pp-cst[data-sid="st1"]'), 'un clic en una subtarea no escribe en ella');
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
       // la fecha leyendo: escribe y abre el calendario de la Mesa; Esc cierra primero el calendario, después la tarjeta
       card = await abre(); ppRaton(card.querySelector('[data-pp="lfecha"]'), 'click', 1); await espera(60);
       ok(ppCard() && ppCard().classList.contains('ed') && M.controles.abierto() && M.controles.abierto().tipo === 'fecha', 'un clic en la fecha no abre su calendario escribiendo');
       naTecla(D.activeElement, 'Escape'); await espera(60); ok(!M.controles.abierto() && ppCard() && ppCard().classList.contains('ed'), 'Esc no cierra antes el calendario');   // the key goes to the field with the focus, as a real one
-      ppTecla('Escape'); await espera(200); ok(!ppCard(), 'el segundo Esc no la cierra');
+      ppTecla('Escape'); await ppFuera(); ok(!ppCard(), 'el segundo Esc no la cierra');
       // el cliente leyendo: su lista (al día a propósito, D-871: un globo, no un desplegable); el clic que la cierra no cuenta; otro clic fuera cierra la tarjeta
       card = await abre(); ppRaton(card.querySelector('[data-pp="lcli"]'), 'click', 1); await espera(60);
       ok(dqPop() && dqPop().querySelector('.pp-dql') && ppCard().classList.contains('ed'), 'un clic en el cliente no abre su lista escribiendo');
       const fondo = q('.pp-ov:not(.sale)'); fondo.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); ppRaton(fondo, 'click', 1, { clientX: 5, clientY: 5 }); await espera(60);
       ok(!dqPop() && ppCard(), 'el clic que cierra la lista cierra también la tarjeta');
-      fondo.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); ppRaton(fondo, 'click', 1, { clientX: 5, clientY: 5 }); await espera(200);
+      fondo.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 })); ppRaton(fondo, 'click', 1, { clientX: 5, clientY: 5 }); await ppFuera();
       ok(!ppCard(), 'un clic fuera escribiendo no la cierra');
       // la ×
-      card = await abre(); ppRaton(card.querySelector('[data-pp="cerrar"]'), 'click', 1); await espera(200); ok(!ppCard(), 'la × no la cierra');
+      card = await abre(); ppRaton(card.querySelector('[data-pp="cerrar"]'), 'click', 1); await ppFuera(); ok(!ppCard(), 'la × no la cierra');
       // a task without a date nor a client: «Fecha» and «Cliente» in grey, read; a click in «Detalles» writes there and nothing moves
       const t2 = await M.personal.tarea({ txt: 'Sin nada' }); await M.personal._p.cambiar(t2.id, x => { x.detalles = 'Primera línea\nSegunda'; return x; }); await M.personal.render();
       ppRaton(q(`.pp-tk[data-tid="${t2.id}"] .pp-tt`), 'click', 1); await espera(260);
@@ -785,15 +785,15 @@
       const h0 = ppCard().getBoundingClientRect().height, cd0 = ppCard().querySelector('.pp-cd'), rr = cd0.getBoundingClientRect();
       ppRaton(cd0, 'click', 1, { clientX: rr.left + 20, clientY: rr.top + 12 }); await espera(40);
       ok(D.activeElement === ppCard().querySelector('[data-pp="cd"]') && Math.abs(ppCard().getBoundingClientRect().height - h0) < 2, 'un clic en «Detalles» de una tarea sin fecha ni cliente no escribe allí o la tarjeta cambia de alto: ' + json([D.activeElement && D.activeElement.dataset.pp, h0, ppCard().getBoundingClientRect().height]));
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
       // widened, the buttons in line with the title's first line
       ppRaton(q(`.pp-tk[data-tid="${t2.id}"] .pp-tt`), 'click', 1); await espera(260); ppRaton(ppCard().querySelector('[data-pp="ampliar"]'), 'click', 1); await espera(80);
       { const bq = ppCard().querySelector('.pp-cbs').getBoundingClientRect(), tq = ppCard().querySelector('[data-pp="ct"]').getBoundingClientRect(), kq = ppCard().querySelector('.pp-ch .pp-ck').getBoundingClientRect(); ok(Math.abs((bq.top + bq.bottom) / 2 - (tq.top + 3 + 17)) < 4, 'ampliada, los botones no van en línea con el título: ' + json([bq.top, tq.top]));
         ok(Math.abs((kq.top + kq.bottom) / 2 - (tq.top + 3 + 17)) < 3, 'ampliada, la casilla no va en línea con el título: ' + json([kq.top, tq.top])); }
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
       // the second click of the double click that opened it, on the ×: it stays open
       ppRaton(q(`.pp-tk[data-tid="${t2.id}"] .pp-tt`), 'click', 1); await espera(40); ppRaton(ppCard().querySelector('[data-pp="cerrar"]'), 'click', 2); await espera(200);
-      ok(ppCard(), 'el segundo clic de un doble clic en la × la cierra'); ppTecla('Escape'); await espera(200);
+      ok(ppCard(), 'el segundo clic de un doble clic en la × la cierra'); ppTecla('Escape'); await ppFuera();
       // a double click that closes it (outside): its second click never opens what was under it
       ppRaton(q(`.pp-tk[data-tid="${t2.id}"] .pp-tt`), 'click', 1); await espera(260); ppRaton(q('.pp-ov:not(.sale)'), 'click', 1, { clientX: 5, clientY: 5 }); await espera(40);
       ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 2); await espera(200); ok(!ppCard(), 'el segundo clic del doble clic que la cerró abre lo de debajo');
@@ -802,7 +802,7 @@
       ppRaton(q(`.pp-tareas [data-nid="${n.id}"]`), 'click', 1); await espera(260);
       ok(asPegados(asBotones('.pp-ov:not(.sale) .pp-cbs > button')), 'los botones de la nota');
       ppRaton(ppCard().querySelector('[data-pp="cn"]'), 'click', 1); await espera(30); ok(ppCard().querySelector('[data-pp="cn"]').isContentEditable, 'un clic en la nota no la escribe');
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
       // la hoja: ojo, ampliar y ×; un clic en un texto lo escribe en su sitio; pestañas y grupos con doble clic
       const r = await M.sesiones._test.crear({ txt: 'Hoja', clase: 'video', fecha: '2026-10-03', hora: '10:00', cliente: CLIENTE });
       await M.personal._p.cambiar(r.id, x => { seAp(x, 'mood').grupos = [{ id: 'g1', nombre: 'Comida', modo: 'linea', fotos: [] }]; return x; });
@@ -816,13 +816,13 @@
       ppRaton(seQ('[data-campo="nom"]'), 'click', 1); await espera(40); ok(seQ('[data-campo="nom"]').isContentEditable, 'un clic en el nombre de la sesión no lo escribe'); ppLeer(); await espera(60);
       const tab = qa('.pp-ov:not(.sale) .pp-pl-tab')[1]; ppRaton(tab, 'click', 1); await espera(60);
       ok(!seHoja().querySelector('[contenteditable]') && qa('.pp-ov:not(.sale) .pp-pl-tab')[1].classList.contains('on'), 'un clic en una pestaña la renombra o no la elige');
-      seDbl(seQ('.pp-pl-tab.on')); await espera(60); ok(seHoja().querySelector('.pp-pl-tn[contenteditable]'), 'el doble clic no renombra la pestaña'); ppLeer(); await espera(60);
+      seDbl(seQ('.pp-pl-tab.on')); await hasta(() => seHoja().querySelector('.pp-pl-tn[contenteditable]'), 3000, 'el nombre de la pestaña, escribiéndose'); ok(seHoja().querySelector('.pp-pl-tn[contenteditable]'), 'el doble clic no renombra la pestaña'); ppLeer(); await espera(60);
       ppRaton(seQ('.pp-mo-gn'), 'click', 1); await espera(40); ok(!seHoja().querySelector('[contenteditable]'), 'un clic en el nombre de un grupo lo escribe');
-      seDbl(seQ('.pp-mo-gn')); await espera(60); ok(seQ('.pp-mo-gn').isContentEditable, 'el doble clic no renombra el grupo'); ppLeer(); await espera(60);
-      ppRaton(seQ('[data-pp="cerrar"]'), 'click', 1); await espera(200); ok(!seHoja(), 'la × no cierra la hoja');
+      seDbl(seQ('.pp-mo-gn')); await hasta(() => seQ('.pp-mo-gn').isContentEditable, 3000, 'el nombre del grupo, escribiéndose'); ok(seQ('.pp-mo-gn').isContentEditable, 'el doble clic no renombra el grupo'); ppLeer(); await espera(60);
+      ppRaton(seQ('[data-pp="cerrar"]'), 'click', 1); await ppFuera(); ok(!seHoja(), 'la × no cierra la hoja');
       // la ficha de un esporádico: × tras «⋯»; un clic escribe su nombre
       const e0 = { id: M.personal._p.nuevoId('es'), tipo: 'esporadico', txt: 'Casa Faro', creada: '2026-06-02T10:00:00.000Z', at: '2026-06-02T10:00:00.000Z' }; await M.personal._p.hacer([{ id: e0.id, despues: e0 }]);
-      M.personal._p.abrirCard(e0.id); await espera(260);
+      M.personal._p.abrirCard(e0.id); await hasta(() => q('.pp-ep-nom'), 3000, 'su página');
       ppRaton(q('.pp-ep-nom'), 'click', 1); await espera(40); ok(q('.pp-ep-nom').isContentEditable, 'un clic en el nombre de su página no lo escribe');   // su página desde la 4.60, sin los botones de una tarjeta (D-377, a propósito)
       ppTecla('Escape'); await espera(200); ok(!ppCard(), 'Esc escribiendo no cierra la ficha');
       // «Nueva sesión»: la × de la Mesa con el ojo pegado a su izquierda
@@ -853,18 +853,18 @@
       ok(seQ('[data-pp="ampliar"]') === b && b.title === 'Reducir', 'el botón no la devuelve o se vuelve a crear');
       ok(tx.isConnected && tx.isContentEditable && /Barra/.test(tx.textContent), 'lo que se escribe no sigue igual al ampliar');
       ppRaton(seQ('.pp-hj-col'), 'click', 1); await espera(300); ok(seHoja() && ov.classList.contains('amplia'), 'un clic dentro la cierra o la reduce');
-      ppRaton(qa('.pp-ov:not(.sale) .pp-pl-tab')[1], 'click', 1); await espera(120);   // drawn again (another tab): still widened, in its place
+      ppRaton(qa('.pp-ov:not(.sale) .pp-pl-tab')[1], 'click', 1); await hasta(() => qa('.pp-ov:not(.sale) .pp-pl-tab')[1].classList.contains('on'), 3000, 'la otra pestaña');   // drawn again (another tab): still widened, in its place
       ok(seHoja().classList.contains('amplia') && W.getComputedStyle(seHoja()).paddingTop === '0px' && Math.abs(seHoja().getBoundingClientRect().top - cab.bottom) < 2, 'redibujada, la hoja ampliada pierde su sitio: ' + json([seHoja().className, W.getComputedStyle(seHoja()).paddingTop]));
-      fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await espera(300);
+      fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await hasta(() => qa('.pp-ov:not(.sale) .pp-hj-col').length === 1 && seHoja().getBoundingClientRect().width >= W.innerWidth - 20, 3000, 'una columna');
       ok(seHoja() && qa('.pp-ov:not(.sale) .pp-hj-col').length === 1 && seHoja().getBoundingClientRect().width >= W.innerWidth - 20, 'a 720 px ampliada no va en una columna');
-      fr.style.width = w0; await hasta(() => W.innerWidth > 720, 3000, 'la ventana ancha'); await espera(300);
+      fr.style.width = w0; await hasta(() => W.innerWidth > 720, 3000, 'la ventana ancha'); await hasta(() => qa('.pp-ov:not(.sale) .pp-hj-col').length === 2, 3000, 'otra vez dos columnas');
       ppRaton(seQ('[data-pp="ampliar"]'), 'click', 1); await espera(260);   // su transición de 0,2 s (D-231)
       ok(seHoja() && !q('.pp-ov:not(.sale)').classList.contains('amplia') && Math.abs(seHoja().getBoundingClientRect().width - ancho0) < 2, '«Reducir» no la devuelve a hoja');
       ppRaton(seQ('[data-pp="ampliar"]'), 'click', 1); await espera(60);
-      ppTecla('Escape'); await espera(200); ok(!seHoja(), 'Esc ampliada no la cierra del todo');
+      ppTecla('Escape'); await ppFuera(); await hasta(async () => seAp(await seRec(r.id), 'orden').texto === 'Barra', 3000, 'que se guarde lo escrito'); ok(!seHoja(), 'Esc ampliada no la cierra del todo');
       igual(seAp(await seRec(r.id), 'orden').texto, 'Barra', 'lo escrito no se guarda');
       await seAbrir(r.id); ok(!q('.pp-ov:not(.sale)').classList.contains('amplia'), 'no se abre sin ampliar');
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
     } finally { fr.style.width = w0; paginaCerrada(); await sinTareas(); }
   });
 
@@ -904,12 +904,12 @@
       // each photo drawn at its size (D-116), never blurred
       await hasta(() => [...seHoja().querySelectorAll('[data-g="g1"] .pp-fo')].every(f => { const c = f.querySelector('canvas'), d = W.devicePixelRatio || 1; return Math.max(f.clientWidth, f.clientHeight) * d <= 170 || (c && c.width === Math.round(f.clientWidth * d) && c.height === Math.round(f.clientHeight * d)); }), 6000, 'que cada foto se dibuje a su tamaño');
       // «una línea»: one row as high as a cell, each photo whole, it slides
-      seQ('[data-g="g1"] [data-hj="modo"][data-m="linea"]').click(); await espera(200);
+      seQ('[data-g="g1"] [data-hj="modo"][data-m="linea"]').click(); await hasta(() => { const b = seHoja().querySelector('[data-g="g1"] .pp-mo-f.linea'); return b && orden.every(id => b.querySelector(`.pp-fo[data-f="${id}"]`)); }, 3000, '«una línea»');
       const box = seQ('[data-g="g1"] .pp-mo-f.linea'), l = orden.map(id => box.querySelector(`.pp-fo[data-f="${id}"]`));
       ok(l.every(f => Math.round(f.getBoundingClientRect().height) === 212 && Math.abs(f.getBoundingClientRect().width - 212 * prop(f.dataset.f)) < 1 && Math.abs(f.offsetTop - l[0].offsetTop) < 1), '«una línea» no va a 212 px de alto con la foto entera');
       ok(box.scrollWidth > box.clientWidth && W.getComputedStyle(box).overflowX === 'auto', '«una línea» no se desliza');
       // a new group starts in «una línea»
-      seQ('[data-hj="g-nuevo"]').click(); await espera(150); M.personal._p.editar(false); await espera(100);
+      seQ('[data-hj="g-nuevo"]').click(); await hasta(async () => seAp(await seRec(r.id), 'mood').grupos.length === 2, 3000, 'el grupo nuevo'); M.personal._p.editar(false); await espera(100);
       const k2 = await seRec(r.id); igual(seAp(k2, 'mood').grupos[1].modo, 'linea', 'un grupo nuevo no empieza en «una línea»');
     } finally { paginaCerrada(); await sinTareas(); }
   });
@@ -976,7 +976,7 @@
         ok(px[0] > 235 && px[1] > 235 && px[2] > 235, 'el candado de lo bloqueado arriba del todo no se ve: ' + json([...px]));
         cand('forma').click(); await espera(60); }
       // grouped: Lucide's link
-      fila('texto').click(); await espera(30); fila('forma').dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true })); await espera(30); accion('group'); await espera(80);
+      fila('texto').click(); await espera(30); fila('forma').dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true })); await espera(30); accion('group'); await hasta(() => fila('forma').querySelector('.lb-capg'), 3000, 'el grupo');
       ok(fila('texto').querySelector('.lb-capg[aria-label="En un grupo"]') && fila('forma').querySelector('.lb-capg') && !fila('velo').querySelector('.lb-capg'), 'lo agrupado no lleva el eslabón');
       accion('ungroup'); await espera(60);
       // nothing chosen, the slide's «Capas»: the right click on a row chooses it and «Capas» stays open
@@ -989,9 +989,9 @@
       const tex = fila('tex'), rt = tex.getBoundingClientRect(); tex.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rt.left + 20, clientY: rt.top + 8 })); await espera(40);
       igual(qa('.lb-cm:not([hidden]) button').map(b => b.dataset.lb + (b.disabled ? '-' : '+')), ['front-', 'fwd-', 'bwd+', 'back+'], 'el menú de la fila de arriba');
       ok(ed().capa === 'tex', 'el clic derecho no elige la capa');
-      q('.lb-cm:not([hidden]) [data-lb="bwd"]').click(); await espera(60);
+      q('.lb-cm:not([hidden]) [data-lb="bwd"]').click(); await hasta(() => capasFilas()[0] === 'forma', 3000, '«Atrás»');
       igual(capasFilas(), ['forma', 'tex', 'texto', 'velo', 'foto'], '«Atrás» no la baja una');
-      tecla('z', { meta: true }); await espera(80); igual(capasFilas(), ['tex', 'forma', 'texto', 'velo', 'foto'], '⌘Z no la devuelve');
+      tecla('z', { meta: true }); await hasta(() => capasFilas()[0] === 'tex', 3000, '⌘Z'); igual(capasFilas(), ['tex', 'forma', 'texto', 'velo', 'foto'], '⌘Z no la devuelve');
       // the keyboard: the menu key and ⇧F10 on a row's button; Esc closes the menu
       const b = ojo('velo'); b.focus(); await espera(30);
       { const rs = [...D.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } });   // the frame's document has no focus: the rule (real keys, aparte)
@@ -1028,21 +1028,21 @@
       const cd = ppCard().querySelector('[data-pp="cd"]'), st = ppCard().querySelector('.pp-cst');
       ok(cs(cd).boxShadow === 'none' && cs(st).boxShadow === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(cs(cd).backgroundColor), 'los campos sin el foco no se ven como leyendo');
       ok(Math.abs(ppCard().getBoundingClientRect().height - alto0) < 2, 'la tarjeta cambia de alto al pasar a escribir: ' + json([alto0, ppCard().getBoundingClientRect().height]));
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
       // a note: no line since D-453 (al día a propósito); its text clears the buttons
       const nt = await M.personal.tarea({ tipo: 'nota', txt: 'Una idea larga para ver dónde acaba la línea' }); await M.personal.render();
       ppRaton(q(`.pp-tareas [data-nid="${nt.id}"]`), 'click', 1); await espera(260);
       { const c = ppCard().querySelector('[data-pp="cn"]'); ok(c.getBoundingClientRect().right - parseFloat(cs(c).paddingRight) <= ppCard().querySelector('.pp-cbs').getBoundingClientRect().left - 2, 'el texto de la nota pasa por debajo de sus botones'); }
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
       // the sheet and the file
       const r = await M.sesiones._test.crear({ txt: 'Hoja', clase: 'foto' }); await seAbrir(r.id);
       ppRaton(seQ('[data-campo="ap:orden"]'), 'click', 1); await espera(250); fina(seQ('[data-campo="ap:orden"]'), 'un texto de la hoja');
-      igual(cs(seQ('[data-campo="nom"]')).paddingTop, '3px', 'el nombre de la hoja no deja sitio a la línea'); ppTecla('Escape'); await espera(200);
+      igual(cs(seQ('[data-campo="nom"]')).paddingTop, '3px', 'el nombre de la hoja no deja sitio a la línea'); ppTecla('Escape'); await ppFuera();
       const e0 = { id: M.personal._p.nuevoId('es'), tipo: 'esporadico', txt: 'Casa Faro', creada: '2026-06-02T10:00:00.000Z', at: '2026-06-02T10:00:00.000Z' }; await M.personal._p.hacer([{ id: e0.id, despues: e0 }]);
-      M.personal._p.abrirCard(e0.id); await espera(260); ppRaton(q('.pp-ep-nom'), 'click', 1); await espera(250);   // su página desde la 4.60 (D-377, a propósito)
+      M.personal._p.abrirCard(e0.id); await hasta(() => q('.pp-ep-nom'), 3000, 'su página'); ppRaton(q('.pp-ep-nom'), 'click', 1); await espera(250);   // su página desde la 4.60 (D-377, a propósito)
       fina(q('.pp-ep-nom'), 'el nombre de su página'); igual(cs(q('.pp-ep-nom')).paddingTop, '2px', 'el nombre de su página no deja sitio a la línea'); ppTecla('Escape'); await espera(200);
       // a dialog of the Mesa keeps the Mesa's fields (D-171): the rule never reaches them
-      M.personal._p.EXT.sesion.nueva({ ctx: null, campo: 'nueva', desde: null }); await espera(120);
+      M.personal._p.EXT.sesion.nueva({ ctx: null, campo: 'nueva', desde: null }); await hasta(() => q('#pp-ns-nom'), 3000, '«Nueva sesión»');
       const ni = q('#pp-ns-nom'); ok(ni && !sels(escr).concat(sels(nv)).some(x => ni.matches(x.replace(/:focus(-within)?/g, '')) || q('.detail:not([hidden]) .pp-nueva')), 'la regla llega a los campos de «Nueva sesión»');
       M._in.closeDetail(); await espera(60);
     } finally { if (M._in.closeDetail) M._in.closeDetail(); paginaCerrada(); await sinTareas(); }
@@ -1069,11 +1069,11 @@
       igual(cs(seQ('.pp-pl-tabs')).borderBottomWidth, '0px', 'hay línea debajo');
       igual([cs(on).color, cs(off).color], [tok('--ink'), tok('--mute')], 'la elegida no va en tinta o la otra no en --mute');   // texto que se lee (D-231)
       ok(seQ('[data-hj="tab-mas"]'), 'sin «+»');
-      const x0 = on.querySelector('.pp-pl-tn').getBoundingClientRect().left; await espera(400); seDbl(on); await espera(80);   // past the double click that opened it
+      const x0 = on.querySelector('.pp-pl-tn').getBoundingClientRect().left; await espera(400); seDbl(on); await hasta(() => seHoja().querySelector('.pp-pl-tn[contenteditable]'), 3000, 'su nombre, escribiéndose');   // past the double click that opened it
       { const tn = seQ('.pp-pl-tn[contenteditable]'), cs = W.getComputedStyle(tn); ok(Math.abs(tn.getBoundingClientRect().left + parseFloat(cs.paddingLeft) - x0) < 1, 'al renombrar, el nombre de la pestaña salta: ' + json([x0, tn.getBoundingClientRect().left, cs.paddingLeft, cs.marginLeft, tn.parentNode.tagName, W.getComputedStyle(tn.parentNode).paddingLeft])); } M.personal._p.editar(false); await espera(80);
-      seQ('[data-hj="it-nuevo"]').click(); await espera(120);
+      seQ('[data-hj="it-nuevo"]').click(); await hasta(() => seHoja().querySelector('.pp-pl-ti.escribiendo'), 3000, 'el plano nuevo');
       ok(seQ('.pp-pl-ti.escribiendo').getBoundingClientRect().height >= 20, 'el título vacío de un plano nuevo encoge al escribir'); M.personal._p.editar(false); await espera(80);
-      ppTecla('Escape'); await espera(200);
+      ppTecla('Escape'); await ppFuera();
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
@@ -1095,7 +1095,7 @@
       W.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 })); sp.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 })); await espera(60);
       ok(!seQ('.pp-hj-cols').classList.contains('mov'), 'al soltarlo sigue sin transición');
       ppRaton(seQ('[data-pp="ampliar"]'), 'click', 1); await espera(300); mira('ampliada');
-      fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await espera(350);
+      fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await hasta(() => !seHoja().querySelector('[data-col="der"]') && parseFloat(W.getComputedStyle(seQ('.pp-hj-col')).paddingLeft) === 4, 3000, 'una columna con sus 4 px');
       ok(!seHoja().querySelector('[data-col="der"]') && parseFloat(W.getComputedStyle(seQ('.pp-hj-col')).paddingLeft) === 4, 'a 720 px lleva los 20 px o dos columnas');
     } finally { fr.style.width = w0; M.personal._p.lsSet('mesa-pp-hoja', ''); paginaCerrada(); await sinTareas(); }
   });

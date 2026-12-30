@@ -757,7 +757,7 @@
       await paginaAbierta();
       const t = await M.personal.tarea({ txt: 'Tarea xa4', fecha: '2026-10-08' }); await M.personal.render();
       const fe = async () => ((await M.personal.tareas()).find(k => k.id === t.id) || {}).fecha;
-      M.personal._p.abrirCard(t.id); await espera(300);
+      M.personal._p.abrirCard(t.id);
       ppRaton(await hasta(() => ppCard() && ppCard().querySelector('[data-pp="lfecha"]'), 3000, 'la tarjeta'), 'click', 1); await espera(350);   // su fecha, en edición (D-182)
       const nat = await hasta(() => ppCard() && ppCard().querySelector('.pp-cfecha'), 3000, 'la tarjeta con su fecha');
       const inp = gem(nat).querySelector('input'); enfocar(inp); inp.click();
@@ -770,7 +770,7 @@
       ok(e.defaultPrevented, '⌘Z con el cursor en el campo no lo atiende la página');
       await hasta(async () => (await fe()) === '2026-10-08', 3000, '⌘Z no deshace la fecha de la tarea');
       // la de «Nueva tarea» no es un paso: su ⌘Z sigue siendo del campo y no deshace nada de la página
-      if (q('.mx-calpop.on')) { ppTecla('Escape'); await espera(120); }
+      if (q('.mx-calpop.on')) { ppTecla('Escape'); await hasta(() => !q('.mx-calpop.on'), 3000, 'cerrar el calendario'); }
       if (ppCard()) { ppTecla('Escape'); await hasta(() => !ppCard(), 3000, 'cerrar la tarjeta'); }
       if (!M.personal.abierta()) await paginaAbierta();
       await ppClic('.pp-tabs [data-p="tareas"]');
@@ -786,12 +786,12 @@
   prueba('XA5', 'Las flechas ‹ › del calendario llegan a los meses de todos los tableros del cliente, como su cabecera: un tablero por mes (sep–dic), desde noviembre › llega a diciembre cambiando de tablero; ‹ vuelve; antes del primero, el mes anterior de solo lectura; con una ventana abierta no cambia de tablero y lo dice; en «Vista cliente», igual (D-398)', async () => {
     const meses = ['2026-09', '2026-10', MES, '2026-12'], key = m => `${CLIENTE}-${m}`;
     const flecha = d => q(`.side > .cal .cnav [data-cal="${d}"]`);
-    const pulsa = async d => { const b = flecha(d); ok(b && !b.disabled, `la flecha ${d} no se puede pulsar (${calMes()})`); b.click(); await espera(60); await hasta(() => !M._in.switching(), 4000, 'el cambio'); await espera(120); };
+    const pulsa = async d => { const b = flecha(d); ok(b && !b.disabled, `la flecha ${d} no se puede pulsar (${calMes()})`); const de = calMes(); b.click(); await espera(60); await hasta(() => !M._in.switching() && calMes() !== de, 4000, 'el cambio'); };
     const cli = on => { const t = q('.clientToggle'); if (t.checked === on) return; t.checked = on; t.dispatchEvent(new W.Event('change', { bubbles: true })); };
     try {
       await limpiar();
       for (const m of meses) { await M.init({ client: CLIENTE, clientName: NOMBRE, month: m, cycleDay: 1, slots: [fcSlot('xa5-' + m.slice(5), m.slice(5) + '.1', 10, m)], past: [], force: true }); await M.flush(); }
-      await M.open(key(MES)); await M.flush(); await espera(150);
+      await M.open(key(MES)); await M.flush(); await hasta(() => (calMes() || '').toLowerCase() === 'noviembre 2026', 3000, 'noviembre');
       igual([M._in.S.key, calMes() && calMes().toLowerCase()], [key(MES), 'noviembre 2026'], 'el calendario en noviembre');
       await pulsa('next');
       igual([M._in.S.key, M._in.mesActivo.lee(), calMes().toLowerCase()], [key('2026-12'), '2026-12', 'diciembre 2026'], '› desde noviembre no llega a diciembre');
@@ -809,7 +809,7 @@
       ok(/No se cambia de mes ahora/.test(qa('.toasts > *').map(x => x.textContent).join(' ')), 'no dice por qué no cambia');
       M._in.closeDetail(); await espera(60);
       // «Vista cliente»: un mes por tablero, sus flechas también cambian de tablero
-      cli(true); await espera(200);
+      cli(true); await hasta(() => q('#mesa.client') && flecha('next') && !flecha('next').disabled, 3000, '«Vista cliente»');
       ok(flecha('next') && !flecha('next').disabled, 'en «Vista cliente» no hay › a otro tablero');
       await pulsa('next'); igual([M._in.S.key, calMes().toLowerCase()], [key('2026-10'), 'octubre 2026'], 'en «Vista cliente» › no llega a octubre');
       cli(false); await espera(100);
@@ -884,14 +884,14 @@
       const mas = cab('g1').querySelector('[data-hj="pq-nueva-arr"]');
       ok(mas && mas.querySelector('svg') && !/\+/.test(mas.textContent), 'el «+» del grupo no está o es un carácter');
       ok(cab('g1').lastElementChild === mas && mas.getBoundingClientRect().right > cab('g1').querySelector('.pp-pq-gn').getBoundingClientRect().right + 20, 'el «+» no va a la derecha de su cabecera');
-      mas.click(); await espera(150);
+      mas.click(); await hasta(() => D.activeElement && D.activeElement.isContentEditable && /^pq:preguntas:g1:/.test(D.activeElement.dataset.campo || ''), 3000, 'la pregunta nueva');
       let p = D.activeElement; ok(p && p.isContentEditable && /^pq:preguntas:g1:/.test(p.dataset.campo || ''), 'la pregunta nueva no se escribe: ' + (p && p.dataset.campo));
-      await naEscribe(p, '¿Hay terraza?'); await espera(700); ppLeer(); await espera(150);
+      await naEscribe(p, '¿Hay terraza?'); await hasta(async () => pqAp(await seRec(r.id)).grupos[0].items.some(i => i.p === '¿Hay terraza?'), 3000, 'que se guarde sola'); ppLeer(); await espera(150);
       igual(pqAp(await seRec(r.id)).grupos[0].items.map(i => i.p), ['¿Hay terraza?', '¿Cuándo abrís?'], 'no va al principio de su grupo');
       // plegado: se abre y la nueva va arriba
-      seQ('[data-ap="preguntas"] [data-pg="g2"] [data-hj="pq-plg"]').click(); await espera(120);
+      seQ('[data-ap="preguntas"] [data-pg="g2"] [data-hj="pq-plg"]').click(); await hasta(() => seQ('[data-ap="preguntas"] [data-pg="g2"]').classList.contains('plg'), 3000, 'el grupo, plegado');
       ok(seQ('[data-ap="preguntas"] [data-pg="g2"]').classList.contains('plg'), 'el grupo no se pliega');
-      seQ('[data-ap="preguntas"] [data-pg="g2"] [data-hj="pq-nueva-arr"]').click(); await espera(180);
+      seQ('[data-ap="preguntas"] [data-pg="g2"] [data-hj="pq-nueva-arr"]').click(); await hasta(() => D.activeElement && D.activeElement.isContentEditable && /^pq:preguntas:g2:/.test(D.activeElement.dataset.campo || ''), 3000, 'la pregunta nueva');
       ok(!seQ('[data-ap="preguntas"] [data-pg="g2"]').classList.contains('plg'), 'el grupo plegado no se abre');
       p = D.activeElement; ok(p && p.isContentEditable && /^pq:preguntas:g2:/.test(p.dataset.campo || ''), 'en el grupo plegado la pregunta nueva no se escribe');
       ppLeer(); await espera(150);
@@ -903,15 +903,15 @@
       const ojo = ap => seQ(`[data-ap="${ap}"] .pp-hj-aph [data-hj="ojo-ap"]`);
       igual(cx(seQ('[data-ap="preguntas"] [data-pg="g1"] [data-hj="pq-nueva-arr"]')), cx(ma), 'el «+» de un grupo no va en la columna del del apartado');
       igual(cx(ojo('preguntas')), cx(ojo('acuerdos')), 'el ojo de Preguntas no va en la columna del de Acuerdos');
-      ma.click(); await espera(150);
+      ma.click(); await hasta(() => D.activeElement && D.activeElement.isContentEditable && D.activeElement.classList.contains('pp-pq-gn'), 3000, 'el nombre del grupo');
       const gn = D.activeElement; ok(gn && gn.isContentEditable && gn.classList.contains('pp-pq-gn'), 'el grupo nuevo no se nombra');
-      gn.textContent = ''; await naEscribe(gn, 'Arriba'); naTecla(gn, 'Enter'); await espera(200);
+      gn.textContent = ''; await naEscribe(gn, 'Arriba'); naTecla(gn, 'Enter');
       await hasta(async () => pqAp(await seRec(r.id)).grupos[0].nombre === 'Arriba', 3000, 'el grupo nuevo, arriba');
       // los de abajo siguen creando abajo
-      seQ('[data-ap="preguntas"] .pp-pq-mas [data-hj="pq-grupo"]').click(); await espera(150); ppLeer(); await espera(150);
+      seQ('[data-ap="preguntas"] .pp-pq-mas [data-hj="pq-grupo"]').click(); await hasta(async () => pqAp(await seRec(r.id)).grupos.length === 4, 3000, 'el grupo de abajo'); ppLeer(); await espera(150);
       const gs = pqAp(await seRec(r.id)).grupos; igual([gs.length, gs[0].nombre, gs[1].nombre, gs[2].nombre], [4, 'Arriba', 'Fechas', 'Precios'], '«+ Grupo» de abajo no crea abajo');
       // como el cliente: ningún «+»
-      seQ('[data-hj="vista"]').click(); await espera(120);
+      seQ('[data-hj="vista"]').click(); await hasta(() => !seHoja().querySelector('[data-hj="pq-nueva-arr"], [data-hj="pq-grupo-arr"]'), 3000, 'como el cliente');
       ok(!seHoja().querySelector('[data-hj="pq-nueva-arr"], [data-hj="pq-grupo-arr"]'), 'como el cliente salen los «+»');
       seQ('[data-hj="vista"]').click(); await espera(80);
     } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
@@ -938,7 +938,7 @@
   prueba('XA10', 'Las ‹ › del calendario con un ciclo que cruza dos meses (el día 22): ‹ justo después de un › que cambió de tablero vuelve al mismo tablero y al mismo mes, y › después de ese ‹, igual (D-398, revisión en frío del lote 1)', async () => {
     const meses = ['2026-10', MES, '2026-12'], key = m => `${CLIENTE}-${m}`;
     const flecha = d => q(`.side > .cal .cnav [data-cal="${d}"]`);
-    const pulsa = async d => { const b = flecha(d); ok(b && !b.disabled, `la flecha ${d} no se puede pulsar (${calMes()})`); b.click(); await espera(60); await hasta(() => !M._in.switching(), 4000, 'el cambio'); await espera(150); };
+    const pulsa = async d => { const b = flecha(d); ok(b && !b.disabled, `la flecha ${d} no se puede pulsar (${calMes()})`); const de = json(donde()); b.click(); await espera(60); await hasta(() => !M._in.switching() && json(donde()) !== de, 4000, 'el cambio'); };
     const donde = () => [M._in.S.key, (calMes() || '').toLowerCase()];
     try {
       await limpiar();

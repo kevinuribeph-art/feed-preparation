@@ -1425,6 +1425,7 @@
 
 
   const ppCard = () => q('.pp-ov:not(.sale) .pp-card');
+  const ppFuera = () => hasta(() => !ppCard(), 3000, 'cerrar la tarjeta');   // cerrada: quitada, o con su salida en marcha (D-904)
   // «¿Personal o trabajo?» y sus clientes (D-870, D-871): el globo, un botón suyo, una fila (por su clave; '', «Sin cliente») y contestar.
   // Desde el lote 9 de «Sin frontera» (al día a propósito), Intro en «Nueva tarea» sin decir de quién es lo pregunta: donde una prueba de antes creaba así, contesta «Trabajo», sin cliente
   const dqPop = () => q('#mesa > .pp-dq'), dqBoton = k => { const p = dqPop(); return p && p.querySelector(`[data-dq="${k}"]`); }, dqFila = c => { const p = dqPop(); return p && p.querySelector(`.mx-o[data-c="${c}"]`); };

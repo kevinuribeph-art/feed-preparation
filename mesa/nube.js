@@ -2166,7 +2166,7 @@
 #mesa .nubefila div{display:flex;flex-direction:column;gap:2px;min-width:0}#mesa .nubefila b{font-weight:400;color:var(--ink);overflow-wrap:anywhere}#mesa .nubefila span{color:var(--mute);font-size:12px}
 #mesa .nubeacc{display:flex;gap:12px;flex:none}#mesa .nubeacc .lnk{font-size:12px;min-height:32px}
 #mesa .pp-av.nubeav{display:grid;grid-template-columns:42px 20px minmax(0,1fr) auto;column-gap:8px;row-gap:0;background:var(--chg-soft);cursor:default}
-#mesa .pp-av.nubeav .pp-avs{display:none}#mesa .pp-av.nubeav :is(.pp-cu,.pp-afoto){grid-row:1 / span 2;align-self:center}#mesa .pp-av.nubeav .pp-afoto{width:20px}#mesa .pp-av.nubeav :is(.pp-nm,.pp-est){grid-column:3;white-space:normal}#mesa .pp-av.nubeav .pp-nm{font-size:13.5px}#mesa .pp-av.nubeav .pp-est{font-size:12.5px;color:var(--ink-2)}#mesa .pp-av.nubeav .pp-cu{font-size:12.5px;line-height:1.25}#mesa .nubemas{margin:6px 10px 0}
+#mesa .pp-av.nubeav .pp-avs{display:none}#mesa .pp-av.nubeav :is(.pp-cu,.pp-afoto){grid-row:1 / span 2;align-self:center}#mesa .pp-av.nubeav .pp-afoto{width:20px}#mesa .pp-av.nubeav :is(.pp-nm,.pp-est){grid-column:3;white-space:normal}#mesa .pp-av.nubeav .pp-nm{font-size:13.5px}#mesa .pp-av.nubeav .pp-nm b{font-weight:400}#mesa .pp-av.nubeav .pp-est{font-size:12.5px;color:var(--ink-2)}#mesa .pp-av.nubeav .pp-cu{font-size:12.5px;line-height:1.25}#mesa .nubemas{margin:6px 10px 0}
 #mesa .pp-av.nubeav .nubevisto{grid-column:4;grid-row:1 / span 2;font-size:12px;min-height:32px;padding:4px 6px}
 #mesa .pp-av.nubeav .pp-cu{color:var(--chg);font-weight:400}
 #mesa .nubeico::before{content:'';width:16px;height:16px;background:var(--chg);-webkit-mask:${I_ESCUDO} center/contain no-repeat;mask:${I_ESCUDO} center/contain no-repeat}

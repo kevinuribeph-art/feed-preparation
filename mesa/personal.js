@@ -196,7 +196,7 @@
     for (const B of D.boards) X.hsDe(B).forEach((h, j) => {
       const hid = (h && h.id) || B.key + '|' + j;
       if (!h || h.cancelada || !h.date || vistas.has(hid)) return; vistas.add(hid);
-      const x = { client: B.client, B, dia: dia(h.date), prog: !!h.zernio, vac: !(h.photos && h.photos[0]) };   // vac: still to be designed
+      const x = { client: B.client, B, dia: dia(h.date), prog: !!h.zernio, vac: !(h.photos && h.photos[0]), ts: X.dOnly(h.date) ? Infinity : X.ts(h.date) };   // vac: still to be designed
       hs.push(x);
       if (!hsCli.has(B.client)) hsCli.set(B.client, []); hsCli.get(B.client).push(x);
     });
@@ -1043,7 +1043,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     return `<div class="pp-in${cls}">${cabeza(R)}`
       + `<div class="pp-izq">${arriba.length ? `<div class="pp-tabs">${arriba.map(x => `<section class="pp-plg fold" data-panel="${x.k}">${cabPlg(x.k, x.t, x.n, true)}</section>`).join('')}</div>` : ''}`
       + izq.map(x => { const h = x.html(); return `<section class="${x.cls} pp-plg" data-panel="${x.k}"><div class="pp-phr"><span class="pp-phl"><h2 class="pp-ph">${cabPlg(x.k, x.t, x.sinN ? 0 : x.n, false)}</h2>${x.tras ? x.tras() : ''}</span>${x.extra()}</div>${h}</section>`; }).join('') + `</div>`   // its body first: Tareas' may let go of a filter its head counts by (review of lot 3)
-      + (rail ? `<aside class="pp-rail"><div class="pp-avisos pp-plg" data-panel="avisos"><div class="pp-phr"><h2 class="pp-ph">${cabPlg('avisos', 'Avisos', 0, false)}</h2></div>${EXT.portada ? EXT.portada.avisos(R) : sinPortada() ? '<p class="pp-orden" role="status">No se han cargado los avisos. Recarga la Mesa.</p>' : ''}</div></aside>` : '') + `</div>` + (EXT.portada ? EXT.portada.ventana(R) : '');   // the window of a card, over the page (portada.js, D-916)
+      + (rail ? `<aside class="pp-rail"><div class="pp-avisos pp-plg" data-panel="avisos"><div class="pp-phr"><h2 class="pp-ph">${cabPlg('avisos', 'Avisos', 0, false)}</h2></div>${EXT.portada ? EXT.portada.avisos(R) : sinPortada() ? '<p class="pp-orden" role="status">No se han cargado los avisos. Recarga la Mesa.</p>' + (M.nube && M.nube.avisosHTML ? M.nube.avisosHTML() : '') : ''}</div></aside>` : '') + `</div>` + (EXT.portada ? EXT.portada.ventana(R) : '');   // the window of a card, over the page (portada.js, D-916)
   }
 
   // ---------- drawing: from what was read (sync), and reading again (async) ----------
@@ -1470,7 +1470,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     // its row gone with the focus in it (⇧F10): to the first row of Avisos, never lost in the page nor left on the node its row became
     // when drawn again (the menu gives the focus back before it is drawn); never with the mouse (revisión, second round)
     const ae = document.activeElement;
-    if (tecl && page && (!ae || ae === document.body || !ae.isConnected || (ae.dataset || {}).acu !== id)) { const f = page.querySelector('.pp-grupo .pp-av'); if (f) f.focus({ preventScroll: true }); else if (ae && ae.blur) ae.blur(); }
+    if (tecl && page && (!ae || ae === document.body || !ae.isConnected || (ae.dataset || {}).acu !== id)) { const f = page.querySelector('.pp-avisos .pp-grupo :is(button.pp-av,.pp-avx[tabindex])'); if (f) f.focus({ preventScroll: true }); else if (ae && ae.blur) ae.blur(); }
     const nom = (cliDe(cli) || {}).name || cli;
     X.toast(`Renegociado · Acuerdo de ${nom}${sig ? ' · ahora el ' + corto(sig) : ''}`, { action: 'Deshacer', ms: 6000, key: 'pp-acu', onAction: async () => { if (H.u[H.u.length - 1] === paso) { await deshacer(false); if (st.on) pintar(); } } });   // as the iPhone says it (revisión)
     return true;
@@ -1957,7 +1957,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     X.root().append(ov);
     const campV = !tab && !!o.vc && !!st.camp && st.campVc === st.camp;   // a campaign's «Vista cliente» (D-393): its session, as its client sees it
     const espVc = campV || (!tab && !!o.vc && !!st.esp && st.espVc === st.esp);   // a sporadic client's «Vista cliente» (D-378): its session, fixed, naming only it
-    CARD = { id, ed: !!o.ed, peq: !o.ed, t0: Date.now(), cierre: 0, de: o.de || `[data-pp="tver"][data-id="${CSS.escape(id)}"]`, amplia: false, ext, tablero: tab, vc: (tab && vc) || espVc, cli: tab ? cli : campV ? (EXT.camp.cliDe ? EXT.camp.cliDe(st.camp) : null) : espVc ? st.esp : null, nace: !!o.nace, sinDecir: !!o.sinDecir };   // nace: made in this card; sinDecir: nobody has said whose it is (D-873)
+    const enAv = !tab && !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.pp-avisos'));   // the same session may be in Tareas too: back to the row it was opened from
+    CARD = { id, ed: !!o.ed, peq: !o.ed, t0: Date.now(), cierre: 0, de: o.de || `${enAv ? '.pp-avisos ' : ''}[data-pp="tver"][data-id="${CSS.escape(id)}"]`, amplia: false, ext, tablero: tab, vc: (tab && vc) || espVc, cli: tab ? cli : campV ? (EXT.camp.cliDe ? EXT.camp.cliDe(st.camp) : null) : espVc ? st.esp : null, nace: !!o.nace, sinDecir: !!o.sinDecir };   // nace: made in this card; sinDecir: nobody has said whose it is (D-873)
     root.classList.toggle('pp-card-on', tab);   // the board under it takes no keys, nor the focus (inert)
     root.querySelectorAll(':scope > .appbar, :scope > .bar, :scope > .main').forEach(el => { el.inert = tab; });
     setTimeout(() => { if (CARD && CARD.id === id) CARD.peq = false; }, 600);   // the second click of the double click that opened it
@@ -2534,7 +2535,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (t.matches('.pp-nfecha')) { st.nueva.fecha = t.value || ''; st.nueva.hora = t.value && /^\d{2}:\d{2}$/.test(t.dataset.hora || '') ? t.dataset.hora : ''; if (!st.nueva.hora) delete t.dataset.hora; camposNueva(); return; }
     if (t.matches('[data-pp="ck"]')) {
       const id = t.dataset.id;   // checked in its row: struck out a moment, then to «Hechas hoy» (with «Todas» it stays where it is) (D-411)
-      if (!t.checked) hhQueda(id); else if (t.closest('.pp-av') || (t.closest('.pp-tg') && !(st.ttodas && !t.closest('.pp-ep')))) hhSale(id);
+      if (!t.checked) hhQueda(id); else if (t.closest('.pp-tg') && !(st.ttodas && !t.closest('.pp-ep'))) hhSale(id);
       const enHH = t.closest('.pp-hhw'), de = enHH && st.hh;
       marcar(id, t.checked).then(() => { pintar(); if (de) hhFoco(de); }); return;
     }
@@ -2642,7 +2643,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     let hecho = false;
     const els = [], fin = () => { if (hecho) return; hecho = true; SALE.delete(id); for (const el of els) { SALEN.delete(el); for (const a of el.getAnimations()) a.cancel(); el.style.overflow = ''; } if (ocupada()) pendiente = true; else pintar(); };   // a drag under way keeps its marks (review of lot 3)
     const r = TK.get(id), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto && !st.arr) els.push(...[...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"], .pp-av[data-tid="${CSS.escape(id)}"]`)].filter(el => !(st.ttodas && el.matches('.pp-tg') && !el.closest('.pp-ep'))));   // with «Todas» its row of the Lista stays (round 2)
+    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto && !st.arr) els.push(...[...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"]`)].filter(el => !(st.ttodas && el.matches('.pp-tg') && !el.closest('.pp-ep'))));   // with «Todas» its row of the Lista stays (round 2)
     if (!els.length) { fin(); return; }
     const cs = getComputedStyle(page), dm = cs.getPropertyValue('--d-m').trim(), ms = (/ms$/.test(dm) ? parseFloat(dm) : parseFloat(dm) * 1000) || 320, ease = cs.getPropertyValue('--ease-m').trim() || 'ease-out';
     for (const el of els) { SALEN.add(el); el.style.overflow = 'hidden'; el.animate([{ height: el.offsetHeight + 'px', opacity: 1 }, { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 }], { duration: ms, easing: ease, fill: 'forwards' }); }

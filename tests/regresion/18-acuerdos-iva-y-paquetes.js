@@ -312,6 +312,7 @@
         ok(/inset/.test(cs(tk(man)).boxShadow) && rgbDe(cs(tk(man)).backgroundColor).join() !== chgS.join(), th + ': Lista, la de mañana no lleva solo la franja');
         igual(rgbDe(cs(tk(pas)).backgroundColor), redS, th + ': Lista, la pasada sin su tinte');
         for (const id of [hoy, pas]) { const f = tk(id).querySelector('.pp-tf'); ok(contraste(cs(f).color, cs(tk(id)).backgroundColor) >= 4.5, `${th}: la fecha sobre su tinte: ${contraste(cs(f).color, cs(tk(id)).backgroundColor).toFixed(2)}`); }
+        { const f = q(`.pp-av[data-tid="${sesp}"]`), sh = deRegla(/\.pp-av\.sinprog:hover/, 'box-shadow', f); ok(sh && /0px 0px 0px 1px inset/.test(sh) && /3px 0px 0px 0px inset/.test(sh), `${th}: en Avisos, al pasar, sin el contorno o sin la franja: ${sh}`); }
         // al pasar el ratón (la regla: el marco de la batería no recibe :hover, lección 79)
         for (const [re, soft, c] of [[/\.pp-tk\.pp-mk-hoy:hover/, chgS, '--chg'], [/\.pp-tk\.pp-mk-pasado:hover/, redS, '--red']]) {
           const bg = deRegla(re, 'background-color', q('.pp')) || deRegla(re, 'background', q('.pp')), sh = deRegla(re, 'box-shadow', q('.pp'));

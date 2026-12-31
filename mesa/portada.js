@@ -19,7 +19,7 @@
   // las historias de esos días: un cliente y un día, una sola cosa. n: cuántas; sin: sin programar; vac: de esas, sin diseñar
   const historias = (d, en) => {
     const m = new Map();
-    for (const s of d.hs) if (s.dia && en(s.dia) && d.ve([s.client])) { const k = s.client + '|' + s.dia, g = m.get(k) || { tipo: 'historias', clientes: [s.client], B: s.B, dia: s.dia, n: 0, sin: 0, vac: 0 }; g.n++; if (!s.prog) { g.sin++; if (s.vac) g.vac++; } m.set(k, g); }
+    for (const s of d.hs) if (s.dia && en(s.dia) && d.ve([s.client])) { const k = s.client + '|' + s.dia, g = m.get(k) || { tipo: 'historias', clientes: [s.client], B: s.B, dia: s.dia, n: 0, sin: 0, vac: 0, ult: 0 }; g.n++; g.ult = Math.max(g.ult, s.ts || Infinity); if (!s.prog) { g.sin++; if (s.vac) g.vac++; } m.set(k, g); }
     return [...m.values()];
   };
   const pideCambios = (d, x) => x.tipo === 'post' && x.cat !== 'pasado' && (x.e === 'noaprobado' || (x.e === 'aprobar' && d.pide(x)));
@@ -67,7 +67,7 @@
         if (x.dia <= d.hoy) g.h.push(x); else if (x.dia === d.man) g.m.push(x);
         else if (x.dia <= fin && !(x.tipo === 'post' && (x.e === 'programado' || x.e === 'aprobar'))) g.r.push(x);
       }
-      for (const x of historias(d, dia => dia === d.hoy || dia === d.man)) if (!x.sin) g[x.dia === d.hoy ? 'h' : 'm'].push(x);   // las ya programadas del todo: `cosas` solo da los días en que falta alguna
+      for (const x of historias(d, dia => dia === d.hoy || dia === d.man)) if (!x.sin && !(x.ult <= d.ahora)) g[x.dia === d.hoy ? 'h' : 'm'].push(x);   // las ya programadas del todo: `cosas` solo da los días en que falta alguna. Cuando ha salido la última, se va, como una publicación
       g.h.unshift(...dicho); if (d.informe) g.s.push(d.informe);
       return { ...g, f: cuentas.faltan(d, 7) };
     },
@@ -111,7 +111,7 @@
     const hechas = p.vivos().filter(k => (k.tipo === 'tarea' || k.tipo === 'sesion') && k.hecha && k.fecha && k.fecha <= hoy && p.ultDia(k) >= hoy && (k.fecha === hoy || X.localDay(k.hecha) === hoy) && p.ve(p.clis(k), 'tarea')).map(k => ({ tipo: k.tipo, k, dia: k.fecha, hora: k.hora || '', hecha: true, pers: p.esPersonal(k), txt: k.txt }));
     if (KC && KC.listo()) for (const c of KC.vivas()) if (p.cliOk(c.cliente) && p.ve([c.cliente], 'campana')) for (const e of c.entregables || []) if ((e.estado === 'hecho' || e.estado === 'aprobado') && KC.fecha(c, e) === hoy) hechas.push({ tipo: 'centrega', c, e, dia: hoy, hora: '', hecha: true, pers: false, txt: e.nombre || 'Entregable' });
     d = {
-      hoy, man: R.man, items: R.entero().map(cosa).sort((a, b) => a.ts - b.ts), pubs: R.pubs, hs: R.hs, hechas, informe: R.items.find(x => x.tipo === 'informe') || null, mas: p.addD, ve: ids => p.ve(ids, 'pub'),
+      hoy, ahora: X.ahora(), man: R.man, items: R.entero().map(cosa).sort((a, b) => a.ts - b.ts), pubs: R.pubs, hs: R.hs, hechas, informe: R.items.find(x => x.tipo === 'informe') || null, mas: p.addD, ve: ids => p.ve(ids, 'pub'),
       contestado: x => !!(M.web && M.web.contestado && x.clientes.some(c => M.web.contestado(c, x.s.id))),
       pide: x => !!(M.web && M.web.pide && x.clientes.some(c => M.web.pide(c, x.s.id))),   // en una colaboración, cualquiera de los dos
       tiene: x => (x.tipo === 'post' ? X.espera.tiene(x.clientes, x.s.id, x.copias) || VUELVE.get(idEsp(x)) || null : null),   // desde cuándo la tiene el cliente por aprobar; null, aún no la tiene (D-923)
@@ -469,7 +469,7 @@
 #mesa .pt-av4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:420px;margin:8px -6px 11px}
 #mesa .pt-av4 button{display:grid;justify-items:center;min-width:0;margin:0;padding:7px 0 6px;border:0;border-radius:12px;background:var(--bg-2);font:inherit;font-size:12.5px;line-height:1.15;color:var(--mute);white-space:nowrap;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-av4 b{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}#mesa .pt-av4 .red{color:var(--red)}
-#mesa .pt-av4 button:hover,#mesa .pt-av4 [aria-pressed="true"]{background:var(--bg-3)}#mesa .pt-av4 button:active{transform:scale(.97)}
+#mesa .pt-av4 button:hover,#mesa .pt-av4 [aria-pressed="true"]{background:var(--bg-3);color:var(--ink-2)}#mesa .pt-av4 button:active{transform:scale(.97)}
 #mesa .pt-av4 [aria-pressed="true"]{box-shadow:inset 0 0 0 1.6px var(--acc-ink);color:var(--ink)}#mesa .pt-av4 [aria-pressed="true"] span{font-weight:600}
 #mesa :is(.pt-av4 button,.pt-avl):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .pp-avisos .pp-gt{margin:0 0 3px;padding:0;font-size:13.5px;letter-spacing:-.01em}
@@ -618,10 +618,10 @@
     if (x.tipo === 'post') {
       const w = M.web || {}, dice = w.contestado ? x.clientes.map(c => w.contestado(c, x.s.id)).find(Boolean) : '', pide = !antes && pideCambios(d, x), t = suNombre(x), f = M.files[(x.s.photos || [])[0]], base = { foto: f && f.thumbUrl, ico: p.ICO.foto, t };
       const sale = lejos ? `sale el ${elDia(x.dia)}` : x.dia === d.man ? `sale mañana${x.hora ? ' a las ' + x.hora : ''}` : `sale hoy${x.hora ? ' a las ' + x.hora : ''}`;
-      if (pide) { const q = w.motivo && x.clientes.map(c => w.motivo(c, x.s.id)).filter(Boolean).sort((a, b) => (a.hora < b.hora ? 1 : -1))[0]; return { ...base, s: q && q.motivo ? `Pide cambios: «${esc(q.motivo.replace(/\s+/g, ' '))}»` : con('pide cambios', sale), m: 'hoy', que: `Pide cambios, ${sale}` }; }
+      if (pide) { const q = w.motivo && x.clientes.map(c => w.motivo(c, x.s.id)).filter(Boolean).sort((a, b) => (a.hora < b.hora ? 1 : -1))[0]; const mo = q && q.motivo ? `Pide cambios: «${q.motivo.replace(/\s+/g, ' ')}»` : ''; return { ...base, s: mo ? esc(mo) : con('pide cambios', sale), m: 'hoy', que: mo ? `${mo} · ${sale}` : `Pide cambios, ${sale}` }; }
       if (!antes && dice) return { ...base, s: con(`${dice} en su web`, sale), m };
       const z = antes && X.zFallo && X.zFallo(x.s, x.B), que = z ? (X.zfTexto ? X.zfTexto(z).replace(/^Zernio: /, '') : 'no se publicó') : x.e === 'programado' ? 'programado' : x.e === 'aprobar' ? 'espera al cliente' : x.e === 'noaprobado' ? 'pide cambios' : x.reel ? `se ${lejos ? 'programa' : 'publica'} a mano` : 'sin programar';
-      return { ...base, s: con(era, hoyMan || (antes && x.dia === d.hoy) ? x.hora : '', que.charAt(0).toLowerCase() + que.slice(1)), ok: hoyMan && x.e === 'programado', m: z && !m ? 'pasado' : m };
+      return { ...base, s: con(era, hoyMan || (antes && x.dia === d.hoy) ? x.hora : '', que.charAt(0).toLowerCase() + que.slice(1)), ok: hoyMan && x.e === 'programado', m: z && !m ? 'pasado' : m, que: z ? que : '' };
     }
     if (x.tipo === 'historias') {
       const t = x.dias > 1 ? `Historias de ${x.dias} días` : pl(x.n, 'historia', 'historias'), falta = !x.sin ? (x.n === 1 ? 'programada' : 'programadas') : x.sin === x.n ? 'sin programar' : `${x.sin} sin programar`;
@@ -640,7 +640,7 @@
     const cls = `pp-av${x.tipo === 'sesion' ? ' ses' : ''}${v.m ? ' sinprog' : ''}${v.m === 'pasado' ? ' pp-avpas' : v.m === 'hoy' ? ' pp-avhoy' : v.m ? ' pp-avman' : ''}${v.largo ? ' largo' : ''}`;
     const titulo = [v.t, quien.join(' × '), x.tipo === 'post' ? `${p.corto(x.dia)}${x.hora ? ' ' + x.hora : ''}` : x.tipo === 'historias' || x.tipo === 'informe' ? '' : p.corto(x.dia), v.que].filter(Boolean).join(' · ');
     const dentro = `<span class="pp-afoto${v.foto ? '' : ' vacia'}">${v.foto ? `<img src="${v.foto}" alt="" loading="lazy" decoding="async">` : v.ico}</span>`, txt = `<b class="pp-nm">${esc(v.t)}</b>${voz} <span class="pp-est${v.ok ? ' ok' : ''}">${v.s}</span>`, av = `<span class="pp-avs">${x.clientes.slice(0, 2).map(c => p.avatar(c, 'xs')).join('')}</span>`;
-    if (x.tipo === 'sesion') return `<div class="${cls}" data-tid="${esc(x.k.id)}" data-k="${esc(suId(x))}" title="${esc(titulo)}">${dentro}<span class="pp-avx" data-pp="tver"${id(x.k.id)} tabindex="0" role="button">${txt}</span>${x.cat === 'pasado' ? `<button type="button" class="btn2 pp-repro" data-pp="reprog"${id(x.k.id)} title="Otra fecha para la sesión">Reprogramar</button>` : ''}${av}</div>`;
+    if (x.tipo === 'sesion') return `<div class="${cls}" data-tid="${esc(x.k.id)}" data-k="${esc(suId(x))}" title="${esc(titulo)}">${dentro}<span class="pp-avx" data-pp="tver"${id(x.k.id)} data-k="av" tabindex="0" role="button">${txt}</span>${x.cat === 'pasado' ? `<button type="button" class="btn2 pp-repro" data-pp="reprog"${id(x.k.id)} data-k="av" title="Otra fecha para la sesión">Reprogramar</button>` : ''}${av}</div>`;
     if (x.tipo === 'informe') return `<div class="${cls} pp-avinf" data-k="informe" title="${esc(`Dile a Claude «cómo fue ${p.MESL[+x.mes.slice(5, 7) - 1]}»: lo carga de todos los clientes a la vez`)}">${dentro}<span class="pp-avx">${txt}</span>${av}</div>`;   // solo lo recuerda: no abre nada (D-362)
     const pp = x.tipo === 'post' ? ` data-pp="abrir" data-key="${esc(x.B.key)}" data-slot="${esc(x.s.id)}"` : x.tipo === 'historias' ? ` data-pp="hs" data-key="${esc(x.B.key)}"` : x.tipo === 'centrega' ? ` data-pp="campana" data-cmp="${esc(x.c.id)}"` : x.tipo === 'cobro' ? ` data-pp="cobro" data-c="${esc(x.r.cliente)}"${id(x.r.id)}`
       : x.tipo === 'acuerdo' ? ` data-pp="cobro" data-c="${esc(x.c.id)}" data-acu="${esc(x.a.id || '')}"` : x.tipo === 'entrega' ? ` data-pp="entrega" data-c="${esc(x.r.cliente)}"${id(x.r.id)}` : ` data-pp="sentrega"${id(x.k.id)}`;

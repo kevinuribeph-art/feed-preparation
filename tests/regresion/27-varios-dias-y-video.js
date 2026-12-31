@@ -484,6 +484,7 @@
       ok(fila(e.id) && !fila(e.id).querySelector('.pp-tf br') && !/09:00/.test(fecha(e.id)), 'en la Lista, sus días sin su hora (dos líneas como mucho): ' + fecha(e.id));
       // Avisos
       const avs = async c => (await M.personal.datos({ avTareas: true })).items.filter(x => x.k && x.cat === c).map(x => x.k.id);   // al día a propósito (D-930): en el Mac, las tareas no van en Avisos; el iPhone las lee de aquí
+      igual((await M.personal.datos({ avTareas: true })).items.find(x => x.k && x.k.id === a.id).hora, '', 'un día que no es el primero, con su hora');
       ok((await avs('hoy')).includes(a.id) && !(await avs('pasado')).includes(a.id) && !q(`.pp-avisos [data-tid="${a.id}"]`), 'un día de en medio');
       ok((await avs('pasado')).includes(c.id), 'pasado su último día, no está en «Se ha pasado»');
       relojEn('2026-11-14T10:00:00+01:00'); ok((await avs('hoy')).includes(a.id), 'su último día, fuera de «Hoy»');

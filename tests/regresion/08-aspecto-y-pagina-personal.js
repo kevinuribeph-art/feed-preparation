@@ -1024,6 +1024,7 @@
       igual([ppLineas('hoy'), ppLineas('man')], [['r4'], ['r5']], 'Hoy y Mañana');   // al día a propósito (D-930)
       igual(q('.pp-av[data-slot="r4"] .pp-est').textContent, '18:00, programado', 'hoy: su hora y su estado');
       ok(/se publica a mano/.test(q('.pp-av[data-slot="r5"]').textContent), 'mañana: «se publica a mano»');
+      igual((await M.personal.datos({})).items.filter(x => x.cat === 'espera').map(x => [x.s.id, !!x.pronto, x.lleva]), [['r6', true, 9], ['r7', false, 5]], 'las razones de la espera, que el iPhone enseña');
       ok(!['r6', 'r7', 'r8'].some(id => q(`.pp-av[data-slot="${id}"]`)), 'lo que espera al cliente y no sale hoy ni mañana sigue en Avisos (tiene su ventana, D-930)');
       igual(ppLineas('prox').length, 8, '8 líneas en Más adelante');
       igual(q('.pp-grupo[data-cat="prox"] .pp-mas').textContent, '3 más', '«N más»');

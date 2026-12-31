@@ -2207,8 +2207,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const enVen = el => !!(el && el.closest && el.closest('.pt-v'));
   function vaciarNueva(ven, fotos) { const n = { ...nuevaVacia(), ...(fotos ? { fotos: nuevaN(ven).fotos } : {}) }; if (ven) st.nuevaV = n; else st.nueva = n; }   // fotos: they stay
   // The day it takes when none was chosen (D-970): the one being looked at — in the card, «Tu día»'s; in the window, today or, in a week to come, its
-  // Monday —. «Sin fecha», chosen by hand (sinF), is none. verN: what is chosen, with that day
-  const baseN = ven => { const h = I().hoy(); return !ven ? (EXT.portada ? EXT.portada.baseDia() : h) : st.vista === 'semana' && st.tsem > 0 ? addD(lunes(h), 7 * st.tsem) : h; };
+  // Monday and, in a month to come, its 1st —. «Sin fecha», chosen by hand (sinF), is none. verN: what is chosen, with that day
+  const baseN = ven => { const h = I().hoy(); return !ven ? (EXT.portada ? EXT.portada.baseDia() : h) : st.vista === 'semana' && st.tsem > 0 ? addD(lunes(h), 7 * st.tsem) : st.vista === 'mes' && st.tmes > 0 ? I().addMonths(h.slice(0, 7), st.tmes) + '-01' : h; };
   const verN = ven => { const N = nuevaN(ven); return N.fecha || N.sinF ? N : { ...N, fecha: baseN(ven) }; };
   const nuevaDicho = ven => { const N = nuevaN(ven); return N.de !== undefined ? N.de : N.cliente ? [N.cliente] : null; };   // what the bar's icon said: null, nothing yet; PERS; its clients ([], work without one)
   // whose it would be made now; null, it has to be asked (D-870). With a filter on, the filter's (D-872, D-942), unless something else was
@@ -2241,12 +2241,12 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const abiertoN = ven => !!(EXT.portada && EXT.portada.campo && EXT.portada.campo.abierto(ven));
   function clasesN(ven) {
     const c = cajaN(ven), i = campoN(ven), N = nuevaN(ven); if (!i) return; const abi = abiertoN(ven);
-    c.classList.toggle('abi', abi); c.classList.toggle('con', !!(abi || (focoN && focoN.c === c) || i.value || N.fecha || N.sinF || nuevaDicho(ven) != null || Array.isArray(N.aviso) || N.fotos.length));
+    c.classList.toggle('abi', abi); c.classList.toggle('con', !!(abi || (focoN && focoN.c === c && !focoN.ic) || i.value || N.fecha || N.sinF || nuevaDicho(ven) != null || Array.isArray(N.aviso) || N.fotos.length));
     c.querySelectorAll('[data-pp="ntodo"]').forEach(b => b.setAttribute('aria-expanded', String(abi)));
   }
   function focoCampo(e) {
     const c = e.target.closest && e.target.closest('#mesa .pp-nueva');
-    if (e.type === 'focusin') { if (c) { const v = enVen(c); if (focoN && focoN.ven !== v) { const w = focoN.ven; focoN = { ven: v, c }; clasesN(w); } focoN = { ven: v, c }; clasesN(v); } return; }
+    if (e.type === 'focusin') { if (c) { const v = enVen(c), n = { ven: v, c, ic: !!e.target.closest('.pp-nic') }; if (focoN && focoN.ven !== v) { const w = focoN.ven; focoN = n; clasesN(w); } focoN = n; clasesN(v); } return; }   // ic: the icon has it, and the icon hides when the field opens; hidden while it is pressed, its click was lost (D-973)
     if (!c || !focoN) return; const mio = focoN, fuera = () => { const a = document.activeElement; if (focoN !== mio || (a && a.closest && a.closest('#mesa .pp-nueva') && enVen(a) === mio.ven)) return; focoN = null; clasesN(mio.ven); };
     if (pulsa) trasPulsar(fuera); else setTimeout(fuera, 0);
   }
@@ -3214,7 +3214,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-fi.cghost .pp-ck{display:none}
 #mesa .pp-fi:hover,#mesa .pp-mt:hover{background:var(--bg-3)}#mesa :is(.pp-fi,.pp-mt):is(.ses,.camp,.venc):hover{background:color-mix(in srgb,var(--ink) 12%,var(--panel))}#mesa :is(.pp-fi,.pp-mt):focus-visible,#mesa .pp-fi:has(.pp-tt:focus-visible){outline:2px solid var(--focus);outline-offset:1px}
 #mesa .pt-v :is(.pp-sd,.pp-md,.pp-sin).pp-dropd{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc);transition:none}#mesa .pt-v .pp-dropd > :is(.pp-sh,h3){background:none}   /* where it lands (D-373, D-940) */
-/* dragging in the Lista (D-412): each group where it goes, as a day of Semana; the empty ones drawn while it lasts, a dashed place */
+/* dragging in the window of Tareas (D-412, D-940): each group where it goes, as a day of Semana; the empty ones drawn while it lasts, a dashed place */
 #mesa .pp-tman{display:flex;flex-direction:column;gap:1px;margin-top:1px}
 #mesa .pp-mesg{border-radius:12px;overflow:hidden;background:var(--line)}
 #mesa .pp-mcab,#mesa .pp-mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}#mesa .pp-mgrid{padding-top:1px}

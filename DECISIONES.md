@@ -805,6 +805,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-970 · 31/12 · Una tarea sin día elegido va al que se está mirando en «Tu día» o en la ventana (nunca uno pasado); en «Sin fecha», sin fecha; la pastilla lo dice y lo elegido a mano manda…
 - D-971 · 31/12 · Con algo tarde, «Tu día» lleva «Retrasadas N», que abre su ventana
 - D-972 · 31/12 · Se van de la página del Mac la Lista con sus grupos, «Hechas hoy», su arrastre, 1S · 1M · 3M, los círculos y plegar; todo eso está en la tira, el filtro y la ventana de tareas; el iPhone y los esporádicos, igual…
+- D-973 · 31/12 · El icono del campo de una tarea nueva abre su ventana también con el ratón: al apretarlo no se esconde
+- D-974 · 31/12 · Lo tarde de un cliente en pausa sale en «Tu día» con lo de hoy, lo primero, en rojo y con su día, y no cuenta
 
 ## Sustituidas
 

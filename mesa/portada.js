@@ -878,62 +878,66 @@
   // ---- /inicio-mesa · lote 6 ----
 
   // ---- inicio-mesa · lote 9 ----
-  // ---------- «Tu día» (D-964 a D-972) ----------
+  // ---------- «Tu día» (D-964 a D-974) ----------
   // Lo que se mira está en `st.td` (personal.js): { v: 'd' un día, 's' una semana, 'm' este mes, 't' todo; d: '' hoy, 'sin' sin fecha, o un día; l: el lunes de su
   // semana, '' la de hoy; solo: hoy sin «Mañana» }. Cada cambio es un objeto nuevo: con él, la lista se vuelve a colocar. Nunca salen publicaciones
   const DIAM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const horaYa = () => I().localTime(new Date(I().ahora()).toISOString());
   function miraD(hoy) {
-    const p = P(), t = p.st.td, esta = cuentas.lunes(hoy), l = t.l || esta, v = t.v, d = v !== 'd' ? '' : t.d || hoy, es = d === hoy, otra = l !== esta;
+    const p = P(), t = p.st.td, esta = cuentas.lunes(hoy), v = t.v, l = v === 'd' && t.d && t.d !== 'sin' ? cuentas.lunes(t.d) : t.l || esta, d = v !== 'd' ? '' : t.d || hoy, es = d === hoy, otra = l !== esta;
     const [d0, d1] = v === 'd' ? [d, d] : v === 's' ? [otra ? l : hoy, p.addD(l, 6)] : v === 'm' ? [hoy, p.addD(mesMas(hoy.slice(0, 7), 1) + '-01', -1)] : [hoy, '9999-12-31'];
     return { v, d, l, d0, d1, es, otra, sin: d === 'sin', casa: es && !otra, man: es && !t.solo, tarde: es || (v !== 'd' && !otra) };   // tarde: con lo de hoy delante, la línea «Retrasadas»
   }
   const tramoTxt = (l, u) => `${l.slice(0, 7) === u.slice(0, 7) ? +l.slice(8) : P().corto(l)} – ${P().corto(u)}`;
   const tituloD = (m, hoy) => (m.v === 'm' ? May(P().MESL[+hoy.slice(5, 7) - 1]) : m.v === 't' ? 'Todo' : m.v === 's' ? tramoTxt(m.l, P().addD(m.l, 6)) : m.sin ? 'Sin fecha' : m.es ? 'Tu día' : `${DIAM[P().dow(m.d)]} ${+m.d.slice(8)}`);
   const cosaD = k => { const u = k.fecha ? P().ultDia(k) : ''; return { k, dia: k.fecha || '', u, hora: !k.camp && /^\d{2}:\d{2}$/.test(k.hora || '') ? k.hora : '', hecha: !!k.hecha, ya: !!k.hecha && !P().saliendo(k.id), c: k.creada }; };
+  const cuentaD = k => P().ve(P().clis(k), k.camp ? 'campana' : 'tarea');   // false: de un cliente en pausa; se ve, y no cuenta
+  const viejaD = (k, hoy) => !k.hecha && !k.espera && !!k.fecha && P().ultDia(k) < hoy && !cuentaD(k);   // tarde y fuera de «Retrasadas»: va con lo de hoy, lo primero (D-974), como en la ventana
   // todo lo que puede salir, y lo que mira ahora (`dentro`, para las cifras del filtro). Lo hecho sin fecha, solo el día en que se hizo
   function cosasD(R) {
     const p = P(), hoy = R.hoy, m = miraD(hoy), l = [...p.enLista(), ...p.entregablesV()].filter(k => k.fecha || !k.hecha || I().localDay(k.hecha) === hoy), nota = p.sueltas(), hasta = m.man ? p.addD(hoy, 1) : m.d1;
     const sin = m.sin || m.v === 't';
-    return { l, nota, dentro: [...l.filter(k => (k.fecha ? !m.sin && k.fecha <= hasta && p.ultDia(k) >= m.d0 : sin)), ...(sin ? nota : [])] };
+    return { l, nota, dentro: [...l.filter(k => (k.fecha ? (!m.sin && k.fecha <= hasta && p.ultDia(k) >= m.d0) || (m.tarde && viejaD(k, hoy)) : sin)), ...(sin ? nota : [])] };
   }
   // Una fila: su hora, su círculo, lo que es y, a la derecha, sus subtareas, cuántos días dura y de quién es. Detrás del nombre, si lleva detalles o foto
   function filaD(x, dia, hoy, ahora) {
     const p = P(), k = x.k, id = esc(k.id), nota = k.tipo === 'nota', n = nota ? p.tituloN(k.txt) : null, t = nota ? n.t : k.txt || 'Sin título', h = x.h || '';
     const quieta = x.hecha || k.espera, pas = !quieta && !!x.u && x.u < hoy, tarde = !quieta && dia === hoy && h && h < ahora, dias = x.u > x.dia ? p.difD(x.dia, x.u) + 1 : 0;
-    const su = k.subtareas || [], nh = su.filter(y => y.hecha).length, cl = p.clis(k).filter(p.cliOk), det = nota ? n.mas : p.conTxt(k.detalles), fo = (k.fotos || []).length;
+    const su = k.subtareas || [], nh = su.filter(y => y.hecha).length, hs = `${nh} de ${su.length} subtareas hechas`, mas = (su.length ? ` · ${hs}` : '') + (dias ? ` · ${p.tramo(k)}` : ''), dice = pas ? 'retrasada' : tarde ? 'ya ha pasado su hora' : '', cl = p.clis(k).filter(p.cliOk), det = nota ? n.mas : p.conTxt(k.detalles), fo = (k.fotos || []).length;
     const abre = k.camp ? `data-pp="campana" data-cmp="${esc(k.camp)}"` : 'data-pp="tver"', que = k.tipo === 'sesion' ? (p.esReunion(k) ? ['reunion', 'Reunión'] : ['sesion', 'Sesión']) : k.camp ? ['campana', `Campaña: ${k.de}`] : null;
     const casilla = nota ? `<span class="pt-dn" title="Nota">${p.ICO.nota}</span>` : k.apr ? `<span class="pt-dn ok" title="Aprobado por el cliente">${p.ICO.hecho}</span>`
       : `<input type="checkbox" class="pp-ck" data-pp="${k.camp ? 'pt-dent' : 'ck'}" data-id="${id}" data-r="${dia}"${x.hecha ? ' checked' : ''} aria-label="${esc(`Hecha: ${t}`)}">`;
-    return `<div class="pt-df${x.hecha ? ' hecha' : ''}${pas ? ' pas' : ''}${tarde ? ' tarde' : ''}" ${nota ? `data-nid="${id}"` : k.camp ? `data-id="${id}" ${abre}` : `data-tid="${id}"`} data-k="${dia}"${h ? ` data-h="${h}"` : ''}>${h ? `<span class="pt-dh">${h}</span>` : ''}${casilla}`
-      + `<span class="pt-dx"><span class="pt-dt" ${abre} data-id="${id}" data-r="${dia}" tabindex="0" role="button"${nota ? ` aria-label="Nota: ${esc(t)}"` : ''} title="${esc(t)}">${que ? `<i title="${esc(que[1])}">${p.ICO[que[0]]}</i>` : ''}<span>${esc(t)}</span></span>${det ? `<i class="pt-di" title="Con detalles">${p.ICO.texto}</i>` : ''}${fo ? `<i class="pt-di" title="${fo === 1 ? 'Con una foto' : `Con ${fo} fotos`}">${p.ICO.foto}</i>` : ''}</span>`
-      + (su.length ? `<span class="pt-ds" title="${nh} de ${su.length} subtareas hechas"><span aria-hidden="true"><i style="width:${Math.round(nh / su.length * 100)}%"></i></span>${nh}/${su.length}</span>` : '') + (dias ? `<b class="pt-dd" title="${esc(p.tramo(k))}">${dias} días</b>` : '')
+    return `<div class="pt-df${x.hecha ? ' hecha' : ''}${pas ? ' pas' : ''}${tarde ? ' tarde' : ''}${su.length || dias || (pas && dia === hoy) ? ' mas' : ''}${su.length && dias ? ' mas2' : ''}" ${nota ? `data-nid="${id}"` : k.camp ? `data-id="${id}" ${abre}` : `data-tid="${id}"`} data-k="${dia}"${h ? ` data-h="${h}"` : ''}>${h ? `<span class="pt-dh">${h}</span>` : ''}${casilla}`
+      + `<span class="pt-dx"><span class="pt-dt" ${abre} data-id="${id}" data-r="${dia}" tabindex="0" role="button"${nota || dice ? ` aria-label="${nota ? 'Nota: ' : ''}${esc(t)}${dice ? ', ' + dice : ''}"` : ''} title="${esc(t + mas)}">${que ? `<i title="${esc(que[1])}">${p.ICO[que[0]]}</i>` : ''}<span>${esc(t)}</span></span>${det ? `<i class="pt-di" title="Con detalles">${p.ICO.texto}</i>` : ''}${fo ? `<i class="pt-di" title="${fo === 1 ? 'Con una foto' : `Con ${fo} fotos`}">${p.ICO.foto}</i>` : ''}</span>`
+      + (su.length ? `<span class="pt-ds" title="${hs}"><span aria-hidden="true"><i style="width:${Math.round(nh / su.length * 100)}%"></i></span>${nh}/${su.length}</span>` : '') + (dias ? `<b class="pt-dd" title="${esc(p.tramo(k))}">${dias} días</b>` : pas && dia === hoy ? `<b class="pt-dd" title="${esc(diaLargo(x.u))}">${p.corto(x.u)}</b>` : '')
       + (cl.length ? `<span class="pt-da" title="${esc(cl.map(nombre).join(' · '))}">${cl.length < 3 ? cl.map(c => p.avatar(c, 'xs')).join('') : p.avatarN(cl)}<span class="pt-voz">${esc(cl.map(nombre).join(' y '))}</span></span>` : '') + `</div>`;
   }
-  const cuantosD = l => { const n = l.filter(x => !x.hecha).length; return n ? ` <span>${n}</span>` : ''; };
+  const cuantosD = l => { const n = l.filter(x => !x.hecha && !x.k.espera && cuentaD(x.k)).length;   // lo mismo que «Mañana» en la tarjeta Hoy
+    return n ? ` <span>${n}</span>` : ''; };
   // La raya no dice aquí su hora: la pone `trasDia`, y cada minuto se cambia sola sin dibujar la página. Solo se dibuja si adelanta a algo
   function listaD(R, m, con) {
     const p = P(), hoy = R.hoy, ahora = horaYa(), man = p.addD(hoy, 1), C = cosasD(R), sigue = k => p.saliendo(k.id), l = C.l.filter(k => p.pasaV(k) || (sigue(k) && p.pasaV(k, { ...p.st.tf, noh: false }))).map(cosaD);
-    const filas = (a, dia) => a.map(x => filaD(x, dia, hoy, ahora)).join(''), nada = t => `<p class="pt-dv">${t}${con}.</p>`;
+    const filas = (a, dia) => a.map(x => filaD(x, dia, hoy, ahora)).join(''), viejas = a => a.filter(x => viejaD(x.k, hoy)).sort((y, z) => y.dia.localeCompare(z.dia)), nada = t => `<p class="pt-dv">${t}${con}.</p>`;
     if (m.es) {
-      const h = cuentas.conRaya(l, hoy, ahora), a = m.man ? cuentas.delDia(l, man) : [];
-      return filas(h.antes, hoy) + `<div class="pt-ah" data-k="ahora" data-dia="${hoy}" data-propio></div>` + (filas(h.quedan, hoy) || (h.antes.length ? '<p class="pt-dv">Nada más por hoy.</p>' : nada('Nada para hoy'))) + (a.length ? `<h3 class="pt-dg">Mañana${cuantosD(a)}</h3>${filas(a, man)}` : '');
+      const h = cuentas.conRaya(l, hoy, ahora), v = viejas(l), a = m.man ? cuentas.delDia(l, man) : [];
+      return filas(v, hoy) + filas(h.antes, hoy) + `<div class="pt-ah" data-k="ahora" data-dia="${hoy}" data-propio></div>` + (filas(h.quedan, hoy) || (h.antes.length || v.length ? '<p class="pt-dv">Nada más por hoy.</p>' : nada('Nada para hoy'))) + (a.length ? `<h3 class="pt-dg">Mañana${cuantosD(a)}</h3>${filas(a, man)}` : '');
     }
     const sin = () => { const s = l.filter(x => !x.dia).sort((a, b) => a.ya - b.ya || String(a.c || '').localeCompare(String(b.c || ''))), n = C.nota.filter(k => p.pasaV(k)).map(cosaD); return [...s, ...n]; };   // las notas que quedan sueltas, al final (D-761)
     if (m.v === 'd') return filas(m.sin ? sin() : cuentas.delDia(l, m.d), m.sin ? '' : m.d) || nada(m.sin ? 'Nada sin fecha' : 'Nada para este día');
-    const G2 = cuentas.porDias(l, m.d0, m.d1, p.addD).map(g => [g.dia === hoy ? 'Hoy' : g.dia === man ? 'Mañana' : `${DIAM[p.dow(g.dia)]} ${g.dia.slice(0, 7) === hoy.slice(0, 7) ? +g.dia.slice(8) : p.corto(g.dia)}${g.dia.slice(0, 4) === hoy.slice(0, 4) ? '' : ' ' + g.dia.slice(0, 4)}`, g.l, g.dia]);
+    const D7 = cuentas.porDias(l, m.d0, m.d1, p.addD), v7 = m.tarde ? viejas(l) : []; if (v7.length) { if (D7.length && D7[0].dia === hoy) D7[0].l.unshift(...v7); else D7.unshift({ dia: hoy, l: v7 }); }
+    const G2 = D7.map(g => [g.dia === hoy ? 'Hoy' : g.dia === man ? 'Mañana' : `${DIAM[p.dow(g.dia)]} ${g.dia.slice(0, 7) === hoy.slice(0, 7) ? +g.dia.slice(8) : p.corto(g.dia)}${g.dia.slice(0, 4) === hoy.slice(0, 4) ? '' : ' ' + g.dia.slice(0, 4)}`, g.l, g.dia]);
     if (m.v === 't') { const s = sin(); if (s.length) G2.push(['Sin fecha', s, '']); }
     return G2.map(([t, a, dia]) => `<h3 class="pt-dg">${t}${cuantosD(a)}</h3>${filas(a, dia)}`).join('') || nada('Nada en estos días');
   }
   function diaHTML(R) {
-    const p = P(), hoy = R.hoy; fLimpia(); const m = miraD(hoy), et = etiqueta(), n = m.tarde ? cuentas.retrasadas(datos(R)).filter(porFiltro).length : 0;
+    const p = P(), hoy = R.hoy; fLimpia(); const m = miraD(hoy), ef = etiqueta(), et = !(m.es && p.st.td.solo) ? ef : 'Solo hoy' + (ef ? `, ${ef.charAt(0).toLowerCase()}${ef.slice(1)}` : ''), n = m.tarde ? cuentas.retrasadas(datos(R)).filter(porFiltro).length : 0;
     const ir = (d, t) => `<button type="button" class="pt-dir" data-pp="pt-dsem" data-v="${d}" aria-label="${t}" title="${t}">${p.ICO.der}</button>`;
     const dias = Array.from({ length: 7 }, (x, i) => p.addD(m.l, i)).map(d => `<button type="button" class="${d === hoy ? 'hoy' : d < hoy ? 'ant' : ''}" data-pp="pt-ddia" data-v="${d}" aria-pressed="${m.d === d}"${d === hoy ? ' aria-current="date"' : ''} aria-label="${diaLargo(d)}"><small>${INI[p.dow(d)]}</small><b>${+d.slice(8)}</b></button>`).join('');
-    return `<section class="pt-t pt-dia pp-tareas" data-t="dia" data-k="dia"><div class="pt-h"><h2><button type="button" class="pt-dti" data-pp="pt-tar" aria-haspopup="dialog" title="Abrir las tareas por semana y por mes">${esc(tituloD(m, hoy))}${p.ICO.der}</button></h2>${botonF('pt-dfil', 'pt-dfqx', 'fdia', et)}${m.casa ? '' : '<button type="button" class="pt-dho" data-pp="pt-dcasa">Hoy</button>'}</div>`
+    return `<section class="pt-t pt-dia pp-tareas" data-t="dia" data-k="dia"><div class="pt-h${et && !m.casa ? ' mu' : ''}"><h2><button type="button" class="pt-dti" data-pp="pt-tar" aria-haspopup="dialog" title="Abrir las tareas por semana y por mes"><span>${esc(tituloD(m, hoy))}</span>${p.ICO.der}</button></h2>${botonF('pt-dfil', 'pt-dfqx', 'fdia', et)}${m.casa ? '' : '<button type="button" class="pt-dho" data-pp="pt-dcasa">Hoy</button>'}</div>`
       + p.nuevaHTML(false)
       + `<div class="pt-tira" role="group" aria-label="Qué día se ve">${ir(-1, 'Semana anterior')}<button type="button" class="pt-dsf" data-pp="pt-ddia" data-v="sin" aria-pressed="${m.sin}" aria-label="Sin fecha" title="Lo que no tiene fecha">${p.ICO.fechaX}</button>${dias}${ir(1, 'Semana siguiente')}</div>`
       + (n ? `<button type="button" class="pt-vre pt-dre" data-pp="pt-retr" title="Ver lo que se ha pasado"><b>Retrasadas</b> <span>${n}</span>${p.ICO.der}</button>` : '')
-      + `<div class="pt-baj" data-k="lista">${listaD(R, m, et ? ' con este filtro' : '')}<div class="pt-hu" data-k="hueco" data-propio aria-hidden="true"></div></div></section>`;
+      + `<div class="pt-baj" data-k="lista">${listaD(R, m, ef ? ' con este filtro' : '')}<div class="pt-hu" data-k="hueco" data-propio aria-hidden="true"></div></div></section>`;
   }
   // ----- lo que se elige: otro día, otra semana, «Cuándo», y volver a hoy
   const ponD = o => { const p = P(); p.st.td = { ...p.TD0, ...o }; p.pintar(); p.camposNueva(false); };   // la pastilla del campo dice el día que se mira
@@ -951,8 +955,9 @@
     else if (k === 'pt-dfqx') fuera1(true);
   }
   // Un entregable de campaña, hecho o por hacer: un paso del ⌘Z de la página, como en su campaña. Si no se guarda, su casilla vuelve a como estaba
+  const ERA = new Map();   // cómo estaba cada uno antes de marcarlo aquí: desmarcarlo lo deja igual
   async function marcaEnt(el) {
-    const p = P(), si = el.checked, id = el.dataset.id, n = await enEntregable(id, y => y.estado !== 'aprobado' && (y.estado === 'hecho') !== si, y => { y.estado = si ? 'hecho' : 'pendiente'; });
+    const p = P(), si = el.checked, id = el.dataset.id, n = await enEntregable(id, y => y.estado !== 'aprobado' && (y.estado === 'hecho') !== si, y => { if (si) { ERA.set(id, y.estado); y.estado = 'hecho'; } else { y.estado = ERA.get(id) || 'pendiente'; ERA.delete(id); } });
     if (!n) { el.checked = !si; avisa('No se ha podido guardar. Vuelve a intentarlo.', { key: 'pt-dent' }); } await p.refrescar();
   }
   // El día de una tarea nueva si no se ha elegido otro (D-970): el que se mira, nunca uno pasado; sin día elegido, el lunes de esa semana; en «Sin fecha», ninguno
@@ -960,14 +965,14 @@
   // Creada en el campo: se trae a la vista y se enciende un momento; si no está entre lo que se mira, se dice a qué día ha ido
   function creada(r) {
     const li = listaEl(), f = li && li.querySelector(`.pt-df[data-tid="${window.CSS.escape(r.id)}"]`);
-    if (!f) { avisa(`«${r.txt}» está creada${r.fecha ? `, para ${r.fecha === I().hoy() ? 'hoy' : 'el ' + elDia(r.fecha)}` : ', sin fecha'}.`, { key: 'pp-novev', ms: 5000 }); return; }
+    if (!f) { avisa(`«${r.txt}» está creada${r.fecha ? `, para ${r.fecha === I().hoy() ? 'hoy' : 'el ' + elDia(r.fecha)}` : ', sin fecha'}.`, { key: 'pp-novev', ms: 6000, action: 'Ver', onAction: () => { const h = I().hoy(); ponD(!r.fecha ? { d: 'sin' } : { d: r.fecha === h ? '' : r.fecha, l: lunesD(cuentas.lunes(r.fecha)) }); if (listaEl() && listaEl().querySelector(`.pt-df[data-tid="${window.CSS.escape(r.id)}"]`)) creada(r); } }); return; }
     const a = f.getBoundingClientRect(), b = li.getBoundingClientRect(); if (seBaja(li)) { if (a.top < b.top + 24 || a.bottom > b.bottom - 8) { li.scrollTop += a.top - b.top - 90; alMano = true; ySuyo = li.scrollTop; } } else f.scrollIntoView({ block: 'nearest' });
     if (f.animate) { const c = getComputedStyle(P().page).getPropertyValue('--acc-soft').trim(); f.animate([{ backgroundColor: c }, { backgroundColor: c, offset: .45 }, { backgroundColor: 'transparent' }], { duration: 1500, easing: 'ease-out' }); }
   }
   // ----- la lista: dónde se queda
   // Se coloca sola con la raya siempre a la misma altura, o más arriba si hay algo atrasado de hoy que ver; en cuanto él la mueve, ya no. Vuelve a colocarse al abrir la
-  // página, al volver a hoy y al cambiar lo que se mira o el filtro
-  let alMano = false, tdDe = null, tfDe = null, puesto = 0, altoDe = 0, ySuyo = 0, liDe = null, tRaya = 0, RO = null;
+  // página, al volver a hoy, al cambiar lo que se mira o el filtro y a medianoche
+  let alMano = false, diaDe = '', tdDe = null, tfDe = null, puesto = 0, altoDe = 0, ySuyo = 0, liDe = null, tRaya = 0, RO = null;
   const listaEl = () => enPag('.pt-dia .pt-baj'), seBaja = li => getComputedStyle(li).overflowY === 'auto';
   function rayaPon() { const a = enPag('.pt-dia .pt-ah'); if (!a) return null; const t = `${horaYa()}, ahora`; if (a.textContent !== t) a.textContent = t; return a; }
   function coloca(auto) {
@@ -981,7 +986,7 @@
     const p = P(), l = enInicio && p.page ? [...p.page.querySelectorAll('.pt-baj')] : [];
     for (const li of l) { if (!li._pt) { li._pt = true; li.addEventListener('scroll', () => { borra(li); if (li !== listaEl()) return; if (li.clientHeight !== altoDe) { coloca(!alMano); return; } if (Math.abs(li.scrollTop - puesto) > 1) { alMano = true; ySuyo = puesto = li.scrollTop; } }, { passive: true }); } borra(li); }
     const li = l.length ? listaEl() : null; if (!li) { liDe = null; clearTimeout(tRaya); return; }
-    if (tdDe !== p.st.td || tfDe !== p.st.tf) { tdDe = p.st.td; tfDe = p.st.tf; alMano = false; if (!li.querySelector('.pt-ah')) li.scrollTop = 0; }
+    if (tdDe !== p.st.td || tfDe !== p.st.tf || diaDe !== I().hoy()) { tdDe = p.st.td; tfDe = p.st.tf; diaDe = I().hoy(); alMano = false; if (!li.querySelector('.pt-ah')) li.scrollTop = 0; }
     const nueva = li !== liDe; liDe = li; const ra = rayaPon(); if (ra) ra.dataset.dia = I().hoy(); coloca(!alMano); if (nueva && alMano) { li.scrollTop = ySuyo; puesto = li.scrollTop; }   // de vuelta de la página de un cliente: donde estaba
     if (nueva && window.ResizeObserver) { if (RO) RO.disconnect(); RO = new ResizeObserver(() => { const x = listaEl(); if (x && x.clientHeight !== altoDe) coloca(!alMano); }); RO.observe(li); }
     borra(li); reloj();
@@ -1029,8 +1034,8 @@
 /* ---- inicio-mesa · lote 9 ---- */
 /* «Tu día» (D-964 a D-971): el título abre la ventana de tareas; debajo, el campo, la semana, «Retrasadas» y la lista del día, por hora */
 #mesa .pt-dia .pt-h{flex:none;justify-content:flex-start;gap:12px;min-height:28px}#mesa .pt-dia .pt-h h2{flex:0 1 auto;min-width:0;display:flex}
-#mesa .pt-dti{display:inline-flex;align-items:center;gap:3px;min-width:0;height:28px;margin:0 0 0 -8px;padding:0 6px 0 8px;border:0;border-radius:15px;background:none;font:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pt-dti svg{flex:none;width:13px;height:13px;color:var(--mute)}
-#mesa .pt-dia .pt-bf{height:28px;margin-left:0}#mesa .pt-dia :is(.pt-bfb,.pt-bfx){height:28px;min-width:28px}#mesa .pt-dia .pt-bf:not(.act) .pt-bfb{padding:0}#mesa .pt-dia .pt-bf.act{overflow:hidden}
+#mesa .pt-dti{display:inline-flex;align-items:center;gap:3px;min-width:0;height:28px;margin:0 0 0 -8px;padding:0 6px 0 8px;border:0;border-radius:15px;background:none;font:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pt-dti span{min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .pt-dti svg{flex:none;width:13px;height:13px;color:var(--mute)}
+#mesa .pt-dia .pt-bf{height:28px;margin-left:0}#mesa .pt-dia :is(.pt-bfb,.pt-bfx){height:28px;min-width:28px}#mesa .pt-dia .pt-bf:not(.act) .pt-bfb{padding:0}#mesa .pt-dia .pt-bf.act{flex-shrink:9999;min-width:58px;overflow:hidden}   /* antes que el título, encoge lo que dice el filtro */
 #mesa .pt-dho{flex:none;height:28px;margin:0 0 0 auto;padding:0 12px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-dti:hover,#mesa .pt-dho:hover{background:var(--bg-3)}
 #mesa .pt-dia .pp-nueva{flex:none;margin:10px 0 0}
@@ -1058,6 +1063,10 @@
 #mesa .pt-dia .pt-dg{margin:11px 0 3px;font-size:13.5px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--ink)}#mesa .pt-dia .pt-dg:first-child{margin-top:4px}#mesa .pt-dg span{margin-left:4px;font-weight:400;color:var(--mute)}
 #mesa .pt-baj .pt-dv{margin:0;padding:10px 0;font-size:14px;color:var(--mute)}
 #mesa .pt-fdi .pt-fr{grid-template-columns:minmax(58px,86px) minmax(min(100% - 66px,196px),1fr)}#mesa .pt-fdi .pt-fr+.pt-fr{margin-top:3px}#mesa .pt-fdi .pt-rv.rcol>div{gap:6px}#mesa .pt-fdi .pt-fpi{margin-top:4px}
+/* en una columna estrecha, el nombre manda (D-964): se quita la barra de las subtareas, después los iconos y, con subtareas, los días que dura; lo dice el nombre al pasar el ratón */
+@container (max-width:350px){#mesa .pt-df.mas2 .pt-ds>span{display:none}}
+@container (max-width:300px){#mesa .pt-df .pt-ds>span{display:none}#mesa :is(.pt-df.mas .pt-di,.pt-df.mas2 .pt-dd){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#mesa .pt-dia .pt-h{gap:8px}#mesa .pt-h.mu .pt-dti{padding-right:2px}#mesa .pt-h.mu .pt-dti svg,#mesa .pt-h.mu .pt-bfb span{display:none}}
+@container (max-width:232px){#mesa .pt-df{gap:8px}#mesa .pt-dh{width:37px;font-size:13px}#mesa .pt-dia .pt-h.mu{gap:6px}#mesa .pt-h.mu .pt-dho{padding:0 9px}}
 /* ---- /inicio-mesa · lote 9 ---- */
 /* Avisos (D-930): la nube, los cuatro botones y las filas */
 #mesa .pt-av4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:560px;margin:3px -6px 11px;flex:none}
@@ -1317,15 +1326,13 @@
       : GRUPO.map(([k, c, t]) => grupo(c, `<h3 class="pp-gt">${t}</h3>`, g[k])).join('') || '<p class="pp-orden">Nada que mirar.</p>';
     return nubeHTML(st) + `<div class="pt-av4" role="group" aria-label="Qué avisos ver">${BOTON.map(([k, t]) => `<button type="button" data-pp="pt-avf" data-v="${k}" aria-pressed="${F === k}"><b${k === 'p' && g.p.length ? ' class="red"' : ''}>${g[k].length}</b> <span>${t}</span></button>`).join('')}</div><div class="pp-grupos pt-baj" data-k="lista">${cuerpo}</div>`;
   }
-  // cuántos hay, para Avisos plegado: los grupos que cuentan y la nube
-  const avisosN = R => { const g = cuentas.avisos(datos(R)); return g.p.length + g.h.length + g.m.length + g.r.length + (M.nube && M.nube.avisosN ? M.nube.avisosN() : 0); };
   // ---- /inicio-mesa · lote 5 ----
 
   // ---------- engancharse ----------
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo, lista: { minuto } };
+    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo, lista: { minuto } };
     window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar

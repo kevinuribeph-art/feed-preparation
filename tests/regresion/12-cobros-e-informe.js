@@ -242,7 +242,7 @@
       await hasta(() => /Pendiente · 450 €/.test(linea().textContent), 3000, 'la línea no se pone al día');
     } finally { M._in.closeDetail(); try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
-  prueba('CO4', 'Una factura retrasada en Avisos (D-236): una línea más de «Se ha pasado», tintada de rojo como lo no programado, con el euro, la fecha de vencimiento en rojo, «Factura nº · importe», el cliente y «Retrasada N días · sin cobrar»; cuenta en la cifra «Se ha pasado» (cinco cifras, sin sexta); el interruptor «Tareas» no la oculta; su clic abre «Cobros»; pagada, se va', async () => {
+  prueba('CO4', 'Una factura retrasada en Avisos (D-236): una línea más de «Se ha pasado», tintada de rojo como lo no programado, con el euro, «Factura nº», el cliente, su vencimiento al pasar y «380 €, N días tarde»; cuenta en «Se ha pasado»; su clic abre «Cobros»; pagada, se va', async () => {
     await tablero([pub(1)]); await sinTareas();
     relojEn('2026-11-20T10:00:00+01:00');
     try {
@@ -254,9 +254,8 @@
       const l = await hasta(lin, 3000, 'la línea de la factura retrasada');
       ok(!q('.pp-av[data-pp="cobro"][data-id="c4-b"]'), 'una pendiente sale en Avisos');
       igual(ppCifras().pasado, n0 + 1, 'no cuenta en «Se ha pasado»'); igual(qa('.pp-top .pt-t').length, 4, 'una quinta tarjeta');
-      ok(l.classList.contains('sinprog') && /Factura 2026-028 · 380 €/.test(l.querySelector('.pp-nm b').textContent) && new RegExp(NOMBRE).test(l.querySelector('.pp-nm i').textContent), 'la línea no dice su factura, importe y cliente: ' + l.textContent);
-      igual(l.querySelector('.pp-est').textContent, 'Retrasada 15 días · sin cobrar', 'su estado');
-      ok(l.querySelector('.pp-cu.rojo') && /5 nov/.test(l.querySelector('.pp-cu').textContent), 'la fecha de vencimiento en rojo');
+      igual([l.classList.contains('sinprog'), l.querySelector('.pp-nm').textContent, l.querySelector('.pt-voz').textContent, l.querySelector('.pp-est').textContent.replace(/\u00a0/g, ' ')], [true, 'Factura 2026-028', ', ' + NOMBRE, '380 €, 15 días tarde'], 'su factura, su cliente, su importe y su retraso');   // al día a propósito (D-930)
+      ok(/5 nov/.test(l.title), 'su vencimiento, al pasar: ' + l.title);
       ok(l.querySelector('.pp-afoto.vacia svg'), 'sin el euro');
       const cs = W.getComputedStyle(l), red = W.getComputedStyle(q('#mesa')).getPropertyValue('--red-soft').trim();
       igual(rgbDe(cs.backgroundColor).join(), rgbDe(red).join(), 'la fila no va tintada de rojo');
@@ -390,7 +389,7 @@
         const m1 = [...mide('.co-e.ok', tema), ...mide('.co-e.pend', tema), ...mide('.co-e.tarde', tema), ...mide('.co-e.sin', tema), ...mide('.co-fe', tema), ...mide('.co-mas', tema), ...mide('.co-t th', tema)];
         M._in.closeDetail();
         await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
-        const m2 = [...mide(`.pp-bw[data-c="${CLIENTE}"] .pp-cob`, tema), ...mide('.pt-t[data-t="cob"] :is(.pt-n,.pt-z,.pt-c>span,.pt-fn>span,.pt-fn small)', tema), ...mide('.pp-av[data-pp="cobro"] .pp-est', tema), ...mide('.pp-av[data-pp="cobro"] .pp-cu', tema)];
+        const m2 = [...mide(`.pp-bw[data-c="${CLIENTE}"] .pp-cob`, tema), ...mide('.pt-t[data-t="cob"] :is(.pt-n,.pt-z,.pt-c>span,.pt-fn>span,.pt-fn small)', tema), ...mide('.pp-av[data-pp="cobro"] .pp-est', tema), ...mide('.pp-av[data-pp="cobro"] .pp-nm', tema)];
         paginaCerrada(); await vistaCliente(true); M._in.render(); await espera(80);
         const m3 = [...mide('.co-ce.ok', tema), ...mide('.co-ce.pend', tema), ...mide('.co-ce.rojo', tema), ...mide('.co-vp', tema), ...mide('.co-vp .rojo', tema), ...mide('.co-vl .n', tema), ...mide('.co-vh span', tema), ...mide('.co-vprox', tema)];
         await vistaCliente(false);

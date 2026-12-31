@@ -198,10 +198,9 @@
       igual(qa('.pp-tcl [data-pp="tcli"]').map(b => b.dataset.c).sort(), ['', '#personal', CLIENTE, 'sf-zeta'].sort(), 'el filtro: cada cliente de las suyas, y «Personal»');
       for (const [c, l] of [[CLIENTE, [u, d]], ['sf-zeta', [d]], ['#personal', [p]], ['', [p, u, d]]]) { q(`.pp-tcl [data-pp="tcli"][data-c="${c}"]`).click(); await espera(60); igual(filas(), sgIds(l), 'con «' + c + '»'); }
       for (const v of ['semana', 'mes']) { if (v === 'mes') await M.personal.editar(p.id, 'fecha', '2026-11-12'); T.st.vista = v; T.pintar(); await espera(60); const f = id => q(`.pp-tareas [data-tid="${id}"]`); ok(f(p.id) && f(d.id), 'faltan en ' + v); igual([!!f(p.id).querySelector('.pp-ava'), (f(d.id).querySelector('.pp-avn') || {}).title], [false, v === 'mes' ? undefined : SG_DOS], 'de quién dice en ' + v); }   // Mes nunca dice el cliente de una tarea de un día
-      await M.personal.editar(p.id, 'fecha', '2026-11-05'); T.st.vista = 'lista'; T.st.avTareas = true; T.pintar(); await espera(80); const av = id => q(`.pp-av[data-tid="${id}"]`); ok(av(d.id) && av(p.id), 'faltan en «Avisos»');
-      igual([av(d.id).querySelector('.pp-nm i').textContent, av(u.id).querySelector('.pp-nm i').textContent, av(p.id).querySelector('.pp-nm i')], [SG_DOS, NOMBRE, null], 'los nombres en «Avisos»');
+      await M.personal.editar(p.id, 'fecha', '2026-11-05'); T.st.vista = 'lista'; T.pintar(); await espera(80); { const A = (await M.personal.datos({ avTareas: true })).items, c = id => (A.find(x => x.k && x.k.id === id) || {}).clientes; igual([c(d.id), c(u.id), c(p.id), qa('.pp-avisos [data-tid]').length], [[CLIENTE, 'sf-zeta'], [CLIENTE], [], 0], 'de quién son en los avisos del iPhone; en los del Mac, no salen (D-930)'); }
       fila(d.id).querySelector('.pp-ck').click(); await hasta(async () => (await sgT(d.id)).hecha, 3000, 'marcarla'); for (const c of [CLIENTE, 'sf-zeta']) { q(`.pp-tcl [data-pp="tcli"][data-c="${c}"]`)?.click(); await espera(60); const f = fila(d.id); ok(!f || f.classList.contains('hecha'), 'sigue por hacer en ' + c); } { const b = q('.pp-tcl [data-pp="tcli"][data-c=""]'); if (b) b.click(); await espera(60); }
-      igual((await M.personal.hechasHoy()).filter(x => x.id === d.id).map(x => x.clientes), [[CLIENTE, 'sf-zeta']], '«Hechas hoy»'); T.st.avTareas = false;
+      igual((await M.personal.hechasHoy()).filter(x => x.id === d.id).map(x => x.clientes), [[CLIENTE, 'sf-zeta']], '«Hechas hoy»');
     });
   });
 

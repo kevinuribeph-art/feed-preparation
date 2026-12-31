@@ -480,22 +480,17 @@
     });
   });
 
-  prueba('TA4', 'En Avisos, una tarea o una sesión como una fila de Tareas (Kevin, 26/11/2026, D-371): el cliente a la izquierda, como en cada fila; la casilla donde va la miniatura; el icono de una sesión o una reunión delante de su nombre; la casilla sigue marcándola hecha', async () => {
+  prueba('TA4', 'En Avisos, una sesión o una reunión como las demás filas (D-934; al día a propósito, D-371: antes, como una fila de Tareas): su icono donde va la miniatura, su nombre, su hora y el cliente a la derecha, sin casilla; una tarea no sale; un clic en cualquier sitio la abre', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
       const t = await M.personal.tarea({ txt: 'Tarea de hoy', fecha: '2026-11-10', cliente: CLIENTE });
       await taSes('ss-ta4', { txt: 'Reunión de hoy', fecha: '2026-11-10', hora: '13:00', clase: 'reunion', clientes: [CLIENTE] });
       await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: true, avisos: false }, avTareas: true }); await M.personal.render(); await espera(40);
-      const fila = id => q(`.pp-avisos .pp-av[data-tid="${id}"]`);
-      for (const id of [t.id, 'ss-ta4']) {
-        const f = fila(id), k = f && [...f.children];
-        ok(k && k[0].matches('.pp-avs') && k[0].querySelector('.pp-ava') && !k[0].querySelector('.pp-ck'), id + ': el cliente no va a la izquierda');
-        ok(k && k[2].matches('.pp-afoto') && k[2].querySelector('.pp-ck') && !k[2].querySelector('svg'), id + ': la casilla no va donde la miniatura');
-      }
-      ok(fila('ss-ta4').querySelector('.pp-nm b .pp-tses svg') && fila('ss-ta4').querySelector('.pp-tses').title === 'Reunión', 'la reunión sin su icono delante del nombre');
-      ok(!fila(t.id).querySelector('.pp-nm .pp-tses'), 'una tarea lleva icono de sesión');
-      fila(t.id).querySelector('.pp-ck').click(); await hasta(async () => !!(await M._in.idbGet('tareas', t.id)).hecha, 2000, 'la casilla no la marca hecha');
+      const f = q('.pp-avisos .pp-av[data-tid="ss-ta4"]'), k = f && [...f.children]; ok(f && !q(`.pp-avisos [data-tid="${t.id}"]`), 'la reunión no sale o la tarea sí');
+      igual(k.map(e => e.classList[0]), ['pp-afoto', 'pp-avx', 'pp-avs'], 'el orden de la fila'); ok(k[0].querySelector('svg') && k[2].querySelector('.pp-ava') && !f.querySelector('.pp-ck'), 'sin su icono o su cliente, o con casilla');
+      igual([f.querySelector('.pp-nm').textContent, f.querySelector('.pp-est').textContent], ['Reunión de hoy', '13:00, reunión'], 'lo que dice');
+      const r = f.getBoundingClientRect(); D.elementFromPoint(r.left + 8, r.top + r.height / 2).click(); await hasta(() => q('.pp-ov:not(.sale) .pp-card'), 3000, 'un clic en su icono no la abre'); M.personal._p.cerrarCard(true); await espera(80);
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
@@ -507,20 +502,20 @@
       relojEn('2026-11-10T10:00:00+01:00');
       await M.personal.tarea({ txt: 'Tarea de hoy', fecha: '2026-11-10', cliente: CLIENTE });
       await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: true, avisos: false }, avTareas: true }); await M.personal.render();
-      const fila = id => q(`.pp-grupo[data-cat="hoy"] .pp-av[data-slot="${id}"]`), cs = e => W.getComputedStyle(e);
-      igual(['r1', 'r2', 'r3', 'r4'].map(id => fila(id) && fila(id).classList.contains('pp-avhoy')), [true, false, true, false], 'la marca de hoy va en r1 y r3 (la Foto y el Reel sin programar de hoy), no en mañana ni en lo programado');
+      const fila = id => q(`.pp-grupo[data-cat="${id === 'r2' ? 'man' : 'hoy'}"] .pp-av[data-slot="${id}"]`), cs = e => W.getComputedStyle(e);
+      igual(['r1', 'r2', 'r3', 'r4'].map(id => !!fila(id) && fila(id).classList.contains('pp-avhoy')), [true, false, true, false], 'la marca de hoy va en r1 y r3 (la Foto y el Reel sin programar de hoy), no en mañana ni en lo programado');
       ok(fila('r2').classList.contains('sinprog'), '«Mañana» pierde su franja (D-190)');
-      const tk = q('.pp-grupo[data-cat="hoy"] .pp-av.tarea'); ok(tk && tk.classList.contains('pp-avhoy') && tk.classList.contains('sinprog'), 'una tarea de hoy sin hacer no lleva la marca (D-300)');
+      ok(!q('.pp-avisos [data-tid]'), 'una tarea sale en Avisos (D-930)');
       for (const t of ['light', 'dark']) await enTema(t, async () => {
         const tok = n => cs(q('#mesa')).getPropertyValue(n).trim(), chg = rgbDe(tok('--chg')), soft = rgbDe(tok('--chg-soft'));
-        const a = fila('r1'), cu = a.querySelector('.pp-cu'), est = a.querySelector('.pp-est');
+        const a = fila('r1'), est = a.querySelector('.pp-est'), cu = est;   // la hora y el estado, en la misma línea (D-931)
         igual(rgbDe(cs(a).backgroundColor), soft, `${t}: la fila no va en --chg-soft`);
         const sh = cs(a).boxShadow, shc = (sh.match(/^(?:rgba?|color|oklab|oklch)\([^)]*\)/) || [''])[0];
         ok(/inset/.test(sh) && /\) 3px 0px 0px/.test(sh) && rgbDe(shc).join() === chg.join(), `${t}: la franja de 3 px en --chg: ${sh}`);
         igual([rgbDe(cs(cu).color), cs(cu).fontWeight, rgbDe(cs(est).color), cs(est).fontWeight], [chg, '400', chg, '400'], `${t}: hora y estado en --chg a 400`);   // al día a propósito (D-740): el color los distingue, ya sin negrita
-        const reel = fila('r3').querySelector('.pp-mano'); ok(reel && rgbDe(cs(reel).color).join() === chg.join(), `${t}: «publicar a mano» del reel de hoy no va en --chg`);
+        const reel = fila('r3').querySelector('.pp-est'); ok(/se publica a mano/.test(reel.textContent) && rgbDe(cs(reel).color).join() === chg.join(), `${t}: «publicar a mano» del reel de hoy no va en --chg`);
         ok(contraste(cs(cu).color, cs(a).backgroundColor) >= 4.5, `${t}: la hora sobre la fila no llega a 4,5:1`);
-        const hov = deRegla(/button\.pp-av\.pp-avhoy:hover/, 'background-color', a.parentNode) || deRegla(/button\.pp-av\.pp-avhoy:hover/, 'background', a.parentNode);
+        const hov = deRegla(/\.pp-av\.pp-avhoy$/, 'background-color', a.parentNode) || deRegla(/\.pp-av\.pp-avhoy$/, 'background', a.parentNode); ok(!deRegla(/\.sinprog:hover/, 'background', a.parentNode) && !deRegla(/\.sinprog:hover/, 'background-color', a.parentNode), `${t}: al pasar cambia de fondo`);
         ok(hov && rgbDe(hov).join() === soft.join(), `${t}: al pasar la fila pierde su tinte (D-300): ${hov}`);
         ok(contraste(cs(cu).color, hov) >= 4.5 && contraste(cs(est).color, hov) >= 4.5, `${t}: al pasar, la hora o el estado bajan de 4,5:1 (${contraste(cs(cu).color, hov).toFixed(2)})`);
         const m = fila('r2'); igual(rgbDe(cs(m).backgroundColor).join() === soft.join(), false, `${t}: «Mañana» va tintada`);

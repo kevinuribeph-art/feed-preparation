@@ -167,7 +167,7 @@
       ok(a.length === 1 && a[0].mes === '2026-11' && a[0].clientes.includes(CLIENTE) && a[0].cat === 'hoy' && !a[0].marca, 'el día 3 no avisa como toca: ' + json(a));
       await M.personal.abrir(); await hasta(() => qa('.pp-av.pp-avinf').length === 1, 4000, 'la línea del aviso');
       const l = q('.pp-av.pp-avinf');
-      ok(l.tagName === 'DIV' && /Falta el «Cómo fue» de noviembre/.test(l.textContent) && l.textContent.includes(NOMBRE), 'la línea del aviso: ' + l.outerHTML.slice(0, 200));
+      ok(l.tagName === 'DIV' && /Cómo fue noviembre/.test(l.textContent) && /Falta desde el 3 dic/.test(l.textContent) && l.textContent.includes(NOMBRE), 'la línea del aviso: ' + l.outerHTML.slice(0, 200));
       const r = await M.informe.cargar(CLIENTE, '2026-11', { resumen: IF_RES('2026-11') }); ok(r && r.ok, 'no carga el resumen: ' + json(r));
       igual((await inf()).length, 0, 'con el resumen sigue el aviso');
     } finally { volverReloj(); if (M.personal) M.personal.cerrar(); await limpiar(); }

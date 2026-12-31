@@ -1163,8 +1163,8 @@
         sv.db.comentarios.push({ id: 'c10', cliente_id: CLIENTE, pid: k2, version: v2.version, diapositiva: null, texto: 'Hola', autor_nombre: 'Ana', de_kevin: false, hora, resuelto: null });
         await M.web.leerRespuestas();
         await paginaAbierta();
-        ok(/aprobó en su web/.test((q('.pp-av[data-slot="r1"]') || {}).textContent || ''), 'no dice que la aprobó en su web');
-        ok(/ha comentado en su web/.test((q('.pp-av[data-slot="r2"]') || {}).textContent || ''), 'no dice que ha comentado en su web');
+        ok(/aprobó en su web/i.test((q('.pp-av[data-slot="r1"]') || {}).textContent || ''), 'no dice que la aprobó en su web');
+        ok(/ha comentado en su web/i.test((q('.pp-av[data-slot="r2"]') || {}).textContent || ''), 'no dice que ha comentado en su web');
         paginaCerrada();
         await M.web.leer(); await espera(40);
         await paginaAbierta();

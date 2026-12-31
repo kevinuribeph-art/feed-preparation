@@ -1130,12 +1130,12 @@
       M._in.closeDetail(); await espera(40);
       // Avisos
       await paginaAbierta();
-      const g = await hasta(() => ppGrupo('acuerdos'), 3000, 'el grupo «Acuerdos»');
+      const g = await hasta(() => ppGrupo('calma'), 3000, 'el grupo «Sin prisa»');   // al día a propósito (D-930)
       ok(/Renegociar el acuerdo/.test(g.textContent) && /en 10 días/.test(g.textContent), 'el aviso de renegociar: ' + g.textContent);
       ok(!('acuerdos' in ppCifras()), 'hay una cifra nueva');
-      ok(qa('.pp-grupo')[0] === g, '«Acuerdos» no va primero');
+      ok(qa('.pp-grupo').at(-1) === g, '«Sin prisa» no va el último');
       relojEn('2026-12-02T10:00:00+01:00'); await M.personal.render(); await espera(40);
-      ok(!ppGrupo('acuerdos') && /Renegociar el acuerdo/.test((ppGrupo('pasado') || { textContent: '' }).textContent), 'pasada la fecha no va a «Se ha pasado»');
+      ok(!ppGrupo('calma') && /Renegociar el acuerdo/.test((ppGrupo('pasado') || { textContent: '' }).textContent), 'pasada la fecha no va a «Se ha pasado»');
       ok(ppCifras().pasado >= 1, '«Se ha pasado» no lo cuenta');
       paginaCerrada();
       // la «Vista cliente» y la web
@@ -1281,7 +1281,7 @@
     await paginaAbierta();
     try {
       const g = await hasta(() => ppGrupo('pasado'), 3000, '«Se ha pasado»');
-      ok(/Fotos de septiembre/.test(g.textContent) && /Sin entregar/.test(g.textContent), 'la entrega pasada no sale: ' + g.textContent);
+      ok(/Fotos de septiembre/.test(g.textContent) && /6 días tarde, sin entregar/.test(g.textContent), 'la entrega pasada no sale: ' + g.textContent);
       const blq = q(`.pp-bw[data-c="${CLIENTE}"]`); ok(blq && /1 de 1 entregada/.test(blq.textContent) && !/publicaci/.test(blq.textContent), 'la tarjeta del cliente: ' + (blq && blq.textContent));
       ok(!blq.querySelector('[data-key]'), 'su bloque abre un tablero');   // su página (D-312)
       const ab = g.querySelector('[data-pp="entrega"]'); ok(!ab.dataset.key, 'la entrega pasada abre un tablero'); ab.click();

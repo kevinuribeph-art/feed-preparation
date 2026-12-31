@@ -194,9 +194,9 @@
       await M.personal.abrir(); await espera(200);
       ok(!q('.pp-grupo[data-cat="nube"]'), 'apagada salen avisos de la nube');
       M._in.NUBE.activa = true; await M.personal.render(); await espera(200);
-      const g = q('.pp-grupo[data-cat="nube"]');
+      ok(!q('.pp-grupo[data-cat="nube"]') && /Se borraron 24 registros|Una cuenta que no es la tuya/.test(q('.pt-avl').textContent) && /y 1 más/.test(q('.pt-avl').textContent), 'su línea (D-935): ' + (q('.pt-avl') && q('.pt-avl').textContent)); const g = await ppNube();
       ok(g && g.querySelectorAll('.nubeav').length === 2 && /Una cuenta que no es la tuya/.test(g.textContent) && /Se borraron 24 registros/.test(g.textContent) && /Mac · Chrome \(1a2b\)/.test(g.textContent), 'los avisos: ' + (g ? g.textContent.slice(0, 300) : 'ninguno'));
-      ok(q('.pp-grupo') === g, 'no van primero');
+      ok(q('.pp-grupo') === g && g.compareDocumentPosition(q('.pt-av4')) & 4, 'no van primero, encima de los botones');
       g.querySelector('[data-nube="visto"][data-id="9001"]').click();
       await hasta(() => qa('.nubeav').length === 1, 3000, 'que «Visto» lo quite');
       igual((await A.avisos()).map(x => x.id), [9002], 'lo que queda guardado');
@@ -217,7 +217,7 @@
     try {
       await A.ponerAvisos(filas); await M.nube._releerAvisos();
       M._in.NUBE.activa = true; await M.personal.abrir(); await espera(200);
-      const g = q('.pp-grupo[data-cat="nube"]'), t = g ? g.textContent : '';
+      const g = await ppNube(), t = g ? g.textContent : '';
       ok(g && g.querySelectorAll('.nubeav').length === 6, 'los seis avisos: ' + (g ? g.querySelectorAll('.nubeav').length : 0));
       ok(/El portal se abrió en un aparato nuevoAna <b>Prueba<\/b> · Cliente Uno, Cliente Dos · Safari · iPhone/.test(t.replace(/\s+Visto/g, '')) || (/El portal se abrió en un aparato nuevo/.test(t) && /Cliente Uno, Cliente Dos · Safari · iPhone/.test(t)), 'aparato nuevo: ' + t.slice(0, 300));
       ok(!g.querySelector('.pp-est b') && /Ana <b>Prueba<\/b>/.test(t), 'el nombre se escapa (no es HTML)');
@@ -246,7 +246,7 @@
     try {
       await A.ponerAvisos(filas); await M.nube._releerAvisos();
       M._in.NUBE.activa = true; await M.personal.abrir(); await espera(200);
-      const g = q('.pp-grupo[data-cat="nube"]'), t = g ? g.textContent : '';
+      const g = await ppNube(), t = g ? g.textContent : '';
       ok(g && g.querySelectorAll('.nubeav').length === 8, 'los ocho avisos (los que caben): ' + (g ? g.querySelectorAll('.nubeav').length : 0));
       ok(hh && /Bloqueo de LaLiga: el portal/.test(t) && t.includes('tus clientes no abren su web · Operador A y Operador <b>B</b> · desde ' + hh), 'empieza el del portal: ' + t.slice(0, 400));
       ok(!g.querySelector('.pp-est b'), 'un operador se escribe como HTML');
@@ -1024,7 +1024,7 @@
       { id: 9303, hora: iso(ah - 3 * 864e5), tipo: 'dispositivo_nuevo', dispositivo: 'win-chrome-aa11bb22cc33dd44', detalle: { turno: 6, antes: null } },
       { id: 9304, hora: iso(ah - 3600e3), tipo: 'ajeno', dispositivo: null, detalle: { funcion: 'mesa_bajar' } }];
   };
-  const apPagina = async () => { M._in.NUBE.activa = true; await M.nube._releerAvisos(); await M.personal.abrir(); await espera(200); return q('.pp-grupo[data-cat="nube"]'); };
+  const apPagina = async () => { M._in.NUBE.activa = true; await M.nube._releerAvisos(); await M.personal.abrir(); await espera(200); return ppNube(); };
 
   prueba('AP1', 'El aviso de aparato nuevo dice cuál es («Safari · Mac · hoy a las 10:12», el nombre sale de su id) y lleva «Es mío» y «No lo reconozco» en lugar de «Visto»; los demás avisos siguen con «Visto»; con un servidor de antes (sin «Es mío»), «Visto» como hasta hoy (D-298)', async () => {
     await tablero([pub(1)]);

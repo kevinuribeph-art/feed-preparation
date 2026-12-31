@@ -76,7 +76,7 @@
     } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('XC2', 'Tareas · hechas hoy en «Avisos» (D-411): con «Tareas», lo marcado hoy deja de verse (marcado ahí, tras un momento tachado); una sesión hecha hoy, igual; lo que queda, como siempre; las cifras no cambian', async () => {
+  prueba('XC2', 'Tareas · hechas hoy y «Avisos» (D-411, D-930): una sesión hecha hoy deja de verse ahí; una tarea no sale nunca; al desmarcar en «Hechas hoy», el foco sigue en su ventana', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
@@ -85,12 +85,9 @@
       await taSes('ss-xc2', { txt: 'Sesión XC2', fecha: '2026-11-10', hora: '09:00', clientes: [CLIENTE] });
       await taAbrir({ avTareas: true });
       const av = id => q(`.pp-avisos .pp-av[data-tid="${id}"]`);
-      ok(av(a.id) && av(b.id) && av('ss-xc2'), 'las tareas en Avisos');
-      av(a.id).querySelector('.pp-ck').click(); await espera(350);
-      ok(av(a.id) && av(a.id).classList.contains('hecha'), 'en Avisos no se queda tachada un momento');
-      await hasta(() => !av(a.id), 2600, 'en Avisos la hecha de hoy no se va');
-      await M.personal.hecha('ss-xc2'); await M.personal.render(); await espera(30);
-      ok(!av('ss-xc2') && av(b.id), 'la sesión hecha hoy sigue o la que queda se fue');
+      igual([!!av(a.id), !!av(b.id), !!av('ss-xc2')], [false, false, true], 'Avisos: la sesión sí, las tareas no');   // al día a propósito (D-930)
+      await M.personal.hecha(a.id); await M.personal.hecha('ss-xc2'); await M.personal.render(); await espera(30);
+      ok(!av('ss-xc2'), 'la sesión hecha hoy sigue');
       const lst = await M.personal.lista(); ok(!lst.some(x => x.id === a.id || x.id === 'ss-xc2') && lst.some(x => x.id === b.id), 'la lista del iPhone lleva las hechas de hoy');
       const hh = await M.personal.hechasHoy(); igual(hh.map(x => x.id).sort(), [a.id, 'ss-xc2'].sort(), 'las hechas de hoy del núcleo');
       ok(hh.every(x => x.hecha && x.grupo), 'las hechas de hoy, como filas del núcleo');
@@ -264,11 +261,6 @@
       q(`.pp-tareas .pp-hh [data-tid="${a.id}"] .pp-ck`).click(); await espera(150);
       ok(D.activeElement && D.activeElement.closest && D.activeElement.closest('.pp-hhw'), 'al desmarcar, el foco se pierde: ' + (D.activeElement && D.activeElement.className));
       tecla('Escape'); await espera(60);
-      // con «Todas», marcada en Avisos espera su momento
-      await M.personal.set({ avTareas: true, ttodas: true }); await M.personal.render();
-      q(`.pp-avisos .pp-av[data-tid="${a.id}"] .pp-ck`).click(); await espera(350);
-      ok(q(`.pp-avisos .pp-av[data-tid="${a.id}"]`), 'con «Todas», en Avisos no espera su momento');
-      await espera(1600); await M.personal.set({ avTareas: false, ttodas: false }); await M.personal.render();
     } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false, avTareas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
@@ -300,10 +292,10 @@
       const tv = q(`.pp-tareas .pp-hh [data-tid="${a.id}"] [data-pp="tver"]`); tv.focus(); tv.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(200);
       ok(q('.pp-card') && !q('.pp-tareas .pp-hh'), 'Enter no abre su tarjeta o no cierra la ventana');
       M.personal._p.cerrarCard(true); await espera(100);
-      // con «Todas», marcada en Avisos, su fila de la Lista no se pliega
+      // con «Todas», marcada en otro sitio, su fila de la Lista no se pliega
       const c = await M.personal.tarea({ txt: 'Por marcar XC11', fecha: '2026-11-10' });
       await M.personal.set({ tcli: null, avTareas: true, ttodas: true }); await M.personal.render();
-      q(`.pp-avisos .pp-av[data-tid="${c.id}"] .pp-ck`).click(); await espera(1150);
+      await M.personal.hecha(c.id); await espera(1150);
       const f = taFila(c.id); ok(f && !f.getAnimations().length && f.getBoundingClientRect().height > 20, 'con «Todas», su fila de la Lista se pliega');
       await espera(500); await M.personal.set({ avTareas: false, ttodas: false }); await M.personal.render();
       // una nota-lista en varios bloques

@@ -161,7 +161,7 @@
     if (n !== lee || !B) return; fallo = false; calcula(Dt, true); repinta();
     Promise.all(Dt.CL.map(c => p.kitColor(c.id, Dt))).then(() => { if (n === lee && B) avatares(); });   // el color de los que tienen diseños
   }
-  let tLee = 0; const cambia = () => { if (!B || !B.ab) return; clearTimeout(tLee); tLee = setTimeout(leer, 120); };   // algo ha cambiado, aquí o en otra ventana
+  let tLee = 0; const cambia = () => { if (!B || !B.ab) return; clearTimeout(tLee); tLee = setTimeout(leer, 120); };   // algo ha cambiado, aquí o en otra ventana: lo de otra lo reparte solo el núcleo (D-551), y piezasPintar lo dice
 
   // ---------- sin texto ----------
   function vacio() {
@@ -336,9 +336,8 @@
   function montar() {
     if (!D.getElementById('mesa-bu-css')) { const s = D.createElement('style'); s.id = 'mesa-bu-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
     const antes = I().teclaEncima; I().teclaEncima = e => { if (!teclas(e) && antes) antes(e); };   // el menú del + las tiene también (D-978)
-    P().EXT.buscador = { abrir, cerrar: () => cerrar({ ya: true }), abierto: () => !!(B && B.ab) };
+    P().EXT.buscador = { alDia: cambia, abrir, cerrar: () => cerrar({ ya: true }), abierto: () => !!(B && B.ab) };
     for (const t of ['mesa-tareas', 'mesa-cobros', 'mesa-campanas', 'mesa-meses']) D.addEventListener(t, cambia);
-    if (I().piezas && I().piezas.oir) I().piezas.oir(cambia);
     if (I().finanzas) I().finanzas.digo();   // la lupa de la barra ya es suya (D-982)
   }
   M.buscador = { version: VERSION, _r: { llano, busca, grupos, reciente, tres, TIPOS }, filas: () => (L ? L.filas : []) };

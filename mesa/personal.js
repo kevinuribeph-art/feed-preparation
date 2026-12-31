@@ -1162,7 +1162,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     return true;
   }
   function piezasPintar() {
-    if (!st.on || !page || !D) return;
+    if (!st.on || !page || !D) return; if (EXT.buscador) EXT.buscador.alDia();   // the search open over it (D-986)
     const X = I(), quiero = D.CL.map(c => c.foto).filter(Boolean);
     const r0 = calcular(D);
     for (const x of r0.items) if (x.tipo === 'post' && x.s.photos && x.s.photos[0]) quiero.push(x.s.photos[0]);

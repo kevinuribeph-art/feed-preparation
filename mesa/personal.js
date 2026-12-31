@@ -1099,8 +1099,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // nothing moves when they come. If it doesn't arrive, it says so and the rest of the page is as always
   const DIAL = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const fechaDia = d => { const m = MESL[+d.slice(5, 7) - 1]; return `${DIAL[dow(d)]} ${+d.slice(8, 10)}, de ${m.charAt(0).toUpperCase() + m.slice(1)}`; };
+  // The page waits for its async scripts to say it has loaded: if by then portada.js hasn't run to its end, it isn't coming. Its own error can
+  // go by before anyone is listening (vigia.js, this file)
+  const sinPortada = () => !EXT.portada && document.readyState === 'complete' && (window.MESA_CARGA || {}).portada !== 'ok';
   function cabeza(R) {
-    const P4 = EXT.portada, mal = !P4 && (window.MESA_CARGA || {}).portada === 'fallo';
+    const P4 = EXT.portada, mal = sinPortada();
     return `<div class="pp-top"><h1 class="pp-dia">${fechaDia(R.hoy)}</h1>${mal ? '<p class="pt-mal" role="status">No se han cargado las tarjetas de arriba. Recarga la Mesa.</p>'
       : `<div class="pt-fila"${P4 ? '' : ' aria-hidden="true"'}>${P4 ? P4.html(R) : '<div class="pt-t"></div>'.repeat(4)}</div>`}</div>`;
   }
@@ -2954,7 +2957,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     let a720T = 0; const a720 = () => { clearTimeout(a720T); if (!st.on || st.vista !== 'semana') return; if (ocupada()) { pendiente = true; a720T = setTimeout(a720, 400); } else { pendiente = false; pintar(); } };   // busy (a date's calendar, the «/» menu…): again when it frees, they don't all call retomar
     on(n720(), 'change', a720);   // its bars cut by the new rows at once, not after the resize's wait (D-634)
     let rT = 0; on(window, 'resize', () => { if (CARD && CARD.amplia) colocarAmplia(); clearTimeout(rT); rT = setTimeout(() => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); }, 120); });   // fewer clients a row when they don't fit
-    on(window, 'error', e => { const t = e.target; if (t && t.tagName === 'SCRIPT' && /\/portada\.js/.test(t.src || '') && st.on) pintar(); }, true);   // it didn't arrive (vigia.js has already said so): its empty place goes
+    if (document.readyState !== 'complete') on(window, 'load', () => { if (sinPortada() && st.on) pintar(); });   // portada.js didn't arrive: said once the page has finished loading
     on(document, 'mesa-cobros', () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); });   // the invoices changed (D-235)
     on(document, 'mesa-entregas', () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); });   // the deliveries changed (D-290)
     on(document, 'mesa-meses', () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); });   // a month's «Cómo fue» came in (D-362)

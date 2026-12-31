@@ -257,7 +257,7 @@
 #mesa .pt-glo .rcol>div{height:34px;display:flex;align-items:center;justify-content:center;padding:0 12px;scroll-snap-align:center;font-size:15px;font-weight:400;line-height:1.2}#mesa .pt-glo .rcol .sel{font-weight:600}
 #mesa .pt-glo:has(.rcol:focus-visible) .pt-gb{box-shadow:inset 0 0 0 2px var(--focus)}
 #mesa .pt-glo .pt-no{margin:8px;font-size:13.5px;line-height:1.4;color:var(--ink-2)}
-@media (prefers-reduced-motion:reduce){#mesa .pt-t,#mesa .pt-sel svg{transition:none}#mesa .pt-t.abre:active:not(:has(.pt-o:active)),#mesa :is(button.pt-pil,.pt-sel,.pt-o):active{transform:none}#mesa .pt-glo,#mesa .pt-glo.arriba{transform:none;transition:opacity .12s linear}}
+@media (prefers-reduced-motion:reduce){#mesa .pt-t,#mesa .pt-sel svg{transition:none}#mesa .pt-t.abre:active:not(:has(.pt-o:active)),#mesa :is(button.pt-pil,.pt-sel,.pt-o):active{transform:none}#mesa .pt-glo,#mesa .pt-glo.arriba{transform:none;transition:opacity .12s linear}#mesa .pt-glo .rcol>div{transition:none!important}}
 `;
 
   // ---------- engancharse ----------

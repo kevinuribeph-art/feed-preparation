@@ -165,7 +165,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   `recordar(id)`, el día en que se copió el recordatorio, en todos sus tableros; `enviada(l)`, la llama `web.js` al enviar; `tiene(clis, id, copias)`,
   desde cuándo la tiene el cliente (null, no la tiene); `leido()`, si se ha podido leer lo enviado. El dato: `esperaCliente = { v, desde, enviada?, recordado? }`.
   En `web.js`: `estadoYa(s, B, clis)` sube solo el estado y devuelve `''` o por qué no (`red`, `sesion`, `cambios`, `cliente`); `estadoZ`, lo mismo tras un
-  ⌘Z; `motivo(cli, id)` y `lectura()`, lo que escribió el cliente y si se pudo leer. `EXT.portada.z()`: el ⌘Z de la página deshace la última aprobación.
+  ⌘Z; `motivo(cli, id)`, `pide(cli, id)`, `mirado(cli, id)` y `lectura()`: lo que escribió el cliente, si pide cambios, si ya se miró y cómo fue la lectura. Un paso de ⌘Z de la ventana lleva `esp`: solo esos mueven la web. `EXT.portada.z()`: el ⌘Z de la página deshace la última aprobación.
 - **El globo de un filtro:** `EXT.portada.globo.abrir({ de, ancla, nombre, opciones, valor, alMover, alCerrar })`, con la rueda de `rueda.js`, que
   desde D-913 carga también `index.html`. Cuelga de `#mesa` (`.pt-glo`), fuera de la página: un dato que llega la redibuja y él sigue abierto.
 - **Un clic:** `data-pp` con prefijo `pt-` va a `portada.js`. Cada uno nuevo, con su línea en la tabla de `solomira.js` (`ver` o `cambiar`).

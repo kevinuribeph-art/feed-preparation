@@ -25,7 +25,7 @@
     const c = I() && I().supa ? I().supa() : null;
     if (c !== SB) {
       SB = c;
-      if (SB) SB.alCambiar(() => { if (SB !== c) return; st.dueno = null; olvidar(); SOLAS.clear(); SOLA_MAL.clear(); conv.clear(); RESP.clear(); HECHAS.clear(); if (MOVIL) return; if (I() && I().render) I().render(); pedirRepaso(); });   // on the iPhone a session that changes only empties what was read
+      if (SB) SB.alCambiar(u => { if (SB !== c) return; st.dueno = null; olvidar(); SOLAS.clear(); SOLA_MAL.clear(); conv.clear(); RESP.clear(); PIDIO.clear(); if (!u) { MOTIVO.clear(); MIRADO.clear(); LEIDO.at = 0; LEIDO.mal = 'sesion'; } else if (LEIDO.mal === 'sesion') LEIDO.mal = ''; HECHAS.clear(); if (MOVIL) return; if (I() && I().render) I().render(); if (!u && M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render(); pedirRepaso(); });   // on the iPhone a session that changes only empties what was read
     }
     return SB;
   }
@@ -511,12 +511,12 @@
     return p;
   }
   async function estadoUno(s, B, cli, est, k) {
-    const X = I(), T = { ...B, client: cli }, e0 = X.envDe ? X.envDe(s, T) : null, c = sb(), vale = () => !X.locked && (QUIERE.get(k) || {}).est === est && suEstado(s, B) === est;
-    if (MOVIL || !c || !e0 || e0.visible === false || e0.estado === est) return '';   // never sent, hidden, or it says so already
+    const X = I(), T = { ...B, client: cli }, de = () => (X.envDe ? X.envDe(s, T) : null), c = sb(), va = () => { const e = de(); return !!e && e.visible !== false && (e.estado !== est || st.enviando); }, vale = () => !X.locked && (QUIERE.get(k) || {}).est === est && suEstado(s, B) === est;
+    if (MOVIL || !c || !va()) return '';   // never sent, hidden, or it says so already
     if (!c.usuario()) return 'sesion';
     try {
-      for (let n = 0; st.enviando && n < 300; n++) await new Promise(z => setTimeout(z, 200));   // a send on its way: after it
-      if (!vale()) return '';
+      for (let n = 0; st.enviando && n < 300; n++) await new Promise(z => setTimeout(z, 200));   // a send on its way: after it, and with what it wrote down
+      if (!vale() || !va()) return '';
       if (!(await esDueno(c))) return 'sesion';
       const p = await fila(s, T, 0), donde = `publicaciones?cliente_id=eq.${encodeURIComponent(cli)}&pid=eq.${p.pid}`, l = await c.leer(donde + '&select=pid,version,estado,visible'), r = l && l[0];
       if (!r || !r.visible) return '';
@@ -524,9 +524,9 @@
       const dec = (await sinLeerDec(c, cli)).find(a => a.pid === p.pid && a.version === p.version);
       if (dec && !(dec.decision === 'aprobada' && est === 'aprobada')) return 'cliente';   // it has just answered: that first
       if (!vale() || st.enviando) return st.enviando ? 'cambios' : '';
-      if (r.estado !== est) await c.actualizar(donde, { estado: est });
+      if (r.estado !== est) { await c.actualizar(donde, { estado: est }); const y = await c.leer(donde + '&select=estado'); if (y && y[0] && y[0].estado !== est) return 'cliente'; }   // it answered in between: the server keeps its answer
       const v = st.cliente === cli && st.servidor && st.servidor.get(p.pid); if (v) v.estado = est;
-      if (X.envPoner) await X.envPoner([{ ...e0, estado: est, at: (est === 'por_aprobar' && (QUIERE.get(k) || {}).at) || new Date().toISOString() }]).catch(() => 0);
+      const e1 = de(); if (X.envPoner && e1) await X.envPoner([{ ...e1, estado: est, at: (est === 'por_aprobar' && (QUIERE.get(k) || {}).at) || new Date().toISOString() }]).catch(() => 0);
       st.firma = ''; pedirRepaso();
       return '';
     } catch (e) { return 'red'; }
@@ -1381,25 +1381,26 @@
   // ---- inicio-mesa · lote 4 ----
   // What the client wrote when asking for changes (D-926): of the ones still in «No aprobado», whether read or not and however old; its last
   // decision of each. In this tab's memory only. LEIDO says if the last look went well: a look that fails is not «nobody said anything» (D-927)
-  const MOTIVO = new Map(), LEIDO = { at: 0, mal: '' };   // 'cliente|slotId' → { motivo, hora }; mal: '' · 'sesion' · 'red' · 'mira'
+  // PIDIO: the ones whose last new decision is to ask for changes, whatever it said after and of whichever version. MIRADO: the ones looked at
+  const MOTIVO = new Map(), PIDIO = new Set(), MIRADO = new Set(), LEIDO = { at: 0, mal: '' };   // 'cliente|slotId' → { motivo, hora }; mal: '' · 'sesion' · 'red' · 'mira'
   async function leerMotivos(X, c) {
     const por = new Map();   // cliente → Map(pid → slot)
     for (const b of (await X.idbAll('boards')) || []) {
       const cli = b && (b.client || (String(b.key || '').match(/^(.+)-\d{4}-\d{2}$/) || [])[1]); if (!cli) continue;
-      for (const s of b.slots || []) if ((s.estado && s.estado.v === 'noaprobado') || /^pidió/.test(RESP.get(cli + '|' + s.id) || '')) { if (!por.has(cli)) por.set(cli, new Map()); por.get(cli).set(await pidDe(cli, s.id), s.id); }
+      for (const s of b.slots || []) if ((s.estado && s.estado.v === 'noaprobado') || PIDIO.has(cli + '|' + s.id)) { if (!por.has(cli)) por.set(cli, new Map()); por.get(cli).set(await pidDe(cli, s.id), s.id); }
     }
-    const out = new Map();
+    const out = new Map(), vistas = [...por].flatMap(([cli, m]) => [...m.values()].map(id => cli + '|' + id));
     for (const [cli, m] of por) for (let i = 0, ps = [...m.keys()]; i < ps.length; i += 40) {   // by parts: the server gives 1.000 rows at most
       const l = await c.leer(`aprobaciones?select=pid,decision,motivo,hora&cliente_id=eq.${encodeURIComponent(cli)}&pid=in.(${ps.slice(i, i + 40).join(',')})&order=hora.desc&limit=1000`), ya = new Set();
       for (const a of [...(l || [])].sort((x, y) => (x.hora < y.hora ? 1 : -1))) { if (ya.has(a.pid)) continue; ya.add(a.pid); if (a.decision === 'cambios') out.set(cli + '|' + m.get(a.pid), { motivo: String(a.motivo || '').trim(), hora: a.hora }); }
     }
-    return out;
+    return { out, vistas };
   }
-  let leeQ = null;
+  let leeQ = null, leyendo = false;   // leyendo: somebody asked while it was reading, and said so: painted again when it ends
   // everything the clients said, in one look; the ones who ask while it goes get the same one
   function leerRespuestas() {
     if (leeQ) return leeQ;
-    const antes = JSON.stringify([LEIDO.mal, [...MOTIVO]]);
+    const foto = () => JSON.stringify([LEIDO.mal, [...MOTIVO], [...PIDIO]]), antes = foto(); leyendo = false;
     const p = leeQ = (async () => {
       const X = I(), c = sb();
       try {
@@ -1407,19 +1408,20 @@
         if (X.locked && !MOVIL) { LEIDO.mal = 'mira'; return; }
         if (!c.usuario() || !(await esDueno(c))) { LEIDO.mal = 'sesion'; return; }
         await leerRespuestasYa();
-        if (!MOVIL) { const m = await leerMotivos(X, c); MOTIVO.clear(); m.forEach((v, k) => MOTIVO.set(k, v)); }
+        if (!MOVIL) { const m = await leerMotivos(X, c); MOTIVO.clear(); m.out.forEach((v, k) => MOTIVO.set(k, v)); MIRADO.clear(); m.vistas.forEach(k => MIRADO.add(k)); }
         LEIDO.at = X.ahora ? X.ahora() : Date.now(); LEIDO.mal = '';
       } catch (e) { LEIDO.mal = c && !c.usuario() ? 'sesion' : 'red'; }
     })().finally(() => {
       leeQ = null;
-      if (!MOVIL && antes !== JSON.stringify([LEIDO.mal, [...MOTIVO]]) && M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render();
+      if (!MOVIL && (leyendo || antes !== foto()) && M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render();
     });
     return p;
   }
-  const motivo = (cli, id) => MOTIVO.get(cli + '|' + id) || null;
+  const motivo = (cli, id) => MOTIVO.get(cli + '|' + id) || null, pide = (cli, id) => PIDIO.has(cli + '|' + id), mirado = (cli, id) => MIRADO.has(cli + '|' + id);
+  const lectura = () => { if (leeQ) leyendo = true; return { ...LEIDO, leyendo: !!leeQ }; };
   // ---- /inicio-mesa · lote 4 ----
   function olvidarRespuestas(cli) {
-    let n = 0; for (const k of [...RESP.keys()]) if (k.startsWith(cli + '|')) { RESP.delete(k); n++; }
+    let n = 0; for (const k of [...RESP.keys()]) if (k.startsWith(cli + '|')) { RESP.delete(k); PIDIO.delete(k); n++; }
     if (n && M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render();
   }
   async function leerRespuestasYa() {
@@ -1432,18 +1434,21 @@
     const nuevo = new Map();   // 'cli|pid' → la última cosa nueva
     for (const a of aprs || []) if (!visto.get(a.cliente_id) || a.hora > visto.get(a.cliente_id)) nuevo.set(a.cliente_id + '|' + a.pid, { ...a, dec: true });
     for (const x of coms || []) { const k = x.cliente_id + '|' + x.pid, o = nuevo.get(k); if ((!visto.get(x.cliente_id) || x.hora > visto.get(x.cliente_id)) && (!o || x.hora > o.hora)) nuevo.set(k, x); }
+    const dec = new Map(), pid = new Set(); for (const x of aprs || []) { const k = x.cliente_id + '|' + x.pid, o = dec.get(k); if (nuevo.has(k) && (!visto.get(x.cliente_id) || x.hora > visto.get(x.cliente_id)) && (!o || x.hora > o.hora)) dec.set(k, x); }   // its last new decision, whatever it wrote after
     const clis = new Set([...nuevo.values()].map(x => x.cliente_id)), out = new Map();
     if (clis.size) {
       for (const b of (await X.idbAll('boards')) || []) {
         const cli = b && (b.client || (String(b.key || '').match(/^(.+)-\d{4}-\d{2}$/) || [])[1]); if (!clis.has(cli)) continue;
         for (const s of b.slots || []) {
-          const x = nuevo.get(cli + '|' + await pidDe(cli, s.id)); if (!x) continue;
+          const kp = cli + '|' + await pidDe(cli, s.id), x = nuevo.get(kp); if (!x) continue;
+          if ((dec.get(kp) || {}).decision === 'cambios') pid.add(cli + '|' + s.id);
           let t = 'ha comentado';
           if (x.dec) { const v = (await fila(s, b, 0).catch(() => null) || {}).version; t = v === x.version ? { aprobada: 'aprobó', cambios: 'pidió cambios', retirada: 'retiró su decisión' }[x.decision] : 'ha contestado'; }
           out.set(cli + '|' + s.id, t);
         }
       }
     }
+    PIDIO.clear(); pid.forEach(k => PIDIO.add(k));
     if (JSON.stringify([...out]) === JSON.stringify([...RESP])) return;
     RESP.clear(); out.forEach((v, k) => RESP.set(k, v));
     if (M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render();
@@ -1507,7 +1512,7 @@
   }));
   let tic = 0, tic2 = 0;
   M.web = {
-    version: VERSION, barra, enviar, paquete, listo, marca, detalle, pintarDetalle, leer: leerConversacion, contestado, leerRespuestas, motivo, lectura: () => ({ ...LEIDO }), estadoYa, estadoZ, conversacion, contestar, leido, hilo,
+    version: VERSION, barra, enviar, paquete, listo, marca, detalle, pintarDetalle, leer: leerConversacion, contestado, leerRespuestas, motivo, pide, mirado, lectura, estadoYa, estadoZ, conversacion, contestar, leido, hilo,
     estado: () => { const c = sb(); return { proyecto: !!c, sesion: !!(c && c.usuario()), cambios: st.cambios, enviando: !!st.enviando, error: st.error, grupos: (st.grupos || []).map(g => ({ key: g.key, titulo: g.titulo, n: g.filas.length, nunca: !!g.nunca })) }; },
     enviarTodo: () => enviarTodo(), enviarMes: k => enviarMes(k),   // D-418
     sabe: B => !!(B && st.servidor && st.cliente === B.client),   // the server read with every month of the client (D-418)   // ya leyó del servidor lo de este tablero: la ventana puede decir «Aún no está en la web» (D-355)

@@ -11,7 +11,7 @@
   const I = () => M._in, P = () => M.personal._p;
 
   // ---------- las cuentas ----------
-  // `d`: { hoy, man, items, pubs, hs, hechas, mas(día, n), ve(ids), dijo(x), contestado(x), espera(x) }. `items`, todo lo de `cosas`, sin periodo; `pubs`,
+  // `d`: { hoy, man, items, pubs, hs, hechas, mas(día, n), ve(ids), contestado(x), pide(x), espera(x) }. `items`, todo lo de `cosas`, sin periodo; `pubs`,
   // todas las publicaciones, también lo publicado y lo cancelado, con su estado puesto (`estadoPub`). Lo que es
   // una cosa (una tarea, una sesión, una reunión o un entregable de campaña; nunca una publicación) lleva además `pers`, `ult` y `txt`
   const COSA = { tarea: 1, sesion: 1, centrega: 1 };
@@ -50,7 +50,7 @@
     // todo lo «En revisión» que no ha pasado, menos lo que el cliente ya contestó en su web; y los entregables de campaña por aprobar
     esperan: d => d.items.filter(x => (x.tipo === 'post' && x.e === 'aprobar' && x.cat !== 'pasado' && !d.contestado(x)) || (x.tipo === 'centrega' && x.cat === 'espera')),
     // a las que el cliente pide cambios: en «No aprobado», o recién pedidos en su web y la Mesa aún la tiene «En revisión» (D-926)
-    piden: d => d.items.filter(x => x.tipo === 'post' && x.cat !== 'pasado' && (x.e === 'noaprobado' || (x.e === 'aprobar' && /^pidió/.test(d.dijo(x))))),
+    piden: d => d.items.filter(x => x.tipo === 'post' && x.cat !== 'pasado' && (x.e === 'noaprobado' || (x.e === 'aprobar' && d.pide(x)))),
     // cada cliente una vez, con los días de lo que más lleva esperando (null, aún no la tiene): el que más, primero
     porCliente(d, l) {
       const m = new Map();
@@ -81,9 +81,9 @@
     if (KC && KC.listo()) for (const c of KC.vivas()) if (p.cliOk(c.cliente) && p.ve([c.cliente], 'campana')) for (const e of c.entregables || []) if ((e.estado === 'hecho' || e.estado === 'aprobado') && KC.fecha(c, e) === hoy) hechas.push({ tipo: 'centrega', c, e, dia: hoy, hora: '', hecha: true, pers: false, txt: e.nombre || 'Entregable' });
     d = {
       hoy, man: R.man, items: R.entero().map(cosa).sort((a, b) => a.ts - b.ts), pubs: R.pubs, hs: R.hs, hechas, mas: p.addD, ve: ids => p.ve(ids, 'pub'),
-      dijo: x => (M.web && M.web.contestado ? x.clientes.map(c => M.web.contestado(c, x.s.id)).find(Boolean) || '' : ''),
-      contestado: x => !!d.dijo(x),
-      tiene: x => (x.tipo === 'post' ? X.espera.tiene(x.clientes, x.s.id, x.copias) : null),   // desde cuándo la tiene el cliente por aprobar; null, aún no la tiene (D-923)
+      contestado: x => !!(M.web && M.web.contestado && x.clientes.some(c => M.web.contestado(c, x.s.id))),
+      pide: x => !!(M.web && M.web.pide && x.clientes.some(c => M.web.pide(c, x.s.id))),   // en una colaboración, cualquiera de los dos
+      tiene: x => (x.tipo === 'post' ? X.espera.tiene(x.clientes, x.s.id, x.copias) || VUELVE.get(idEsp(x)) || null : null),   // desde cuándo la tiene el cliente por aprobar; null, aún no la tiene (D-923)
       espera: x => { const t = d.tiene(x); return t ? Math.max(0, p.difD(X.localDay(t), hoy)) : null; }
     };
     hecho.set(R, d); return d;
@@ -334,8 +334,9 @@
     const p = P(), X = I(), pronto = x.dia < p.addD(d.hoy, 4) ? ' class="amb"' : '', quien = x.clientes.map(nombre).join(' × ');
     if (x.tipo !== 'post') return filaEsp(x, `${quien}, ${x.c.nombre || 'Campaña'}, para el ${elDia(x.dia)}`, `<p${pronto}>Entregable de una campaña</p>`, abrirla(x) + boton('pt-vapr', x, 'Marcar aprobada'));
     const t = d.tiene(x), n = d.espera(x), re = x.copias.map(s => s.esperaCliente).filter(e => e && e.v === 'aprobar' && e.recordado).map(e => e.recordado).sort().pop(), dr = re && X.localDay(re);
-    const desde = t ? `Lo tiene desde ${n ? `el ${elDia(X.localDay(t))}, ${pl(n, 'día', 'días')}` : 'hoy'}` : X.espera.leido() ? 'Aún no se la has enviado' : 'No se ha podido leer si se la has enviado';
-    return filaEsp(x, `${quien}, sale el ${elDia(x.dia)}`, `<p${pronto}>${desde}</p>${t ? `<p class="s">${!dr ? 'Aún no se lo has recordado' : dr === d.hoy ? 'Se lo has recordado hoy' : `Se lo recordaste el ${elDia(dr)}`}</p>` : ''}`,
+    const suya = x.clientes.map(c => ({ c, r: X.envDe(x.s, { client: c }) })), con = suya.filter(y => y.r && y.r.visible !== false && y.r.estado === 'por_aprobar');   // de una colaboración, quién la tiene si no la tienen los dos
+    const desde = t ? `${con.length && con.length < suya.length ? con.map(y => nombre(y.c)).join(' y ') + ' lo tiene' : 'Lo tiene'} desde ${n ? `el ${elDia(X.localDay(t))}, ${pl(n, 'día', 'días')}` : 'hoy'}` : suya.some(y => y.r) ? 'En su web no sale por aprobar' : X.espera.leido() ? 'Aún no se la has enviado' : 'No se ha podido leer si se la has enviado';
+    return filaEsp(x, `${quien}, sale el ${elDia(x.dia)}`, `<p${pronto}>${esc(desde)}</p>${t ? `<p class="s">${!dr ? 'Aún no se lo has recordado' : dr === d.hoy ? 'Se lo has recordado hoy' : `Se lo recordaste el ${elDia(dr)}`}</p>` : ''}`,
       (t ? boton('pt-vcop', x, 'Copiar recordatorio', 'btn') : abrirla(x)) + boton('pt-vapr', x, 'Marcar aprobada'));
   }
   // lo que escribe el cliente entra como texto. De una colaboración, lo último, y de quién es
@@ -343,7 +344,7 @@
     const X = I(), p = P(), m = x.clientes.map(c => ({ c, m: M.web && M.web.motivo && M.web.motivo(c, x.s.id) })).filter(y => y.m).sort((a, b) => (a.m.hora < b.m.hora ? 1 : -1))[0];
     const cu = m && new Date(m.m.hora).toISOString(), dia = m && X.localDay(cu), va = m && `${dia === d.hoy ? 'hoy' : dia === p.addD(d.hoy, -1) ? 'ayer' : 'el ' + elDia(dia)} a las ${X.localTime(cu)}`, quien = m && x.clientes.length > 1 ? esc(nombre(m.c)) + ' ' : '';
     return filaEsp(x, `${x.clientes.map(nombre).join(' × ')}, sale el ${elDia(x.dia)}`,
-      m && m.m.motivo ? `<p class="mot">«${esc(m.m.motivo)}»</p><p class="s">${quien ? quien + 'lo' : 'Lo'} escribió ${va}</p>` : m ? `<p class="s">${quien ? quien + 'los' : 'Los'} pidió ${va}, sin escribir nada</p>` : sinLeer() ? '' : '<p class="s">No ha escrito nada en su web</p>', abrirla(x));
+      m && m.m.motivo ? `<p class="mot">«${esc(m.m.motivo)}»</p><p class="s">${quien ? quien + 'lo' : 'Lo'} escribió ${va}</p>` : m ? `<p class="s">${quien ? quien + 'los' : 'Los'} pidió ${va}, sin escribir nada</p>` : sinLeer() || !(M.web && M.web.lectura) ? '' : M.web.lectura().leyendo ? '<p class="s">Leyendo lo que ha escrito…</p>' : x.clientes.every(c => M.web.mirado(c, x.s.id)) ? '<p class="s">No ha escrito nada en su web</p>' : '', abrirla(x));
   }
   const laDe = id => { const d = datos(P().calcular(P().D)); return cuentas.esperan(d).find(x => idEsp(x) === id); };
   const avisa = (t, o) => { if (!I().root().classList.contains('client')) I().toast(t, o); };
@@ -362,11 +363,14 @@
     if (n) await P().hacerCamp(x.c.id, antes, n); return n;
   }
   // Al aprobar una, la siguiente ocupa su sitio: un doble clic, o la tecla sin soltar, no la aprueban. Con el teclado, el foco va a la siguiente
-  let tApr = -1e9; const APR = [];                  // lo aprobado aquí, para ⌘Z: { n: su turno, volver }
+  let tApr = -1e9; const APR = [], VAN = new Set(), VUELVE = new Map();                  // lo aprobado aquí, para ⌘Z: { n: su turno, volver }
   const SU_WEB = { red: 'En su web sigue por aprobar: sube con el próximo envío.', sesion: 'No has entrado en la web de los clientes: sube con el próximo envío.', cambios: 'Tiene más cambios sin enviar: su web cambia cuando se los envíes.', cliente: 'El cliente acaba de contestar en su web: míralo en su tablero.' };
   async function aprobar(el, e) {
-    const ya = (e && e.detail > 1) || performance.now() - tApr < 700; tApr = performance.now(); if (ya) return;
-    const p = P(), X = I(), id = el.dataset.id, x = laDe(id); if (!x) return;
+    const ya = (e && e.detail > 1) || performance.now() - tApr < 700; tApr = performance.now(); if (ya || VAN.has(el.dataset.id)) return;   // VAN: las que aún se están guardando
+    const id = el.dataset.id; VAN.add(id); try { await aprobarla(id); } finally { VAN.delete(id); }
+  }
+  async function aprobarla(id) {
+    const p = P(), X = I(), x = laDe(id); if (!x) return; const t0 = datos(p.calcular(p.D)).tiene(x);   // desde cuándo la tenía: al deshacer, mientras su web vuelve, sigue diciéndolo (VUELVE)
     const filas = [...venEl().querySelectorAll('.pt-ef')], sig = filas[filas.findIndex(f => f.dataset.id === id) + 1], sigId = sig && sig.querySelector('[data-pp="pt-vapr"]') ? sig.dataset.id : null, key = 'pt-apr-' + id;
     const foco = () => { const a = D.activeElement, v = venEl(); if (v && (!a || a === D.body)) ((sigId && v.querySelector(`.pt-ef[data-id="${window.CSS.escape(sigId)}"] [data-pp="pt-vapr"]`)) || v.querySelector('.pt-v')).focus({ preventScroll: true }); };
     if (x.tipo !== 'post') {
@@ -380,17 +384,21 @@
     let vuelta = false;
     const volver = async () => {
       if (vuelta) return true; vuelta = true; const i = APR.indexOf(yo); if (i >= 0) APR.splice(i, 1);
-      const v = await X.espera.volver(o.paso); if (!v.ok) { vuelta = v.error !== 'guardar'; avisa(v.error === 'guardar' ? 'No se ha podido deshacer: sigue aprobada.' : 'Ha cambiado desde entonces: míralo en su tablero.', { key }); return false; }
-      if (M.web && M.web.estadoYa) M.web.estadoYa(v.s, v.B, x.clientes).then(w => { if (w) avisa('Vuelve a «En revisión». ' + (w === 'cambios' || w === 'cliente' ? SU_WEB[w] : 'En su web sigue aprobada: cambia con el próximo envío.'), { key, ms: 7000 }); });
+      const v = await X.espera.volver(o.paso);
+      if (!v.ok) {
+        if (v.error === 'cambio' || v.error === 'no existe') { avisa('Ha cambiado desde entonces: míralo en su tablero.', { key }); return false; }
+        vuelta = false; if (i >= 0) APR.splice(i, 0, yo); avisa(v.error === 'mira' ? 'La Mesa está abierta en otro sitio: sigue aprobada.' : 'No se ha podido deshacer: sigue aprobada.', { action: 'Deshacer', ms: 8000, key, onAction: volver }); return false;   // se puede repetir
+      }
+      if (M.web && M.web.estadoYa) { if (t0) VUELVE.set(id, t0); M.web.estadoYa(v.s, v.B, x.clientes).catch(() => 'red').then(w => { VUELVE.delete(id); if (w) avisa('Vuelve a «En revisión». ' + (w === 'cambios' || w === 'cliente' ? SU_WEB[w] : 'En su web sigue aprobada: cambia con el próximo envío.'), { key, ms: 7000 }); return p.refrescar(); }).catch(() => 0); }
       await p.refrescar(); return true;
-    }, yo = { n: X.zN(), volver }; APR.push(yo); if (APR.length > 30) APR.shift();
+    }, yo = { n: X.zN(), volver, que: suNombre(x) }; APR.push(yo); if (APR.length > 30) APR.shift();
     const dilo = (t, ms) => avisa(t, { action: 'Deshacer', ms, key, onAction: volver });
     dilo(o.medio ? 'Aprobada. Su colaboración se pone al día al abrir el otro tablero.' : 'Aprobada.', 6000);
     if (M.web && M.web.estadoYa) M.web.estadoYa(o.s, o.B, x.clientes).then(w => { if (w && !vuelta) dilo('Aprobada. ' + SU_WEB[w], 8000); });   // su web, sola y al momento (D-925); si no puede, se dice
     await p.refrescar(); foco();
   }
   // ⌘Z en la página: la última aprobación, si se hizo después del último paso de las tareas
-  function z() { const a = APR[APR.length - 1], u = P().H.u[P().H.u.length - 1]; if (!a || (u && (u.n || 0) > a.n)) return false; a.volver().then(ok => { if (ok) { toastFuera(); avisa('Deshecho.', { ms: 1800, key: 'pt-apr' }); } }); return true; }
+  function z() { const a = APR[APR.length - 1], u = P().H.u[P().H.u.length - 1]; if (!a || (u && (u.n || 0) > a.n)) return false; a.volver().then(ok => { if (ok) { toastFuera(); avisa(`Deshecho: «${a.que}» vuelve a «En revisión».`, { ms: 4000, key: 'pt-apr' }); } }); return true; }
   const toastFuera = () => I().root().querySelectorAll('.toasts .toast').forEach(t => { if (/^pt-apr-/.test(t.dataset.msg || '')) t.remove(); });
   // ---- /inicio-mesa · lote 4 ----
 

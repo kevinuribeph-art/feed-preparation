@@ -2165,7 +2165,7 @@
   const QUITADA = new Map(), quitadaK = (B, s, v) => `${B.key}|${s.id}|${v}`;
   const esperaQuita = (s, B) => { const x = esperaYa(s, B); if (x) QUITADA.set(quitadaK(B, s, x.v), x); };
   const esperaFoto = B => new Map(B.slots.map(s => [s.id, esperaEst(s, B)]));   // how each post was before a step
-  function esperaZ(B, antes, atras) {
+  function esperaZ(B, antes, atras, suyo) {     // suyo: the step is one of the window's
     const web = [];
     for (const s of B.slots) {
       const e = esperaEst(s, B), x = s.esperaCliente; if (!antes.has(s.id) || antes.get(s.id) === e) continue;
@@ -2173,7 +2173,7 @@
       else if (atras && (!x || x.v !== e)) { const k = quitadaK(B, s, e), q = QUITADA.get(k); if (q) { s.esperaCliente = q; QUITADA.delete(k); } }
       web.push({ s, B });
     }
-    if (web.length && M.web && M.web.estadoZ) M.web.estadoZ(web);   // its web follows, if it was the window that changed it (D-925)
+    if (suyo && web.length && M.web && M.web.estadoZ) M.web.estadoZ(web);   // its web follows, if it was the window that changed it (D-925)
   }
   // a collab waits the same in its two boards: the state goes through and its wait with it (D-923). Not waiting any more, off there
   // too: if not, the next time it would come back with the dates of another one
@@ -3963,9 +3963,9 @@
     }
     const tab = k => (k === S.key ? S : (MEM.tab.get(k) || {}).tablero || null);
     const otros = new Set(), E0 = new Map();       // E0: how each post was before, for its wait (D-924)
-    let antes = null, inv = null;
+    let antes = null, inv = null, esp = false;     // esp: an approval of «Esperando al cliente», or what takes it back (D-925)
     for (;;) {
-      const p = from.pop(), partes = p.p.filter(x => tab(x.k));
+      const p = from.pop(), partes = p.p.filter(x => tab(x.k)); if (p.esp) esp = true;
       inv = { p: partes.map(x => x.e ? { k: x.k, e: estadosDe(tab(x.k), Object.keys(x.e)) } : x.b ? { k: x.k, b: editBoard(tab(x.k)) } : { k: x.k }), ...(p.c ? { c: editCliente() } : {}) };
       if (antes == null) antes = JSON.stringify(inv);
       const had = refsOf(S);
@@ -3988,11 +3988,12 @@
       const sigue = ahora === antes && from.length && aQuien(from[from.length - 1]) === S.key && from[from.length - 1].p.every(x => x.k === S.key || MEM.tab.has(x.k));
       if (!sigue) break;                           // a step that no longer changes anything (only Zernio's mark, D-097) is passed over
     }
+    if (esp) inv.esp = true;
     inv.n = inv.ut = zN();                         // done again or undone: its place in the shared order (D-373)
     to.push(inv);
     if (sel && !S.tray.includes(sel)) sel = null;
     HC.tag = null;
-    E0.forEach((m, B) => esperaZ(B, m, back));
+    E0.forEach((m, B) => esperaZ(B, m, back, esp));
     otros.forEach(B => guardarOtro(B));
     changed();
     refreshDetail();
@@ -5549,7 +5550,7 @@ ${TK_FUENTES}
     const why = hace(s, B); if (why) return { error: why };
     const puesto = jEst(s); if (histSuelta(hist)) histHoy(B);
     const n0 = HC.undo[HC.undo.length - 1]; changed(); refreshDetail();
-    const n1 = histMio() ? HC.undo[HC.undo.length - 1] : null, mio = n1 !== n0 ? n1 : null; let bien = false;
+    const n1 = histMio() ? HC.undo[HC.undo.length - 1] : null, mio = n1 !== n0 ? n1 : null; if (mio) mio.esp = true; let bien = false;
     try { bien = !!(await flushNow()); } catch (e) { /* saveMal says it */ }
     if (bien) return { ok: true, s, B, paso: { key: B.key, id, antes, puesto, hist: mio } };
     const s1 = B === S && B.slots.find(x => x.id === id); if (s1 && jEst(s1) === puesto) { esperaPon(s1, antes); if (histSuelta(mio)) histHoy(B); changed(); refreshDetail(); }
@@ -5574,7 +5575,7 @@ ${TK_FUENTES}
     if (sueltas.length) try { await tx('bandejas', 'readwrite', st => { const g = st.get(cli); g.onsuccess = () => { const t = g.result || { client: cli, tray: [] }; st.put({ ...t, tray: [...sueltas.filter(f => !(t.tray || []).includes(f)), ...(t.tray || [])], at: new Date().toISOString() }, cli); }; }); } catch (e) { /* */ }   // photos the newest copy of a collab left out: to its client's tray, as opening it does
     let paso = null;
     if (mio && histMio() && HC.c === cli) {
-      if (!histSuelta(hist)) { histPush(paso = { p: [{ k: key, e: e0 }] }); HC.tag = null; }
+      if (!histSuelta(hist)) { histPush(paso = { p: [{ k: key, e: e0 }], esp: true }); HC.tag = null; }
       histHoy(B); feedOlvidar(key); renderFeed(); refreshDetail();
     }
     Promise.resolve(vencRefrescar()).catch(() => 0);

@@ -258,7 +258,7 @@
     [0, 560, '<div class="pbody"></div>', 'gridTemplateAreas', '"cab" "izq" "col"'], [0, 560, '<div class="dl-ops"></div>', 'columnGap', '8px'],
     [0, 719, '<div class="igcard"></div>', 'flexDirection', 'column'],
     [0, 720, '<div class="brand"><span></span></div>', 'display', 'none'], [0, 720, '<div class="vcp-panel"></div>', 'paddingBottom', '16px'], [0, 720, '<div class="cmp-cab"></div>', 'flexWrap', 'wrap'],
-    [0, 719, '<div class="pt-fila"></div>', 'rowGap', '12px'], [1100, 1399, '<div class="pt-t"></div>', 'minHeight', '172px'], [0, 720, '<div class="pp-ml-cab"></div>', 'display', 'none'], [0, 720, '<div class="main"><section class="hv"></section></div>', 'flexBasis', '0%'],
+    [0, 719, '<div class="pp-in"></div>', 'rowGap', '12px'], [1100, 1399, '<div class="pp-in"><div class="pt-t" data-t="hoy"></div></div>', 'minHeight', '172px'], [1100, MD_TODO, '<div class="pt-baj"></div>', 'minHeight', '96px'], [0, 720, '<div class="pp-ml-cab"></div>', 'display', 'none'], [0, 720, '<div class="main"><section class="hv"></section></div>', 'flexBasis', '0%'],
     [721, 820, '<div class="calhead kvh"></div>', 'columnGap', '6px'],
     [0, 760, '<button class="nubest" data-k="mal"><b class="nubest-t"></b></button>', 'display', 'none'],
     [0, 900, '<div class="dz-mid"></div>', 'paddingTop', '10px'], [0, 900, '<div class="lb-scroll"></div>', 'paddingTop', '10px'], [901, MD_TODO, '<div class="lb-it"><i class="lb-ord"></i></div>', 'display', 'none'],
@@ -456,7 +456,7 @@
       q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-cancelado"]').click(); mdBorde(await hasta(() => q('.pp-estq'), 3000, 'la pregunta'), 'la pregunta de su estado'); q('.pp-estq [data-q="no"]').click(); await espera(60);
       M.personal._p.estadoPedir(CLIENTE, 'cancelado'); { const r = (await hasta(() => q('.pp-estq'), 3000, 'la pregunta sin su menú')).getBoundingClientRect(); ok(Math.abs(r.left + r.width / 2 - MD_B - 640) < 2, 'sin su menú, la pregunta no va en el centro de la Mesa: ' + (r.left + r.width / 2)); } q('.pp-estq [data-q="no"]').click(); await espera(60);
       // «Hechas hoy»: bajo su cuenta, alineada a su derecha
-      const t = await M.personal.tarea({ txt: 'Hecha MD24', fecha: '2027-01-10' }); await xcHecha(t.id, '2027-01-10T08:00:00.000Z'); M.personal._test.olvidar(); await taAbrir(); (await hasta(() => xcCont(), 3000, 'su cuenta')).click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, '«Hechas hoy»'); mdPegado(q('.pp-tareas .pp-hhb')); W.dispatchEvent(new W.Event('resize')); await espera(400); mdBorde(q('.pp-tareas .pp-hh'), '«Hechas hoy»'); tecla('Escape'); await espera(60);
+      await sgEsp('md24esp', 'Boda MD24'); const t = await M.personal.tarea({ txt: 'Hecha MD24', fecha: '2027-01-10', cliente: 'md24esp' }); await xcHecha(t.id, '2027-01-10T08:00:00.000Z'); M.personal._test.olvidar(); await taEsp('md24esp'); (await hasta(() => xcCont(), 3000, 'su cuenta')).click(); await hasta(() => q('.pp-ep-tn .pp-hh'), 2000, '«Hechas hoy»'); mdPegado(q('.pp-ep-tn .pp-hhb')); W.dispatchEvent(new W.Event('resize')); await espera(400); mdBorde(q('.pp-ep-tn .pp-hh'), '«Hechas hoy»'); tecla('Escape'); await espera(60);
       // «/» en una nota, con su letra en el borde
       const borde = () => new W.DOMRect(MD_B, 200, 8, 18); RP.getClientRects = () => [borde()]; RP.getBoundingClientRect = borde; await naNota('/'); mdBorde(await hasta(() => q('.pp-sm:not([hidden])'), 2000, 'el menú «/»'), 'el menú «/»'); RP.getClientRects = gcr; RP.getBoundingClientRect = gbr; ppTecla('Escape'); ppTecla('Escape'); await espera(200); M.personal._p.cerrarCard(true);
       paginaCerrada(); await M.open(`${CLIENTE}-2027-01`); await espera(60); const id = await cnCamp(); await cnAbre(id, { t: 'tablero', key: `${CLIENTE}-2027-01`, cli: CLIENTE }); await cvVc(id); mdPegado(q('[data-pp="cmp-vistazo"]')).click(); mdBorde(await hasta(() => q('.cmp-vz'), 2000, 'el vistazo'), 'el vistazo del feed'); cvEsc(); await espera(80);
@@ -485,7 +485,7 @@
       for (const b of [0, MD_B]) {
         M._test.barra(b); await mdMarco(1280 + b); M._in.render(); await caCal(); const l = [];
         l.push(await lleva(`.side > .tray .titem[data-file="${f}"]`, '.pdghost')); l.push(await lleva('.side > .cal .chip[data-ses="ss-md26"]', '.cghost'));
-        await taAbrir(); l.push(await lleva(`.pp-tareas .pp-tk[data-tid="${tk.id}"]`, '.pp-tk.cghost')); paginaCerrada();
+        await xcVent(); l.push(await lleva(`.pt-v .pp-fi[data-tid="${tk.id}"]`, '.pp-fi.cghost')); await M.personal.set({ vista: 'lista' }); paginaCerrada();
         M.hs.ver(true); await espera(60); l.push(await lleva(`.hv-card[data-h="${h}"]`, '.hv-ghost')); M.hs.ver(false);
         await abrirEditor('r1'); if (!ed().trOpen) accion('bandeja'); await espera(80); l.push(await lleva('.lb-tray .lb-tph', '.lb-ghost')); await cerrarEd(); res.push(l);
       }

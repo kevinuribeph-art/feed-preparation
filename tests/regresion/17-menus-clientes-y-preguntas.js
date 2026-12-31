@@ -167,7 +167,7 @@
         });
       }
       ppTecla('Escape'); await espera(200);
-      ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(80);
+      ppRaton((await tdIr(t.id)).querySelector('.pt-dt'), 'click', 1); await espera(80);
       for (const tema of ['light', 'dark']) {
         await enTema(tema, async () => {
           const nu = q('.pp-card .pp-cd .pp-em.nu'), vi = q('.pp-card .pp-cd .pp-em.vi .pp-emk');
@@ -425,7 +425,7 @@
   prueba('XA23', 'La barra en «Detalles» de una tarea y en el texto de una sesión (D-401): ⌫ al principio de la línea de debajo lleva a la barra, marcada; otro ⌫ la borra y ⌘Z la devuelve', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
-      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]');
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await seListo(); 
       const t = await M.personal.tarea({ txt: 'XA23 tarea', fecha: '2026-10-03' }); await M.personal.render();
       const dos = async (el, que) => {
         const T = 'Material\n⸻\nluces';   // la barra en 9, su derecha en 10; «luces» en 11
@@ -521,7 +521,7 @@
   prueba('XA27', '«---» en «Detalles» de una tarea y en el texto de una sesión (D-402): crea la barra al tercer guion y ⌘Z devuelve los guiones', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
-      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]');
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await seListo(); 
       const dos = async (el, que) => {
         await xsPon(el, 'Material\n\nluces', 9); await naEscribe(el, '---'); await espera(30);
         ok(xsEsBarra(el, 'Material\n'), que + ': «---» no crea la barra: ' + json(el.textContent));
@@ -628,7 +628,7 @@
     try {
       await paginaAbierta(); await hasta(() => M.diaVentana, 8000, 'la ventana del día');
       for (const [t, h] of [['Tarea de las diez DV2', '10:00'], ['Tarea sin hora DV2', ''], ['Tarea de las ocho DV2', '08:00']]) await M.personal.tarea({ txt: t, fecha: '2026-11-20', ...(h ? { hora: h } : {}) });
-      await M.personal.set({ vista: 'mes', tmes: 0, plg: { ...M.personal.estado().plg, tareas: false } }); await espera(120);
+      await M.personal.set({ vista: 'mes', tmes: 0 }); await espera(120);
       const md = () => q('.pp-md[data-day="2026-11-20"]');
       await hasta(() => md() && md().querySelector('.pp-mm'), 3000, '«N más» en el día 20');
       md().querySelector('.pp-mm').click(); const w = await hasta(() => dvVentana(), 2000, '«N más» no abrió la ventana');

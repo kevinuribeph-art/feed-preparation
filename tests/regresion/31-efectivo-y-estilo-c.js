@@ -402,7 +402,7 @@
     await epListo(); await tablero([pub(1), pub(2), pub(3), pub(9)]); relojEn('2026-11-04T10:00:00+01:00');
     try {
       await M.personal.abrir(); await M.personal.render();
-      const l = await hasta(() => { const x = qa('.pp-top .pt-n'); return x.length === 4 ? x : null; }, 3000, 'las cifras');
+      const l = await hasta(() => { const x = qa(PT4 + ' .pt-n'); return x.length === 4 ? x : null; }, 3000, 'las cifras');
       for (const t of ['light', 'dark']) await jrTema(t, () => {
         const c = l.map(e => jrCs(e).color);
         igual([...new Set(l.map(e => jrCs(e).fontWeight + '/' + jrEm(e)))], ['800/-0.04'], t + ': su peso y su espaciado'); ok(l.every(e => parseFloat(jrCs(e).fontSize) >= 20), 'una cifra grande de menos de 20 px');

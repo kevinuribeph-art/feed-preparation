@@ -39,7 +39,7 @@ Aquí, el mapa y las reglas.
   | `kits/motor.js` · `diseno.js` · `libre.js` | el motor de diseño · el diseñador · el editor de diapositivas |
   | `calendario.js` | los calendarios, la ventana del día (D-390), lo de varios días (D-632 a D-635), «Por qué» y «Pagos» (D-627 a D-631) |
   | `revisar.js` · `historias.js` · `carpetas.js` · `descargar.js` · `controles.js` | revisar · historias · subir y crear carpetas · descargar · desplegables, fecha y hora |
-  | `personal.js` · `portada.js` · `escritura.js` · `sesiones.js` | la página personal · sus cuatro tarjetas de arriba y sus ventanas (D-906, D-916) · su escritura rápida · sesiones y esporádicos |
+  | `personal.js` · `portada.js` · `escritura.js` · `sesiones.js` | la página personal · sus cuatro tarjetas de arriba, «Tu día» y sus ventanas (D-906, D-916, D-966) · su escritura rápida · sesiones y esporádicos |
   | `cobros.js` · `estilo.js` · `entregas.js` · `informe.js` | cobros y facturas · el estilo de cada cliente · un cliente de solo contenido · el porqué y «Cómo fue» |
   | `web.js` · `copia.js` · `campanas.js` · `avisos.js` · `video.js` | «Web del cliente» (D-241) · «Exportar» (D-249) · campañas (D-391) · la fila «Aviso» (D-475) · el vídeo de un reel (D-599) |
   | `finanzas.js` | Finanzas y Personal en su marco, dentro de la Mesa del Mac y solo para Kevin (D-816 a D-822, D-826, D-827): ver «Finanzas dentro» |

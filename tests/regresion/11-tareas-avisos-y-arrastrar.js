@@ -192,46 +192,44 @@
 
   // ---------- Ajustes de la 4.55, lote 3: Tareas con el formato de Avisos (D-371) ----------
   const taSes = (id, o) => { const t = '2026-11-01T09:00:00.000Z'; return M._in.idbPut('tareas', id, { id, tipo: 'sesion', txt: o.txt, creada: t, at: t, clientes: o.clientes || [], fecha: o.fecha, ...(o.hora ? { hora: o.hora } : {}), ...(o.fin ? { fin: o.fin } : {}), sesion: { clase: o.clase || 'foto', visible: o.visible !== false, plantilla: 1, apartados: [] } }); };
-  const taAbrir = async ({ cvista, ...o } = {}) => { await paginaAbierta(); if (cvista) M.personal._p.cfPon({ ...M.personal._p.CF0, t: [cvista === 'esporadicos' ? 'esp' : 'men'] }); await M.personal.set({ plg: { tareas: false, clientes: false, avisos: false }, vista: 'lista', alcance: '1m', ttodas: false, tcli: null, ...o }); await M.personal.render(); await espera(30); };
+  const taAbrir = async ({ cvista, ...o } = {}) => { await paginaAbierta(); if (cvista) M.personal._p.cfPon({ ...M.personal._p.CF0, t: [cvista === 'esporadicos' ? 'esp' : 'men'] }); await M.personal.set({ vista: 'lista', ...o }); await M.personal.render(); await espera(30); };
+  // the Lista lives on in a sporadic client's page (D-972): `id` made with sgEsp, and its page open
+  const taEsp = async id => { await epListo(); await paginaAbierta(); await epAbre(id); await espera(30); };
   const taRegla = (re, el) => deRegla(re, 'background-color', el) || deRegla(re, 'background', el);
-  const taFila = id => q(`.pp-tareas .pp-tk[data-tid="${id}"]`);
-  // where a task is on the Mac's Lista: its group, «man» after Hoy's «Mañana», «sinfecha» in its column
+  const taFila = id => q(`.pp-ep-tn .pp-tk[data-tid="${id}"]`);
+  // where a task is on that Lista: its group, «man» after Hoy's «Mañana», «sinfecha» in its column
   const taDonde = id => { const r = taFila(id); if (!r) return null; if (r.closest('.pp-sinf')) return 'sinfecha'; const g = r.closest('.pp-tgr'); if (!g) return 'suelta'; const s = g.querySelector('.pp-tsub'); return g.dataset.tg === 'hoy' && s && (s.compareDocumentPosition(r) & 4) ? 'man' : g.dataset.tg; };
 
-  prueba('TA1', 'Tareas con el formato de Avisos (D-371): la Lista en grupos Se ha pasado (solo si hay) · Hoy con «Mañana» de subtítulo · Más adelante; cada fila con las columnas de una fila de Avisos (cliente · hora o fecha · la casilla en el sitio de la miniatura · el texto), fecha solo en Se ha pasado y Más adelante, la hora de una sesión o reunión; «Sin fecha» en su columna; los grupos, con la regla del núcleo que pinta el iPhone', async () => {
+  prueba('TA1', 'Tareas con el formato de Avisos (D-371, y desde D-972 en la página de un esporádico): la Lista en grupos Se ha pasado (solo si hay) · Hoy con «Mañana» de subtítulo · Más adelante; cada fila con las columnas de una fila de Avisos (cliente · hora o fecha · la casilla en el sitio de la miniatura · el texto), fecha solo en Se ha pasado y Más adelante, y su hora; «Sin fecha» en su columna; los grupos, con la regla del núcleo que pinta el iPhone', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
-      await tablero([pub(1, 'Foto', 20)]); await sinTareas();
+      await tablero([pub(1, 'Foto', 20)]); await sinTareas(); await sgEsp('ta1esp', 'Boda TA1'); const CLIENTE = 'ta1esp';
       const P = M.personal;
-      const pas = await P.tarea({ txt: 'Pasada', fecha: '2026-11-05', cliente: CLIENTE }), hoyT = await P.tarea({ txt: 'De hoy', fecha: '2026-11-10' });
-      const man = await P.tarea({ txt: 'De mañana', fecha: '2026-11-11', cliente: CLIENTE }), luego = await P.tarea({ txt: 'Más tarde', fecha: '2026-11-14' });
-      const sinf = await P.tarea({ txt: 'Sin día', cliente: CLIENTE }), hecha = await P.tarea({ txt: 'Hecha hoy', fecha: '2026-11-08' }); await P.hecha(hecha.id);
-      await taSes('ss-ta1a', { txt: 'Sesión de hoy', fecha: '2026-11-10', hora: '13:00', clientes: [CLIENTE] });
-      await taSes('ss-ta1b', { txt: 'Reunión de mañana', fecha: '2026-11-11', hora: '12:00', clase: 'reunion' });
-      await taSes('ss-ta1c', { txt: 'Sesión del lunes', fecha: '2026-11-16', hora: '09:30' });
-      await taAbrir();
-      const T = q('.pp-tareas'), g = c => T.querySelector(`.pp-tgr[data-tg="${c}"]`), cs = e => W.getComputedStyle(e);
+      const pas = await P.tarea({ txt: 'Pasada', fecha: '2026-11-05', cliente: CLIENTE }), hoyT = await P.tarea({ txt: 'De hoy', fecha: '2026-11-10', cliente: CLIENTE });
+      const man = await P.tarea({ txt: 'De mañana', fecha: '2026-11-11', cliente: CLIENTE }), luego = await P.tarea({ txt: 'Más tarde', fecha: '2026-11-14', cliente: CLIENTE });
+      const sinf = await P.tarea({ txt: 'Sin día', cliente: CLIENTE }), hecha = await P.tarea({ txt: 'Hecha hoy', fecha: '2026-11-08', cliente: CLIENTE }); await P.hecha(hecha.id);
+      const conH = await P.tarea({ txt: 'De hoy con hora', fecha: '2026-11-10', hora: '13:00', cliente: CLIENTE }), lunH = await P.tarea({ txt: 'Del lunes con hora', fecha: '2026-11-16', hora: '09:30', cliente: CLIENTE });
+      await taEsp(CLIENTE);
+      const T = q('.pp-ep-tn'), g = c => T.querySelector(`.pp-tgr[data-tg="${c}"]`), cs = e => W.getComputedStyle(e);
       igual([...T.querySelectorAll('.pp-tgr')].map(x => x.dataset.tg), ['pasado', 'hoy', 'despues'], 'los grupos de la Lista');
       igual([...T.querySelectorAll('.pp-tgr .pp-tgt')].map(h => h.firstChild.textContent.trim()), ['Se ha pasado', 'Hoy', 'Más adelante'], 'sus títulos');
       igual([...T.querySelectorAll('.pp-tgr .pp-tgt span')].map(s => s.textContent), ['1', '2', '2'], 'las cifras: lo que queda por hacer');
-      igual([...g('hoy').querySelectorAll('.pp-tk, .pp-tsub')].map(e => e.matches('.pp-tsub') ? '|' : e.dataset.tid), [hoyT.id, 'ss-ta1a', '|', man.id, 'ss-ta1b'], 'Hoy y, de subtítulo, Mañana');   // al día a propósito (D-411): lo hecho hoy va a «Hechas hoy»
-      ok(/^Mañana\s*2$/.test(g('hoy').querySelector('.pp-tsub').textContent.trim()), '«Mañana» y su cifra: ' + g('hoy').querySelector('.pp-tsub').textContent);
-      igual([...g('despues').querySelectorAll('.pp-tk')].map(e => e.dataset.tid), [luego.id, 'ss-ta1c'], 'Más adelante');
+      igual([...g('hoy').querySelectorAll('.pp-tk, .pp-tsub')].map(e => e.matches('.pp-tsub') ? '|' : e.dataset.tid), [hoyT.id, conH.id, '|', man.id], 'Hoy y, de subtítulo, Mañana');   // al día a propósito (D-411): lo hecho hoy va a «Hechas hoy»
+      ok(/^Mañana\s*1$/.test(g('hoy').querySelector('.pp-tsub').textContent.trim()), '«Mañana» y su cifra: ' + g('hoy').querySelector('.pp-tsub').textContent);
+      igual([...g('despues').querySelectorAll('.pp-tk')].map(e => e.dataset.tid), [luego.id, lunH.id], 'Más adelante');
       igual([...T.querySelectorAll('.pp-sinf .pp-tk')].map(e => e.dataset.tid), [sinf.id], '«Sin fecha», a la derecha');
       // the columns of a row of Avisos: client · when · the checkbox where the thumbnail goes · the text
-      for (const id of [pas.id, hoyT.id, 'ss-ta1a', luego.id]) {
+      for (const id of [pas.id, hoyT.id, conH.id, luego.id]) {
         const f = taFila(id), k = [...f.children];
         igual(cs(f).display, 'grid', id + ': la fila no es una rejilla');
         igual(cs(f).gridTemplateColumns.split(' ').slice(0, 2), ['42px', '32px'], id + ': no son las columnas de Avisos');   // al día a propósito (D-877): sin la de la inicial
-        ok(k.length === 3 && k[0].matches('.pp-tf') && k[1].querySelector('.pp-ck') && k[2].querySelector('.pp-tt'), id + ': cuándo · casilla · texto: ' + k.map(x => x.className).join(' | '));
+        ok(k.length === 4 && k[3].matches('.pp-tn-ojo') && k[0].matches('.pp-tf') && k[1].querySelector('.pp-ck') && k[2].querySelector('.pp-tt'), id + ': cuándo · casilla · texto · su ojo: ' + k.map(x => x.className).join(' | '));
       }
-      igual([pas.id, hoyT.id, 'ss-ta1a'].map(id => taFila(id).querySelector('.pp-tqn').textContent), [NOMBRE, 'Trabajo', NOMBRE], 'de quién es, debajo de su texto (D-877)');
       const cu = id => taFila(id).querySelector('.pp-tf').textContent.trim();
       ok(cu(pas.id) && taFila(pas.id).querySelector('.pp-tf.rojo'), 'Se ha pasado lleva su fecha en rojo: ' + cu(pas.id));
-      igual([cu(hoyT.id), cu(man.id), cu('ss-ta1a'), cu('ss-ta1b')], ['', '', '13:00', '12:00'], 'Hoy y Mañana: sin fecha; la sesión y la reunión, su hora');
+      igual([cu(hoyT.id), cu(man.id), cu(conH.id)], ['', '', '13:00'], 'Hoy y Mañana: sin fecha; con hora, la suya');
       igual(cu(luego.id), 'sáb 14', 'Más adelante lleva su fecha');
-      ok(/^lun 16\s*09:30$/.test(cu('ss-ta1c')), 'una sesión de Más adelante, fecha y hora: ' + cu('ss-ta1c'));
-      ok(taFila('ss-ta1b').querySelector('.pp-tses svg') && taFila('ss-ta1b').querySelector('.pp-tses').title === 'Reunión', 'la reunión, con su icono');
+      ok(/^lun 16\s*09:30$/.test(cu(lunH.id)), 'una de Más adelante con hora, las dos: ' + cu(lunH.id));
       ok(!taFila(hecha.id), 'la hecha hoy sigue en la Lista');   // al día a propósito (D-411): lo hecho hoy va a «Hechas hoy»
       ok(taFila(hoyT.id).classList.contains('pp-mk-hoy') && taFila(pas.id).classList.contains('pp-mk-pasado') && taFila(man.id).classList.contains('pp-mk-man'), 'las marcas ámbar y roja (D-300) siguen');
       // the same groups as the iPhone's, from the core's one rule
@@ -240,12 +238,12 @@
       L.filter(x => x.tipo !== 'nota').forEach(x => igual(taDonde(x.id), x.grupo, `«${x.txt}»: en el Mac va en otro grupo que en el iPhone`));
       // «Se ha pasado», only if there is something
       await P.hecha(pas.id); await M.personal.render();
-      igual([...T.querySelectorAll('.pp-tgr')].map(x => x.dataset.tg), ['hoy', 'despues'], 'hecha la pasada, sin «Se ha pasado»');
+      igual(qa('.pp-ep-tn .pp-tgr').map(x => x.dataset.tg), ['hoy', 'despues'], 'hecha la pasada, sin «Se ha pasado»');
       ok(!taFila(pas.id), 'la pasada hecha hoy sigue en la Lista');   // al día a propósito (D-411): lo hecho hoy va a «Hechas hoy»
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('TA2', 'Tareas, un solo tono (D-371): Tareas, Avisos y Clientes con el mismo fondo (--panel) en claro y en oscuro y el de la página igual; «Sin fecha» sin caja de otro tono, separada por una línea; una fila al pasar un paso más honda que su fondo; el campo «Nueva tarea», el filtro y los días de Semana y Mes se distinguen del tono nuevo', async () => {
+  prueba('TA2', 'Tareas, un solo tono (D-371): «Tu día», Avisos y Clientes con el mismo fondo (--panel) en claro y en oscuro; una fila al pasar un paso más honda que su fondo; el campo de una tarea nueva, el día elegido de la tira y los días de Semana y Mes se distinguen de él', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
@@ -255,12 +253,10 @@
       for (const t of ['light', 'dark']) await enTema(t, async () => {
         const fondo = rgbDe(W.getComputedStyle(q('#mesa')).getPropertyValue('--panel').trim()).join();
         igual([bg(T), bg(q('.pp-avisos')), bg(q('.pp-clientes'))], [fondo, fondo, fondo], `${t}: Tareas, Avisos y Clientes no van en --panel`);
-        igual(cs(q('.pp-sinf')).backgroundColor, 'rgba(0, 0, 0, 0)', `${t}: «Sin fecha» lleva caja`);
-        ok(parseFloat(cs(q('.pp-sinf')).borderLeftWidth) >= 1, `${t}: «Sin fecha» sin su línea`);
-        const hov = taRegla(/\.pp-tareas \.pp-tk:hover/, T);
+        const hov = taRegla(/\.pt-df:not\(\.pas\):hover::before/, T);
         ok(hov && rgbDe(hov).join() !== fondo, `${t}: al pasar, la fila se funde con su fondo: ${hov}`);
         ok(bg(q('.pp-nueva')) !== fondo || parseFloat(cs(q('.pp-nueva')).borderTopWidth) >= 1, `${t}: «Nueva tarea» se funde`);
-        const anillo = deRegla(/\.pp-tc\.on$/, 'box-shadow', T); ok(anillo && anillo.includes(cs(T).backgroundColor), `${t}: el aro del filtro no deja el hueco del tono nuevo: ${anillo}`);
+        ok(bg(q('.pt-tira [aria-pressed="true"]')) !== fondo, `${t}: el día elegido se funde`);
       });
       await M.personal.set({ vista: 'semana' }); await M.personal.render();
       for (const t of ['light', 'dark']) await enTema(t, async () => {
@@ -272,7 +268,7 @@
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('TA3', 'Tareas, alcance y «Todas» con los grupos (D-371): «Más adelante» llega hasta el alcance; con «Todas», lo hecho sale tachado en el grupo de su fecha; sin nada hoy y algo mañana, «Nada para hoy»; el filtro por cliente deja los grupos', async () => {
+  prueba('TA3', '«Cuándo» en «Tu día» (D-371 y D-625, al día a propósito con D-966 y D-968): sin nada hoy y algo mañana, «Nada para hoy» y «Mañana»; el mes llega a su último día y «Todo», a todo lo que viene; lo hecho de otro día, tachado y sin rojo en el suyo; y el filtro por cliente', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
@@ -280,21 +276,12 @@
       const man = await P.tarea({ txt: 'Mañana', fecha: '2026-11-11', cliente: CLIENTE }), sem = await P.tarea({ txt: 'Dentro de una semana', fecha: '2026-11-15' });
       const lejos = await P.tarea({ txt: 'En enero', fecha: '2027-01-05' }), vieja = await P.tarea({ txt: 'Hecha en octubre', fecha: '2026-10-20' });
       relojEn('2026-10-20T10:00:00+02:00'); await P.hecha(vieja.id); relojEn('2026-11-10T10:00:00+01:00');
-      await taAbrir();
-      const T = q('.pp-tareas');
-      ok(/Nada para hoy/.test(T.querySelector('.pp-tgr[data-tg="hoy"]').textContent), 'sin nada hoy y algo mañana, «Nada para hoy»');
-      igual(taDonde(man.id), 'man', 'mañana, bajo «Mañana»');
-      igual([taDonde(sem.id), taDonde(lejos.id), taDonde(vieja.id)], ['despues', null, null], '1M: lo de enero y lo hecho en octubre no salen');
-      await M.personal.set({ alcance: '3m' }); await M.personal.render();
-      igual(taDonde(lejos.id), 'despues', '3M: «Más adelante» llega a enero');
-      await M.personal.set({ ttodas: true }); await M.personal.render();
-      igual(taDonde(vieja.id), 'pasado', '«Todas»: lo hecho en octubre, en el grupo de su fecha');
-      ok(taFila(vieja.id).classList.contains('hecha') && !taFila(vieja.id).querySelector('.pp-tf.rojo'), 'tachada y sin rojo');
-      igual(T.querySelector('.pp-tgr[data-tg="pasado"] .pp-tgt span').textContent, '0', 'Se ha pasado no cuenta lo hecho');
-      await M.personal.set({ ttodas: false, tcli: CLIENTE }); await M.personal.render();
-      igual([...T.querySelectorAll('.pp-tgr')].map(x => x.dataset.tg), ['hoy'], 'con el filtro de un cliente, sus grupos');
-      igual(taDonde(man.id), 'man', 'filtrado, «Mañana» sigue');
-    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+      await taAbrir(); const ve = () => [man, sem, lejos, vieja].map(x => (tdFila(x.id) ? 1 : 0)).join('');
+      ok(/Nada para hoy/.test(im9L().textContent) && /Mañana 1/.test(im1SinNb(im9L())), 'sin nada hoy y algo mañana: ' + im1SinNb(im9L())); igual(ve(), '1000', 'hoy y mañana');
+      await tdVe('m'); igual(ve(), '1100', 'este mes: ni enero ni lo hecho en octubre'); await tdVe('t'); igual(ve(), '1110', 'todo lo que viene');
+      await tdVe('2026-10-20'); igual(ve(), '0001', 'el día de lo hecho'); ok(tdFila(vieja.id).matches('.hecha:not(.pas)'), 'tachada y sin rojo');
+      await tdVe('t'); P._p.st.tf = { q: [CLIENTE], t: [], noh: false }; await P.render(); igual(ve(), '1000', 'con el filtro de un cliente');
+    } finally { M.personal._p.st.tf = { q: [], t: [], noh: false }; paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
   // ---------- Ajustes de la 4.55, lote 3: arrastrar en los calendarios (D-373) ----------
@@ -486,7 +473,7 @@
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
       const t = await M.personal.tarea({ txt: 'Tarea de hoy', fecha: '2026-11-10', cliente: CLIENTE });
       await taSes('ss-ta4', { txt: 'Reunión de hoy', fecha: '2026-11-10', hora: '13:00', clase: 'reunion', clientes: [CLIENTE] });
-      await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: true, avisos: false }, avTareas: true }); await M.personal.render(); await espera(40);
+      await paginaAbierta(); await M.personal.set({ avTareas: true }); await M.personal.render(); await espera(40);
       const f = q('.pp-avisos .pp-av[data-tid="ss-ta4"]'), k = f && [...f.children]; ok(f && !q(`.pp-avisos [data-tid="${t.id}"]`), 'la reunión no sale o la tarea sí');
       igual(k.map(e => e.classList[0]), ['pp-afoto', 'pp-avx', 'pp-avs'], 'el orden de la fila'); ok(k[0].querySelector('svg') && k[2].querySelector('.pp-ava') && !f.querySelector('.pp-ck'), 'sin su icono o su cliente, o con casilla');
       igual([f.querySelector('.pp-nm').textContent, f.querySelector('.pp-est').textContent], ['Reunión de hoy', '13:00, reunión'], 'lo que dice');
@@ -501,7 +488,7 @@
       await porAprobar(['r1', 'r2', 'r3', 'r4'], 'av1'); M.setEstado(['r1', 'r3', 'r4'], 'aprobado'); M.setEstado('r4', 'programado'); await M.flush();
       relojEn('2026-11-10T10:00:00+01:00');
       await M.personal.tarea({ txt: 'Tarea de hoy', fecha: '2026-11-10', cliente: CLIENTE });
-      await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: true, avisos: false }, avTareas: true }); await M.personal.render();
+      await paginaAbierta(); await M.personal.set({ avTareas: true }); await M.personal.render();
       const fila = id => q(`.pp-grupo[data-cat="${id === 'r2' ? 'man' : 'hoy'}"] .pp-av[data-slot="${id}"]`), cs = e => W.getComputedStyle(e);
       igual(['r1', 'r2', 'r3', 'r4'].map(id => !!fila(id) && fila(id).classList.contains('pp-avhoy')), [true, false, true, false], 'la marca de hoy va en r1 y r3 (la Foto y el Reel sin programar de hoy), no en mañana ni en lo programado');
       ok(fila('r2').classList.contains('sinprog'), '«Mañana» pierde su franja (D-190)');
@@ -537,7 +524,7 @@
     await espera(ms); return { ...R, anim };
   }
 
-  prueba('AV2', 'El parpadeo (D-223): la página personal, la tarjeta de una tarea y la hoja de una sesión cambian en su sitio solo lo que cambió; cada gesto quita pocos nodos, ninguna foto ni pieza igual se sustituye y la entrada pp-dentro solo corre en lo que se despliega; los campos y los desplegables de la Mesa siguen funcionando tras dos redibujos', async () => {
+  prueba('AV2', 'El parpadeo (D-223): la página personal, la tarjeta de una tarea y la hoja de una sesión cambian en su sitio solo lo que cambió; cada gesto quita pocos nodos, ninguna foto ni pieza igual se sustituye; los campos y los desplegables de la Mesa siguen funcionando tras dos redibujos', async () => {
     await tablero([pub(1)]); await porAprobar(['r1'], 'av2'); await M.flush(); await sinTareas();   // una esperando al cliente: la tarjeta que se pulsa (al día a propósito, D-909, y con su ventana, D-928)
     relojEn('2026-10-06T10:00:00+02:00');
     try {
@@ -549,21 +536,20 @@
       for (const id of ids) await M._in.idbPut('tfotos', id, { id, w: 900, h: 600, blob: new W.Blob([blob], { type: 'image/jpeg' }), mini: new W.Blob([blob], { type: 'image/jpeg' }), t: Date.now() });
       await P.cambiar(r.id, x => { x.fotos = ids.map(id => ({ id, w: 900, h: 600 })); seAp(x, 'mood').grupos = [{ id: 'g1', nombre: 'Luz', modo: 'todas', fotos: ids }];
         const pl = seAp(x, 'planos'); pl.pestanas[0].items = [{ id: 'i1', titulo: 'Plano', texto: 'Texto', fotos: [ids[0]] }]; seAp(x, 'orden').texto = 'Uno\nDos'; return x; });
-      await M.personal.set({ plg: { tareas: false, clientes: false, avisos: false }, vista: 'lista', avTareas: true }); await M.personal.render(); await espera(400);
+      await M.personal.set({ vista: 'lista', avTareas: true }); await M.personal.render(); await espera(400);
       const malo = (g, x, max = 40) => { ok(x.nodos <= max && !x.fotos.length && !x.claves.length && !x.anim, `${g}: ${json(x)}`); };
       // the page
-      malo('página · marcar una tarea', await sustituye(() => q(`.pp-izq .pp-tk[data-tid="${tk.id}"] .pp-ck`).click()));
-      malo('página · desmarcarla', await sustituye(() => q(`.pp-izq .pp-tk[data-tid="${tk.id}"] .pp-ck`).click()));
+      malo('página · marcar una tarea', await sustituye(() => tdFila(tk.id).querySelector('.pp-ck').click()));
+      malo('página · desmarcarla', await sustituye(() => tdFila(tk.id).querySelector('.pp-ck').click()));
       malo('página · la ventana de una tarjeta', await sustituye(async () => { q('.pt-t[data-t="esp"] .pt-abre').click(); await M.personal.render(); }), 400); ok(q('.pt-ven .pt-ef'), 'la ventana no se abre');
       malo('página · cerrarla', await sustituye(async () => { q('.pt-ven .pt-vx').click(); await M.personal.render(); }), 400); await hasta(() => !q('.pt-ven'), 4000, 'la ventana no se cierra');
-      malo('página · plegar Clientes', await sustituye(() => q('[data-pp="plegar"][data-p="clientes"]').click()), 400);
-      const des = await sustituye(() => q('[data-pp="plegar"][data-p="clientes"]').click(), 450);
-      ok(des.anim === 1 && !des.fotos.length, 'página · desplegar Clientes: la entrada corre en otro sitio o en más de uno: ' + json(des));
+      malo('página · otro día', await sustituye(() => q('.pt-tira [data-v="2026-10-07"]').click())); ok(!tdFila(tk.id) && qa('.pt-dia .pt-df').length === 1, 'otro día no enseña lo suyo');
+      malo('página · «Hoy»', await sustituye(() => q('.pt-dho').click())); ok(tdFila(tk.id), '«Hoy» no vuelve');   // al día a propósito (D-972): ya no se pliega nada
       malo('página · repaso sin cambios', await sustituye(() => M.personal.render()), 0);
       const nativos = sel => qa(sel).filter(n => n.matches('select, input[type="date"], input[type="time"]'));
       const ocultos = sel => nativos(sel).every(n => n.classList.contains('mx-nat') && n._mx && n._mx.isConnected && n.tabIndex === -1 && n.getAttribute('aria-hidden') === 'true' && n.getBoundingClientRect().width <= 1);
 
-      q('[data-pp="plegar"][data-p="clientes"]').click(); await espera(60); q('[data-pp="plegar"][data-p="clientes"]').click(); await espera(400);
+      await M.personal.set({ avTareas: false }); await M.personal.render(); await M.personal.set({ avTareas: true }); await M.personal.render(); await espera(60);
       ok(ocultos('.pp *'), 'tras dos redibujos, un desplegable o una fecha de la página se ve duplicado (sin mx-nat): ' + json(nativos('.pp *').map(n => [n.tagName, n.className, n.getBoundingClientRect().width])));
       // a task's card: open, write, read
       P.abrirCard(tk.id); await espera(400);
@@ -611,23 +597,15 @@
     } finally { M.personal._p.cerrarCard(true); paginaCerrada(); await sinTareas(); }
   });
 
-  prueba('AV4', 'Tareas recuerda cómo la dejé (D-225): plegar o desplegar Tareas se guarda en sessionStorage («mesa-pp-tareas») y abrir la página lo lee; sin nada guardado (una pestaña nueva), plegada; Clientes, Avisos y el interruptor «Tareas» de Avisos, como al entrar siempre (D-180)', async () => {
+  prueba('AV4', 'Al volver a la página personal, «Tu día» está otra vez en hoy, con su lista en la hora que es, y sin plegar nada: lo guardado de antes («mesa-pp-tareas», D-225) no se lee ni se escribe (al día a propósito, D-965 y D-972); el interruptor «Tareas» de Avisos, como al entrar siempre (D-180)', async () => {
     const SS = W.sessionStorage;
     try {
-      await paginaAbierta(); igual(SS.getItem('mesa-pp-tareas'), null, 'empieza con algo guardado');
-      igual(M.personal.estado().plg, { tareas: true, clientes: false, avisos: false }, 'una pestaña nueva no empieza con Tareas plegada');
-      await ppClic('[data-pp="plegar"][data-p="tareas"]');
-      igual([M.personal.estado().plg.tareas, SS.getItem('mesa-pp-tareas')], [false, '0'], 'desplegar Tareas no se guarda');
-      await ppClic('[data-pp="plegar"][data-p="clientes"]'); await M.personal.set({ avTareas: true });
-      paginaCerrada(); M.personal.abrir(); await M.personal.render();
-      igual([M.personal.estado().plg, M.personal.estado().avTareas], [{ tareas: false, clientes: false, avisos: false }, false], 'al volver, Tareas no sigue abierta o Clientes y el interruptor no vuelven a como al entrar');
-      ok(q('[data-panel="tareas"]') && !q('[data-panel="tareas"]').classList.contains('fold'), 'Tareas no se dibuja abierta');
-      await ppClic('[data-pp="plegar"][data-p="tareas"]'); igual(SS.getItem('mesa-pp-tareas'), '1', 'plegar Tareas no se guarda');
-      paginaCerrada(); M.personal.abrir(); await M.personal.render(); igual(M.personal.estado().plg.tareas, true, 'al volver, Tareas no sigue plegada');
+      await paginaAbierta(); SS.setItem('mesa-pp-tareas', '1'); ok(q('.pt-dia .pt-baj') && !q('[data-pp="plegar"], .fold'), 'algo se pliega'); await tdVe('t'); await M.personal.set({ avTareas: true }); igual(im1SinNb(q('.pt-dia h2')), 'Todo', 'todo');
+      M.personal.cerrar(); M.personal.abrir(); await M.personal.render(); igual([im1SinNb(q('.pt-dia h2')), M.personal.estado().avTareas, SS.getItem('mesa-pp-tareas')], ['Tu día', false, '1'], 'al volver');
     } finally { try { SS.removeItem('mesa-pp-tareas'); } catch (e) { /* */ } paginaCerrada(); }
   });
 
-  prueba('AV5', 'La sesión se distingue en Tareas (D-226): en Lista, Semana y Mes el título de una sesión va a 600 y su claqueta en --ty-ses-ink; una tarea no cambia; la vencida sigue en rojo y la hecha tachada (y en gris)', async () => {
+  prueba('AV5', 'La sesión se distingue en Tareas (D-226): en Semana y en Mes el título de una sesión va a 600 y su claqueta en --ty-ses-ink; una tarea no cambia; la vencida sigue en rojo y la hecha tachada (y en gris); en «Tu día», su claqueta (D-969)', async () => {
     await seListo(); await paginaAbierta();
     relojEn('2026-10-07T10:00:00+02:00');
     try {
@@ -635,7 +613,7 @@
       const vieja = await M.sesiones._test.crear({ txt: 'Sesión vencida', clase: 'foto', fecha: '2026-10-06', hora: '09:00' });
       const hecha = await M.sesiones._test.crear({ txt: 'Sesión hecha', clase: 'foto', fecha: '2026-10-08', hora: '12:00' }); await M.personal.hecha(hecha.id);
       const tk = await M.personal.tarea({ txt: 'Tarea al lado', fecha: '2026-10-09' });
-      await M.personal.set({ plg: { tareas: false, clientes: true, avisos: true }, vista: 'lista' }); await M.personal.render();
+      await M.personal.render();
       const cs = e => W.getComputedStyle(e), ink = () => rgbDe(cs(q('#mesa')).getPropertyValue('--ty-ses-ink').trim()).join(), red = () => rgbDe(cs(q('#mesa')).getPropertyValue('--red').trim()).join();
       const fila = (id, sel) => q(`${sel}[data-tid="${id}"]`);
       const mira = (vista, sel, tit, ico) => {
@@ -646,8 +624,8 @@
         ok(/line-through/.test(cs(T(h1)).textDecorationLine) && cs(T(h1)).fontWeight !== '600', `${vista}: la sesión hecha no va tachada o sigue a 600`);
       };
       for (const t of ['light', 'dark']) await enTema(t, async () => {
-        await M.personal.set({ vista: 'lista', ttodas: true }); await M.personal.render(); mira(`Lista (${t})`, '.pp-tk', '.pp-tt', '.pp-tses'); await M.personal.set({ ttodas: false });   // la hecha de hoy, con «Todas» (al día a propósito, D-411)
-        ok(q(`.pp-tk[data-tid="${vieja.id}"] .pp-tf.rojo`), `Lista (${t}): la fecha de la vencida no va en rojo`);
+        await M.personal.set({ vista: 'lista' }); await tdVe('2026-10-08'); { const a = tdFila(ses.id), b = tdFila(hecha.id); igual([a.querySelector('.pt-dt > i').title, !!a.querySelector('.pt-dt > i svg'), /line-through/.test(cs(b.querySelector('.pt-dt > span')).textDecorationLine)], ['Sesión', true, true], `Tu día (${t})`); }
+        await tdVe('2026-10-06'); ok(tdFila(vieja.id).matches('.pas'), `Tu día (${t}): la vencida no va en rojo`);   // al día a propósito (D-972): la Lista, ahora «Tu día»
         await M.personal.set({ vista: 'semana' }); await M.personal.render(); mira(`Semana (${t})`, '.pp-fi', '.pp-tt', '.pp-tses');
         const roja = e => e && cs(e).boxShadow !== 'none' && rgbDe(cs(e).backgroundColor).join() === rgbDe(cs(q('#mesa')).getPropertyValue('--red-soft').trim()).join(); ok(roja(q(`.pp-fi[data-tid="${vieja.id}"]`)), `Semana (${t}): la vencida no va en rojo`);   // al día a propósito (D-938): su fondo y su franja
         await M.personal.set({ vista: 'mes' }); await M.personal.render(); mira(`Mes (${t})`, '.pp-mt', '.pp-mx', 'svg');
@@ -866,7 +844,7 @@
       paginaCerrada(); M._in.render(); await hasta(() => qa(`.side > .cal .chip[data-ses="${s2.id}"]`).length === 1 && qa(`.side > .cal .chip[data-ses="${s3.id}"]`).length === 2, 4000, 'las barras de las sesiones de varios días');
       igual(qa(`.side > .cal .chip[data-ses="${s2.id}"]`).map(esq), [[false, false]], 'las esquinas del calendario (una barra dentro de una semana: D-632, al día a propósito)');
       igual(qa(`.side > .cal .chip[data-ses="${s3.id}"]`).map(esq), [[true, true], [true, false]], 'las esquinas de una sesión que empezó antes de lo que se ve');
-      await paginaAbierta(); await M.personal.set({ plg: { tareas: false, clientes: true, avisos: true }, vista: 'semana', tsem: 1 }); await M.personal.render();
+      await paginaAbierta(); await M.personal.set({ vista: 'semana', tsem: 1 }); await M.personal.render();
       igual(qa(`.pp-fi[data-tid="${s2.id}"]`).map(esq), [[false, false]], 'las esquinas en Semana (una barra: D-632, al día a propósito)');
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render();
       igual(qa(`.pp-mt[data-tid="${s2.id}"]`).map(esq), [[false, false]], 'las esquinas en Mes (una barra: D-632, al día a propósito)');

@@ -748,7 +748,7 @@
       const lin = CB().linea(CLIENTE, '2026-12-02'); ok(lin && lin.k === 'tarde' && lin.id === 'jc4-p' && /^Retrasada 16 días · /.test(lin.txt), 'la línea de cobro: ' + json(lin));
       igual(CB().totales('2026-12-02').pendiente, 1028.5, 'Pendiente de Clientes');
       const pc = CB().porCobrar(CLIENTE, '2026-12-02'); igual(pc.map(x => [x.id, x.nombre, x.estado]), [['jc4-p', 'Sesión de vídeo JC4', 'retrasada'], ['jc4-nov', 'Noviembre', 'retrasada']], 'lo que se marca cobrado en el iPhone');
-      await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false }, avTareas: false }); await M.personal.render();
+      await paginaAbierta(); await M.personal.set({ avTareas: false }); await M.personal.render();
       const av = await hasta(() => q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-p"]'), 3000, 'su línea en «Se ha pasado»');
       igual(av.querySelector('.pp-nm').textContent, 'Factura de Sesión de vídeo JC4', 'su concepto, tal como se escribió');
       const mv = q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-nov"] .pp-nm'); ok(mv && mv.textContent === 'Factura de noviembre', 'el mes: ' + (mv && mv.textContent));

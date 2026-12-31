@@ -2452,8 +2452,10 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   function ponAviso(l, ven) { const N = nuevaN(ven); if (mismoAv(l, deSerie(ven))) delete N.aviso; else N.aviso = l; pastillaPon(ven); }
   // the pill, again, without drawing the field: what is written in it and its caret stay
   function pastillaPon(ven) {
-    const c = cajaN(ven), b = c && c.querySelector('.pp-nu'), i = campoN(ven); if (!b) return; const p = pastillaN(ven);
-    b.innerHTML = p.h; b.title = decod(p.t); b.setAttribute('aria-label', 'Fecha, aviso y para quién: ' + b.title); i.placeholder = lemaN(ven); clasesN(ven);
+    const c = cajaN(ven), b = c && c.querySelector('.pp-nu'), i = campoN(ven); if (!b || !i) return;   // its window going away keeps the box, inert, without its field
+    const p = pastillaN(ven), t = document.createElement('template'), pon = (n, k, v) => { if (n.getAttribute(k) !== v) n.setAttribute(k, v); }, dice = decod(p.t);
+    t.innerHTML = p.h; if (b.innerHTML !== t.innerHTML) b.innerHTML = p.h;   // against what is there, not what was last written: a drawing changes it too
+    pon(b, 'title', dice); pon(b, 'aria-label', 'Fecha, aviso y para quién: ' + dice); pon(i, 'placeholder', lemaN(ven)); clasesN(ven);
   }
   const decod = t => { const e = document.createElement('i'); e.innerHTML = t; return e.textContent; };
   function camposNueva(ven) {                  // its day, its hour or whose, just chosen

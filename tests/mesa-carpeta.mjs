@@ -3,8 +3,8 @@
 // (D-276; antes, la copia de tools/publicar-mesa.sh, D-260), sin red:
 // MC1 lleva todo lo que piden index.html, el worker de las fotos (lo crea nube.js), el logo de la entrada y el monograma
 // MC2 y lo que piden movil.html y su manifiesto (D-269)
-// MC3 nada ajeno: solo las dos páginas, el manifiesto, los .js, kits/, las copias del portal y _headers; cada .js de la raíz
-//     lo pide una página (o es el worker)
+// MC3 nada ajeno: solo las dos páginas, el manifiesto, los .js, kits/, las copias del portal, _headers y el archivo de Apple (MC8);
+//     cada .js de la raíz lo pide una página (o es el worker)
 // MC4 sus cabeceras: la CSP del <meta> de index.html con el servidor del proyecto real (el de portal/config.js) en vez de
 //     https://*.supabase.co, más frame-ancestors (D-277, S5); la de movil.html, la de index.html; las de seguridad para todo, con la
 //     misma Permissions-Policy que el portal (S6); y ni mesa/_headers ni portal/_headers dejan ir a cualquier proyecto de Supabase
@@ -12,6 +12,11 @@
 // MC5 las copias de lo que comparte con el portal (supa.js y 5 de marca/) son iguales byte a byte a las de portal/
 // MC7 cada fallo se ve: falta el worker, un icono, algo de movil.html, entra algo ajeno, otra CSP en movil.html, una cabecera de
 //     menos, el comodín de Supabase en una de las dos, sin Permissions-Policy, una copia distinta
+// MC8 el archivo que lee Apple para que una publicación se abra en la app del iPhone (D-802): está, dice justo la app de Kevin y
+//     movil.html#pub/… (ni otra dirección ni otro permiso) y va como application/json, solo él, con las demás cabeceras como todo y
+//     sin caché larga. Sin él, el aviso del iPhone sale a Safari
+// MC9 cada fallo de MC8 se ve: sin el archivo, roto, otra app, toda la Mesa, con webcredentials, sin su tipo, el tipo para todo,
+//     con caché larga; y otra cosa en .well-known/ sigue siendo ajena (MC3)
 // ---- mesa-100 · lote 7 ---- la caché larga (D-721): lo pedido con ?v= se guarda un año en el navegador
 // JN1 _headers da `Cache-Control: public, max-age=31536000, immutable` justo a lo que se pide con ?v= (los .js de las dos páginas y el
 //     worker de nube.js) y a nada más: las páginas, el manifiesto, los iconos, los kits y las fuentes siguen como los da Pages
@@ -28,12 +33,16 @@ import { mkdtempSync, readFileSync, existsSync, rmSync, cpSync, readdirSync, sta
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MESA = join(RAIZ, 'mesa');
 // Lo que la Mesa comparte con el portal: portal/ manda; mesa/portal/ lleva una copia en las mismas rutas públicas.
 export const COMPARTIDOS = ['portal/supa.js', 'portal/marca/logo-ink.svg', 'portal/marca/logo-paper.svg', 'portal/marca/monograma.svg',
   'portal/marca/icono-32.png', 'portal/marca/icono-180.png'];
+// Lo que Apple tiene que leer, sin su «comment» (D-802): la app del iPhone (repo app-uribe) y qué direcciones le tocan.
+const APPLE = '.well-known/apple-app-site-association';
+const APPLE_DICE = { applinks: { details: [{ appIDs: ['S74344KBDK.studio.uribevisuals.app'], components: [{ '/': '/movil.html', '#': 'pub/*' }] }] } };
 const SEGURIDAD = ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer',
   'Strict-Transport-Security: max-age=31536000', 'X-Robots-Tag: noindex, nofollow'];
 
@@ -63,7 +72,7 @@ function revisar(d, p) {
   if (pideM.length < 12) mal.MC2.push('movil.html pide solo ' + pideM.length);
   for (const f of pideM) if (!existsSync(join(d, f))) mal.MC2.push('falta ' + f);
   const lista = todos(d), pedidos = new Set([...pide, ...pideM]);
-  const permitido = f => /^(index|movil)\.html$/.test(f) || f === 'movil.webmanifest' || f === '_headers' || COMPARTIDOS.includes(f)
+  const permitido = f => /^(index|movil)\.html$/.test(f) || f === 'movil.webmanifest' || f === '_headers' || f === APPLE || COMPARTIDOS.includes(f)
     || (/^[a-z-]+\.js$/.test(f) && pedidos.has(f)) || (/^kits\//.test(f) && !/\.md$/.test(f));
   for (const f of lista) if (!permitido(f)) mal.MC3.push('ajeno: ' + f);
   const cab = existsSync(join(d, '_headers')) ? leer(d, '_headers') : '', c = csp(html);
@@ -111,6 +120,20 @@ export function versiones(lee) {
   const nube = lee('nube.js') || '', fv = (/\bFOTOS_V = '([^']+)'/.exec(nube) || [])[1];
   if (fv && nube.includes("new Worker('nube-fotos.js?v=' + FOTOS_V)")) (v['nube-fotos.js'] ||= {})['FOTOS_V de nube.js'] = fv;
   return v;
+}
+// MC8 sobre una carpeta: una lista vacía es que está bien.
+function revisarApple(d) {
+  const mal = [], cab = existsSync(join(d, '_headers')) ? leer(d, '_headers') : '';
+  if (!existsSync(join(d, APPLE))) mal.push('falta ' + APPLE);
+  else {
+    let dice; try { dice = JSON.parse(leer(d, APPLE), (k, v) => k === 'comment' ? undefined : v); } catch { mal.push('no es JSON'); }
+    if (dice !== undefined && !isDeepStrictEqual(dice, APPLE_DICE)) mal.push('no dice justo la app del iPhone y movil.html#pub/*');
+  }
+  const { 'content-type': tipo, ...suyas } = cabeceras(cab, '/' + APPLE);
+  if (tipo !== 'application/json') mal.push('va como «' + (tipo || 'lo que diga Pages') + '» y no como application/json');
+  if (!isDeepStrictEqual(suyas, cabeceras(cab, '/'))) mal.push('sus demás cabeceras no son las de todo');
+  for (const f of ['', 'movil', ...todos(d)]) if (f !== '_headers' && f !== APPLE && cabeceras(cab, '/' + f)['content-type']) mal.push('/' + f + ' con un tipo puesto a mano');
+  return mal;
 }
 // JN1 y JN2 sobre una carpeta: una lista vacía es que está bien.
 function revisarCache(d) {
@@ -204,6 +227,25 @@ try {
   for (const [que, a, b] of [['otra dirección en el marco', 'frame-src https://personal.uribevisuals.studio blob:', 'frame-src https: blob:'], ['sin su frame-src', 'frame-src https://personal.uribevisuals.studio blob:; ', '']]) {
     const d = copia('marco-' + que.length); writeFileSync(join(d, 'index.html'), leer(d, 'index.html').replace(a, b)); ok(revisar(d, POR).MD51.length === 1, 'MD51 ' + que + ', lo dice');
   }
+
+  // MC8 y MC9
+  const ap = revisarApple(MESA);
+  ok(!ap.length, 'MC8 el archivo de Apple está, dice justo la app del iPhone y movil.html#pub/*, y va como application/json, sin caché larga', ap.slice(0, 4).join(', '));
+  const rotoApple = (que, dice, cambia) => { const d = copia('apple-' + que.replace(/\W/g, '-')); let r = null; try { cambia(d); r = revisarApple(d); } catch (e) { r = [String(e.message)]; } ok(r.includes(dice), 'MC9 ' + que + ', MC8 lo dice', r.slice(0, 3).join(', ')); };
+  const otroApple = f => d => { const j = JSON.parse(leer(d, APPLE)); f(j); writeFileSync(join(d, APPLE), JSON.stringify(j)); };
+  const otrasCab = (a, b) => d => { const t = leer(d, '_headers'); if (!a.test(t)) throw new Error('no hay nada que romper en _headers'); writeFileSync(join(d, '_headers'), t.replace(a, b)); };
+  const noJusto = 'no dice justo la app del iPhone y movil.html#pub/*', suTipo = /^(\/\.well-known\/apple-app-site-association\n)  Content-Type: application\/json\n/m;
+  rotoApple('sin el archivo', 'falta ' + APPLE, d => unlinkSync(join(d, APPLE)));
+  rotoApple('con el JSON roto', 'no es JSON', d => writeFileSync(join(d, APPLE), leer(d, APPLE).slice(0, -4)));
+  rotoApple('con un null', noJusto, d => writeFileSync(join(d, APPLE), 'null'));
+  rotoApple('con otra app', noJusto, otroApple(j => { j.applinks.details[0].appIDs = ['XXXXXXXXXX.otra.app']; }));
+  rotoApple('con toda la Mesa a la app', noJusto, otroApple(j => { j.applinks.details[0].components = [{ '/': '*' }]; }));
+  rotoApple('con webcredentials', noJusto, otroApple(j => { j.webcredentials = { apps: APPLE_DICE.applinks.details[0].appIDs }; }));
+  rotoApple('sin su tipo', 'va como «lo que diga Pages» y no como application/json', otrasCab(suTipo, ''));
+  rotoApple('con su tipo para todo', '/index.html con un tipo puesto a mano', otrasCab(/^\/\*\n/m, '/*\n  Content-Type: application/json\n'));
+  rotoApple('con caché larga', 'sus demás cabeceras no son las de todo', otrasCab(suTipo, '$&  Cache-Control: ' + LARGA + '\n'));
+  d = copia('well-known'); mkdirSync(join(d, '.well-known'), { recursive: true }); writeFileSync(join(d, '.well-known', 'security.txt'), 'x');
+  ok(revisar(d, POR).MC3.includes('ajeno: .well-known/security.txt'), 'MC9 otra cosa en .well-known/, MC3 lo dice');
 
   // ---- mesa-100 · lote 7 ----
   const c = revisarCache(MESA), base = baseGit();

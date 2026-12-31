@@ -90,6 +90,8 @@ Aquí, el mapa y las reglas.
   el comodín: las copias de prueba en 127.0.0.1 no tienen cabeceras y hablan con el proyecto de pruebas (con las dos políticas, el
   navegador aplica las dos). Si cambias la CSP, cámbiala en los tres sitios; `portal/_headers` tampoco lleva el comodín (MC4 lo
   comprueba). Si el proyecto real cambiara de dirección, cambia las dos `_headers`.
+- **El archivo de Apple (D-802):** `mesa/.well-known/apple-app-site-association` deja que `movil.html#pub/…` se abra en la app del iPhone; no se
+  quita ni se amplía (MC8). El iPhone lee la copia de Apple, que tarda en ponerse al día: se publica antes de instalar la app que lo necesite.
 - En cada publicación sube la versión: `M.version` en `mesa.js` y el `?v=` de `mesa.js` en
   `index.html` y en `movil.html`, los tres iguales. Si cambias `nube-fotos.js` (el worker de las fotos), sube `FOTOS_V` en `nube.js` y el `?v=` de
   `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `portada.js`, `buscador.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `video.js`, `finanzas.js`, `portal/supa.js` o `kits/motor.js`, sube también

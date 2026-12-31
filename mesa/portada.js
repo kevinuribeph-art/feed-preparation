@@ -136,7 +136,7 @@
   let G = null;
   function colocar() {
     if (!G) return; const n = G.o.ancla(), A = I().anchura; if (!n) return cerrar();
-    const r = n.getBoundingClientRect(), w = G.pop.offsetWidth, h = G.pop.offsetHeight, vw = D.documentElement.clientWidth, vh = window.innerHeight, m = 8, sobre = r.bottom + 6 + h > vh - m && r.top - 6 - h >= m;
+    const r = n.getBoundingClientRect(), w = G.pop.offsetWidth, h = G.pop.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8, sobre = r.bottom + 6 + h > vh - m && r.top - 6 - h >= m;
     G.pop.style.left = Math.round(Math.max(A.barra() + m, Math.min(r.right - w, vw - m - w))) + 'px';
     G.pop.style.top = Math.round(sobre ? r.top - 6 - h : r.bottom + 6) + 'px'; G.pop.classList.toggle('arriba', sobre);
   }
@@ -219,7 +219,7 @@
 #mesa .pt-h h2{flex:none;margin:0;font-size:16px;font-weight:800;line-height:1.3;letter-spacing:-.015em;color:var(--ink)}
 #mesa .pt-abre{margin:0;padding:0;border:0;background:none;font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;outline:none}
 #mesa .pt-r{min-width:0;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);white-space:nowrap}
-#mesa .pt-pil{margin:0;padding:3px 9px;border:0;border-radius:var(--r-pill);background:var(--acc);color:var(--on-acc);font:inherit;font-size:12px;font-weight:700;line-height:1.35;white-space:nowrap}
+#mesa .pt-pil{margin:0;padding:3px 9px;border:0;border-radius:var(--r-pill);background:var(--acc);color:var(--on-acc);font:inherit;font-size:12px;font-weight:800;line-height:1.35;white-space:nowrap}
 #mesa button.pt-pil{cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa button.pt-pil:hover{background:var(--acc-hover)}
 #mesa .pt-sel{display:inline-flex;align-items:center;gap:3px;margin:0 -6px 0 0;padding:3px 4px 3px 8px;border:0;border-radius:var(--r-pill);background:none;font:inherit;font-size:13px;color:var(--ink-2);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease)}
 #mesa .pt-sel svg{width:15px;height:15px;stroke-width:2;transition:rotate var(--d1) var(--ease)}
@@ -247,7 +247,7 @@
 #mesa .pt-voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #mesa .pt-f{display:flex;align-items:center;gap:10px;min-height:28px;margin:auto 0 -4px;font-size:14px;color:var(--ink)}
 #mesa .pt-fn{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;white-space:nowrap}#mesa .pt-fn>span{min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .pt-fn small{flex:none;font-size:12.5px;color:var(--mute)}#mesa .pt-fn .red{color:var(--red)}
-#mesa .pt-f>b{flex:none;font-weight:700;white-space:nowrap}
+#mesa .pt-f>b{flex:none;font-weight:800;white-space:nowrap}
 #mesa .pt-o{position:relative;flex:none;display:grid;place-items:center;width:19px;height:19px;margin:0;padding:0;border:1.6px solid var(--mute);border-radius:50%;background:none;color:transparent;cursor:pointer;transition:border-color var(--d1) var(--ease),color var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-o::before{content:'';position:absolute;inset:-8px}#mesa .pt-o svg{width:12px;height:12px;stroke-width:3}#mesa .pt-o:hover{border-color:var(--ok);color:var(--ok)}
 #mesa .pt-t .pt-no{margin:14px 0 0;font-size:13.5px;line-height:1.4;color:var(--ink-2)}

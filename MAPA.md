@@ -149,13 +149,17 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   acción al día una vez al mes. `tools/comparar-sitio.mjs`: la tabla de cómo sirve un sitio, comparar dos y las huellas de lo
   servido. Hasta el cambio de DNS (con Kevin), `clientes.` sigue apuntando a Pages; Pages sigue publicando el portal siempre.
 
-## El inicio (D-906 a D-913)
+## El inicio (D-906 a D-918)
 - **`portada.js`** (async, detrás de `personal.js`; solo en `index.html`): las cuatro tarjetas de arriba, Hoy, Falta programar, Esperando al
   cliente y Por cobrar. Se engancha con `EXT.portada = { html(R), avisos(f, R), clic(k, el, e), tras(enInicio), cerrar(), globo }`. `personal.js`
   pinta la fecha y el hueco de las cuatro (`cabeza`), así que nada se mueve al llegar; si no carga, lo dice (`.pt-mal`) y lo demás sale igual.
 - **Las cuentas,** puras y sin pantalla, en `MESA.portada._r`: `faltan(d, dias)`, `porHacer`, `salen`, `esperan`, `porCliente`, `retrasadas`, `deHoy`,
-  `deManana`, `de(q)` (Todo, Trabajo, Personal) y `cobros(l, hoy)`. `d` sale de `MESA.portada.datos()`. Cuentan sobre `R.entero()` de `calcular`: todo lo
-  que hay, sin periodo y con las tareas, aunque Avisos enseñe menos (D-908). `st.filtro` vale `'prog'` o `'esp'` (D-909).
+  `deManana`, `de(q)` (Todo, Trabajo, Personal) y `cobros(l, hoy)`. y de la ventana, `lunes(dia)`, `semana(d, lunes)` y `toca(x)`. `d` sale de `MESA.portada.datos()`. Cuentan sobre `R.entero()` de `calcular`: todo lo
+  que hay, sin periodo y con las tareas, aunque Avisos enseñe menos (D-908). `st.filtro` vale `'esp'` (D-909, D-916).
+- **La ventana encima (D-916):** `VENTANAS` de `portada.js`, una entrada por ventana: `{ nombre, de() (su tarjeta), html(R), clic(k, el, e), fotos(R) }`, con la
+  cabecera de `venCab(título, porHacer)`. `EXT.portada.venAbrir(k)` y `venCerrar()`; `personal.js` la pinta al final de la página con
+  `EXT.portada.ventana(R)`, así que un dato que llega la pone al día en su sitio. Lo suyo (`V`: semana, clientes, «Por hacer») vive solo mientras está
+  abierta. Es `position:absolute` dentro de `#mesa`, para no medir la barra de Finanzas dos veces. Qué falta, con palabras: `_falta` (D-918).
 - **El globo de un filtro:** `EXT.portada.globo.abrir({ de, ancla, nombre, opciones, valor, alMover, alCerrar })`, con la rueda de `rueda.js`, que
   desde D-913 carga también `index.html`. Cuelga de `#mesa` (`.pt-glo`), fuera de la página: un dato que llega la redibuja y él sigue abierto.
 - **Un clic:** `data-pp` con prefijo `pt-` va a `portada.js`. Cada uno nuevo, con su línea en la tabla de `solomira.js` (`ver` o `cambiar`).

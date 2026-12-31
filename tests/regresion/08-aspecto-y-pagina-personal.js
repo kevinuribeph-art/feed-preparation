@@ -1198,7 +1198,7 @@
   prueba('PP8', 'Paneles: al entrar, Tareas plegada y Clientes y Avisos abiertos; lo plegado sube a pestañas (Tareas, Clientes, Avisos) y lo abierto coge el ancho; solo Avisos en columnas; una cifra con Avisos plegado lo abre filtrado; «1 · 2» recordado (D-180; al día a propósito, D-758: sin el 5)', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
-      await tablero([pub(1, 'Foto', 12)]);
+      await tablero([pub(1, 'Foto', 12)]); await porAprobar(['r1'], 'pp8');
       await paginaAbierta();
       igual(qa('.pp-tabs .pp-plg').map(x => x.dataset.panel), ['tareas'], 'al entrar');
       ok(q('.pp-clientes') && q('.pp-rail .pp-avisos'), 'Clientes o Avisos plegados al entrar');
@@ -1207,7 +1207,7 @@
       await ppClic('.pp-tabs [data-p="clientes"]');
       ok(q('.pp-in').classList.contains('sin-rail') && Math.abs(q('.pp-clientes').getBoundingClientRect().width - q('.pp-top').getBoundingClientRect().width) < 2, 'Clientes no coge todo el ancho');
       await ppClic('.pp-clientes [data-pp="plegar"]');
-      await ppClic('.pt-t.abre');
+      await ppClic('.pt-t[data-t="esp"]');
       ok(q('.pp-rail .pp-avisos') && q('.pp-in').classList.contains('solo-rail'), 'la tarjeta no abre Avisos');
       igual(W.getComputedStyle(q('.pp-grupos')).columnWidth, '380px', 'solo Avisos no va en columnas');
       await ppClic('.pp-tabs [data-p="clientes"]');
@@ -1358,17 +1358,17 @@
   });
 
   prueba('PP17', 'Una tarjeta elegida que baja a 0 sigue pulsándose para quitar el filtro (D-180; al día a propósito, D-909: antes, una cifra)', async () => {
-    await tablero([pub(1, 'Foto', 12)]); await sinTareas();
+    await tablero([pub(1, 'Foto', 12)]); await porAprobar(['r1'], 'pp17'); await sinTareas();
     try {
       relojEn('2026-11-10T10:00:00+01:00'); await paginaAbierta();
-      await ppClic('.pt-t[data-t="prog"]');
-      igual([M.personal.estado().filtro, ppLineas('falta')], ['prog', ['r1']], 'no se eligió la tarjeta');
-      await porAprobar(['r1'], 'pp17'); M.setEstado('r1', 'aprobado'); M.setEstado('r1', 'programado'); await M.flush(); await M.personal.render();
-      ok(ptN('prog') === '0' && ptT('prog').classList.contains('on') && ptT('prog').dataset.pp, 'la tarjeta elegida en 0 no se puede pulsar');
-      igual([q('.pp-grupo'), q('.pp-orden').textContent], [null, 'Nada por programar'], 'Avisos no dice que no queda nada');
-      await ppClic('.pt-t[data-t="prog"]');
+      await ppClic('.pt-t[data-t="esp"]');
+      igual([M.personal.estado().filtro, ppLineas('espera')], ['esp', ['r1']], 'no se eligió la tarjeta');
+      M.setEstado('r1', 'aprobado'); await M.flush(); await M.personal.render();
+      ok(ptN('esp') === 'Nada' && ptT('esp').classList.contains('on') && ptT('esp').dataset.pp, 'la tarjeta elegida en 0 no se puede pulsar');
+      igual([q('.pp-grupo'), q('.pp-orden').textContent], [null, 'Nada por aprobar'], 'Avisos no dice que no queda nada');
+      await ppClic('.pt-t[data-t="esp"]');
       igual(M.personal.estado().filtro, null, 'el filtro no se quita');
-      ok(!ptT('prog').dataset.pp && !ptT('prog').querySelector('button'), 'en 0 y sin elegir se pulsa');
+      ok(!ptT('esp').dataset.pp && !ptT('esp').querySelector('button'), 'en 0 y sin elegir se pulsa');
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 

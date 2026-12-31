@@ -166,7 +166,9 @@ leer, y nadie puede recuperarla) y la entrada a la cuenta de Hetzner. Todo, en l
    la que nombra la última con la etiqueta `buena-mac`; y lo mismo con `restore <id> --target ~/Vuelta` en vez de `snapshots`.
 6. **A su sitio:** mueve cada carpeta con el Finder (⌘⇧. enseña las que empiezan por punto). `.env` y `.claude/` vuelven con el
    repositorio; comprueba `chmod 600 .env`, con las claves nuevas si las cambiaste.
-7. **Sigue por el guion 2** (la Mesa, los originales, `gh` y `fly`).
+7. **Sigue por el guion 2** (la Mesa, los originales, `gh` y `fly`). Los originales, del último «Exportar todo». Si la copia lleva también la
+   carpeta del navegador de la app de Claude, es el último recurso: va tal cual estaba esa noche, y volver a abrirla en otro Mac está
+   sin probar.
 8. **La copia de cada noche, otra vez:** `.claude/copia.json` es ya el de antes; cambia en él `llave` si se llama distinto, y
    `node tools/copia-fuera.mjs programar --si`, con Kevin delante: macOS pregunta si «node» puede leer Documentos (y el SSD), y hay que
    pulsar «Permitir». La orden espera a verla arrancar y manda un aviso de prueba.

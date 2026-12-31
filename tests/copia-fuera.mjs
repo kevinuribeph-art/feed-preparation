@@ -358,7 +358,7 @@ try {
     chmodSync(fs2[2], 0); r = real('copiar', '--si'); chmodSync(fs2[2], 0o644);
     ok(r.code === 1 && r.j.sin_leer.length === 1 && r.j.sin_leer[0] === fs2[2], 'CR8 un archivo que no se deja leer: a medias, y dice cuál', r.out);
     r = real('estado', '--todas'); const V3 = join(DIR, 'vuelta-real-3'), r2 = real('restaurar', V3, '--si');
-    ok(/A MEDIAS/.test(r.j.copias[0]) && !/A MEDIAS/.test(r.j.copias[1]) && r2.code === 0 && /a medias/.test(r2.j.traido.aviso) && existsSync(join(V3, fs2[2])), 'CR10 la de a medias se ve en el repositorio, y la vuelta trae la buena', r.out + r2.out);
+    ok(r.j.copias.map(x => /A MEDIAS/.test(x)).join() === 'true,true,false' && /* dos: lo intenta dos veces */ r2.code === 0 && /a medias/.test(r2.j.traido.aviso) && existsSync(join(V3, fs2[2])), 'CR10 la de a medias se ve en el repositorio, y la vuelta trae la buena', r.out + r2.out);
     // media vuelta: se quita un archivo y se estropea otro, con la marca de la vuelta sin acabar; la misma orden la completa
     const V4 = join(DIR, 'vuelta-real-4'), idb = (r.j.ultima_buena.match(/\(([0-9a-f]{8})/) || [])[1]; cpSync(V, V4, { recursive: true }); rmSync(join(V4, fs2[0])); writeFileSync(join(V4, fs2[1]), 'roto');
     const larga = JSON.parse(spawnSync(RV, ['snapshots', '--json', '--no-lock'], { encoding: 'utf8', env: { ...process.env, RESTIC_REPOSITORY: RL, RESTIC_PASSWORD: CLAVE, RESTIC_CACHE_DIR: join(DIR, 'cache-restic') } }).stdout).find(c => c.id.startsWith(idb));

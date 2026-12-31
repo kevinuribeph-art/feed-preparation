@@ -562,9 +562,9 @@
       malo('página · repaso sin cambios', await sustituye(() => M.personal.render()), 0);
       const nativos = sel => qa(sel).filter(n => n.matches('select, input[type="date"], input[type="time"]'));
       const ocultos = sel => nativos(sel).every(n => n.classList.contains('mx-nat') && n._mx && n._mx.isConnected && n.tabIndex === -1 && n.getAttribute('aria-hidden') === 'true' && n.getBoundingClientRect().width <= 1);
-      const nf = q('.pp [data-pp="nfecha"], .pp input[type="date"]'); if (nf) { nf.value = '2026-10-09'; nf.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(60); }
+
       q('[data-pp="plegar"][data-p="clientes"]').click(); await espera(60); q('[data-pp="plegar"][data-p="clientes"]').click(); await espera(400);
-      ok(nativos('.pp *').length && ocultos('.pp *'), 'tras dos redibujos, un desplegable o una fecha de la página se ve duplicado (sin mx-nat): ' + json(nativos('.pp *').map(n => [n.tagName, n.className, n.getBoundingClientRect().width])));
+      ok(ocultos('.pp *'), 'tras dos redibujos, un desplegable o una fecha de la página se ve duplicado (sin mx-nat): ' + json(nativos('.pp *').map(n => [n.tagName, n.className, n.getBoundingClientRect().width])));
       // a task's card: open, write, read
       P.abrirCard(tk.id); await espera(400);
       const card = q('.pp-card');

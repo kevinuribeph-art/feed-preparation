@@ -1303,14 +1303,12 @@
       await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
       await hasta(() => M.controles, 4000, 'controles.js');
       const inp = q('[data-pp="nueva"]'); inp.value = 'Con fecha';
-      q('[data-pp="nfecha"]').click(); await espera(60);
-      ok(M.controles.abierto() && M.controles.abierto().tipo === 'fecha', 'el icono no abre el calendario');
-      const dia = q('#mesa > .mx-pop.on .mx-d:not(.otro)'); ok(dia, 'no hay días en el calendario'); const v = dia.dataset.v;
+      await ntAbre();   // al día a propósito (D-956): su ventana, con el calendario; elegir el día no la cierra
+      const dia = ntPop().querySelector('[data-d]:not(.ot)'); ok(dia, 'no hay días en el calendario'); const v = dia.dataset.d;
       dia.click(); await espera(60);
       igual([M.personal.estado().nueva.fecha, q('[data-pp="nueva"]') === inp, inp.value], [v, true, 'Con fecha'], 'elegir el día redibujó la página o no quedó');
-      q('[data-pp="ncli"]').click(); await espera(60);
-      ok(dqPop() && dqPop().querySelector('.pp-dql') && !M.controles.abierto(), 'tras elegir el día, el icono de cliente no abre sus clientes');   // al día a propósito (D-871): su globo, no un desplegable
-      naTecla(D.activeElement, 'Escape'); ok(!dqPop(), 'Esc no lo cierra');
+      ok(ntPop() && ntRueda('q'), 'tras elegir el día, los clientes no siguen a la vista');
+      naTecla(D.activeElement, 'Escape'); ok(!ntPop(), 'Esc no lo cierra');
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
@@ -1334,13 +1332,12 @@
       const marca = q('.pp-top'); marca.dataset.prueba = '1';
       await M.personal.render();
       ok(q('.pp-top') === marca, 'el repaso redibujó la página sin cambios');
-      q('[data-pp="ncli"]').click(); await espera(60);
-      ok(dqPop(), 'no se abrieron sus clientes');   // al día a propósito (D-871): su globo, no un desplegable
+      await ntAbre();   // al día a propósito (D-956): su ventana sigue abierta mientras lo de detrás se pone al día
       await M.personal.tarea({ txt: 'Llega mientras se elige' });   // algo cambia
       await M.personal.render();
-      ok(dqPop(), 'el repaso cerró sus clientes');
-      D.body.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); D.body.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true })); await espera(80); ok(!dqPop(), 'un clic fuera no los cierra');   // se cierra con un clic: sin esperar al repaso siguiente
-      ok(qa('.pp-tk .pp-tt').some(t => t.textContent === 'Llega mientras se elige'), 'lo dejado para después no se dibujó al cerrarlos');
+      ok(ntPop(), 'el repaso cerró su ventana');
+      ok(qa('.pp-tk .pp-tt').some(t => t.textContent === 'Llega mientras se elige'), 'con la ventana abierta, lo de detrás no se puso al día');
+      D.body.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true })); D.body.dispatchEvent(new W.PointerEvent('pointerup', { bubbles: true })); await espera(80); ok(!ntPop(), 'un clic fuera no la cierra');
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
@@ -1895,27 +1892,13 @@
       return hasta(() => q('.mx-calpop'), 3000, 'el calendario de la fecha');
     };
     const cerrarCal = async () => { if (q('.mx-calpop')) { ppTecla('Escape'); await espera(250); } };
-    const calNueva = async () => { q('[data-pp="nfecha"]').click(); return hasta(() => q('.mx-calpop'), 3000, 'el calendario de «Nueva tarea»'); };   // su icono, como Kevin
     try {
       await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
       igual(M.personal.estado().nueva.fecha, '', 'una tarea nueva ya no empieza sin fecha');
-      let pop = await calNueva();
-      let sf = pop.querySelector('.mx-sinf');
-      ok(sf && sf.disabled && sf.textContent === 'Sin fecha', '«Sin fecha» no sale, o se pulsa sin fecha');
-      ok(pop.querySelector('.mx-cf').lastElementChild.textContent === 'Hoy', '«Hoy» no va a la derecha');
-      pop.querySelector('.mx-d:not(.otro):not(:disabled)').click(); await espera(80);
-      ok(/^\d{4}-\d{2}-\d{2}$/.test(M.personal.estado().nueva.fecha), 'no se puso un día');
-      pop = await calNueva(); sf = pop.querySelector('.mx-sinf');
-      ok(sf && !sf.disabled, '«Sin fecha» no se pulsa con fecha');
-      sf.click(); await espera(80);
-      igual(M.personal.estado().nueva.fecha, '', '«Sin fecha» no la quita');
-      ok(!q('.mx-calpop.on'), 'el calendario sigue abierto');
-      // borrar con el teclado sigue
-      pop = await calNueva(); pop.querySelector('.mx-d:not(.otro):not(:disabled)').click(); await espera(80);
-      const inp = M.controles.gemelo(q('.pp-nfecha')).querySelector('input'); inp.focus(); inp.value = '';
-      inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(80);
-      igual(M.personal.estado().nueva.fecha, '', 'borrar con el teclado no la quita');
-      await cerrarCal();
+      let sf, pop;   // al día a propósito (D-956): el calendario de su ventana, que sigue abierta
+      await ntAbre(); const sin = () => ntPop().querySelector('[data-n="sin"]'); igual([sqTxt(sin()), sqTxt(ntPop().querySelector('.pt-tcp').lastElementChild)], ['Sin fecha', 'Hoy'], 'su pie');
+      ntPop().querySelector('[data-d]:not(.ot)').click(); await espera(60); ok(/^\d{4}-\d{2}-\d{2}$/.test(M.personal.estado().nueva.fecha), 'no se puso un día');
+      sin().click(); await espera(60); igual([M.personal.estado().nueva.fecha, !!ntPop()], ['', true], '«Sin fecha» no la quita'); await ntCierra();
       // una tarea en edición (D-182)
       const t = await M.personal.tarea({ txt: 'Con fecha', fecha: '2026-10-08' }); await M.personal.render();
       ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(400);

@@ -367,7 +367,7 @@
   prueba('SF227', 'En el Mac, si el cliente elegido para una tarea nueva se borra antes de guardarla, nace sin él y lo dice, con las palabras de lo que trae Finanzas (D-888): desde la barra, con el icono o con la pregunta, de uno y de varios; desde la ventana de un día; si no falta nadie, si es personal o sin cliente, nada', async () => {
     await sqMac(async () => {
       const dice = () => (qa('.toasts .toast span').map(sqTxt).filter(x => /se ha creado sin/.test(x)).pop() || null), quita = () => qa('.toasts .toast').forEach(t => t.remove());
-      const crea = async (txt, fuera, sale, de, que) => { quita(); await tuFuera(fuera, async () => { sqIntro(txt); const t = await geTarea(txt); await espera(120); igual([dice(), await sqDe(t.id)], [sale, de], que); }); }, elige = async (...l) => { (q('.pp-nde') || q('.pp-nueva .pp-ib[data-pp="ncli"]')).click(); await dqMarca(...l); await dqPulsa('listo'); await espera(40); };
+      const crea = async (txt, fuera, sale, de, que) => { quita(); await tuFuera(fuera, async () => { sqIntro(txt); const t = await geTarea(txt); await espera(120); igual([dice(), await sqDe(t.id)], [sale, de], que); }); }, elige = async (...l) => { await ntQuien(...l); await ntCierra(); };
       await geNueva('2026-11-20', ''); await espera(60); await elige('sf-zeta'); await crea('SF227 uno', 'sf-zeta', 'La tarea se ha creado sin su cliente: ya no está en la Mesa.', ['', null, false], 'de uno');
       await elige(CLIENTE, 'sf-zeta'); await crea('SF227 dos', 'sf-zeta', 'La tarea se ha creado sin uno de sus clientes: ya no está en la Mesa.', [CLIENTE, null, false], 'de dos');
       await elige(CLIENTE); await crea('SF227 nadie falta', 'sf-zeta', null, [CLIENTE, null, false], 'no falta ninguno'); quita(); sqIntro('SF227 personal'); await dqPulsa('personal'); await geTarea('SF227 personal'); await espera(120); igual(dice(), null, 'personal');
@@ -622,18 +622,16 @@
     const VACIA = { fecha: '', hora: '', cliente: '', de: null, fotos: 0 };
     const nueva = () => { const { fecha, hora, cliente, de, fotos } = M.personal.estado().nueva; return { fecha, hora, cliente, de, fotos }; };
     const llena = async () => {                       // el día, con su icono, como PP13; lo demás, puesto
-      await hasta(() => M.controles, 8000, 'controles.js');
-      (await hasta(() => q('[data-pp="nfecha"]'), 3000, 'el icono de la fecha')).click();
-      const d = await hasta(() => q('.mx-calpop.on .mx-d:not(.otro):not(:disabled)'), 3000, 'un día en el calendario'), v = d.dataset.v; d.click();
+      await ntAbre(); const d = ntPop().querySelector('[data-d]:not(.ot)'), v = d.dataset.d; d.click();
       await hasta(() => nueva().fecha === v, 3000, 'el día elegido');
       const N = M.personal._p.st.nueva; N.hora = '10:30'; N.cliente = CLIENTE; N.fotos = ['f1']; await M.personal.render();
       igual(nueva(), { fecha: v, hora: '10:30', cliente: CLIENTE, de: [CLIENTE], fotos: 1 }, 'la prueba no llena «Nueva tarea»');
     };
     try {
       await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]'); await llena(); await sinTareas();
-      igual([nueva(), q('.pp-nfecha').value], [VACIA, ''], 'con la página abierta, algo se queda');
+      igual([nueva(), ntPill()[0]], [VACIA, 'Sin fecha'], 'con la página abierta, algo se queda');
       await llena(); paginaCerrada(); await sinTareas(); await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
-      igual([nueva(), q('.pp-nfecha').value], [VACIA, ''], 'tras cerrar la página, algo se queda');
+      igual([nueva(), ntPill()[0]], [VACIA, 'Sin fecha'], 'tras cerrar la página, algo se queda');
     } finally { M.controles.cerrar(); paginaCerrada(); await sinTareas(); }
   });
   // ---- /pa3-pp13 ----

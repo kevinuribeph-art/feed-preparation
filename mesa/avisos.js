@@ -3,12 +3,10 @@
 // D-856), varias a la vez, hasta seis. Solo se
 // dibuja y se llama: las reglas, los textos y los momentos son del núcleo (M.avisos, mesa.js). El aviso llega solo al iPhone.
 // Se carga en async: sin él, la fila no sale (quien la pone pregunta por M.avisosUI).
-// 1.2 (D-588): la campana de algo que aún no existe (el campo «Nueva tarea» del Mac): el mismo globo, que devuelve lo elegido a
-// quien la pone sin escribir nada; quien la pone lo guarda al crear la cosa. Sin elegir, lo de su tipo, en gris.
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M.avisos) return;
-  const VERSION = '1.8';   // 1.8: several «Personalizado» of one thing, each in its row, and none lost (D-859). 1.7: a task's «A su hora» («Ese día» without one), from the core with the rest of the options; six at most, as the iPhone (D-856, D-857). 1.6: colocar, for when Finanzas' bar folds (D-817). 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
+  const VERSION = '1.9';   // 1.9: without the bell of a task not made yet (D-958). 1.8: several «Personalizado» of one thing, each in its row, and none lost (D-859). 1.7: a task's «A su hora» («Ese día» without one), from the core with the rest of the options; six at most, as the iPhone (D-856, D-857). 1.6: colocar, for when Finanzas' bar folds (D-817). 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
   const A = () => M.avisos;
   const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'las facturas' };   // as the iPhone's pages (D-646)
   const opc = g => A().opciones(g.tipo, g.l), MAX = 6;   // what its kind offers, and how many at once (the core refuses more: M.avisos.cosa)
@@ -35,10 +33,7 @@
     const t = A().ajustes().tipos[tipo]; return t && t.on && t.cuando.length ? A().corto(t.cuando, fecha) : 'Sin aviso';
   }
   const valor = (ref, tipo, fecha) => valorP(A().propio(ref), tipo, ref, fecha), corto = (ref, tipo, fecha) => cortoP(A().propio(ref), tipo, ref, fecha);
-  // a bell of something not made yet (D-588): what its host keeps, by its name ({lista: () => its own list or nothing, poner: l => …})
-  const ELIGE = new Map();
-  const elige = b => (b && b.dataset.avElegir ? ELIGE.get(b.dataset.avElegir) || null : null);
-  const propioDe = b => { const e = elige(b); if (!b.dataset.avElegir) return A().propio(b.dataset.avRef); const l = e && e.lista(); return Array.isArray(l) ? l : null; };
+  const propioDe = b => A().propio(b.dataset.avRef);
   const texto = b => b.classList.contains('av-chip') ? cortoP(propioDe(b), b.dataset.avTipo, b.dataset.avRef, b.dataset.avFecha) : valorP(propioDe(b), b.dataset.avTipo, b.dataset.avRef, b.dataset.avFecha);
   // the row, for a host to put under its date (its text stays up to date by itself)
   function fila(ref, tipo, fecha, o = {}) {
@@ -48,19 +43,10 @@
     return `<button type="button" class="av-fila${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog"${tit}>`
       + `<span class="av-k">Aviso</span><span class="av-v">${esc(v)}</span></button>`;
   }
-  // the bell of something not made yet (D-588): the chip, with what its host keeps by the name n (o.lista, o.poner); o.attrs, more of
-  // its host's; its date, to say when each would arrive
-  function campana(n, tipo, fecha, o = {}) {
-    if (!n || !TIPO[tipo] || !fecha || A().paso(fecha) || typeof o.lista !== 'function' || typeof o.poner !== 'function') return '';
-    ELIGE.set(n, { lista: o.lista, poner: o.poner });
-    const l = o.lista(), p = Array.isArray(l) ? l : null, v = valorP(p, tipo, null, fecha);
-    return `<button type="button" class="av-fila av-chip av-elige${p ? '' : ' av-de-tipo'}${o.cls ? ' ' + esc(o.cls) : ''}" data-av-elegir="${esc(n)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha)}"${o.attrs ? ' ' + o.attrs : ''} aria-haspopup="dialog" aria-label="${esc('Aviso: ' + v)}" title="${esc('Aviso: ' + v)}">${CAMPANA}<span class="av-v">${esc(cortoP(p, tipo, null, fecha))}</span></button>`;
-  }
   function alDia() { if (G && !(G.de && G.de.isConnected)) salir();   // what it hung from was drawn again (B6): closes keeping what changed (segunda ronda, B6)
-    document.querySelectorAll('#mesa .av-fila[data-av-ref], #mesa .av-fila[data-av-elegir]').forEach(b => {
+    document.querySelectorAll('#mesa .av-fila[data-av-ref]').forEach(b => {
       const p = propioDe(b), v = b.querySelector('.av-v'), t = texto(b), w = 'Aviso: ' + valorP(p, b.dataset.avTipo, b.dataset.avRef, b.dataset.avFecha);
       if (v && v.textContent !== t) v.textContent = t; if (b.title !== w) b.title = w; if (b.hasAttribute('aria-label') && b.getAttribute('aria-label') !== w) b.setAttribute('aria-label', w);
-      if (b.dataset.avElegir) b.classList.toggle('av-de-tipo', !p);
     }); }
   document.addEventListener('mesa-avisos', alDia);
 
@@ -122,7 +108,7 @@
     const ref = b.dataset.avRef || null, tipo = b.dataset.avTipo, p = propioDe(b);
     const pop = document.createElement('div'); pop.className = 'av-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Aviso');
     raiz().append(pop);
-    G = { pop, de: b, ref, elige: elige(b), tipo, fecha: b.dataset.avFecha || '', propio: !!p, l: (p || []).filter(c => typeof c === 'string'), pz: pzDe(p), otros: otrosDe(p), arriba: null };
+    G = { pop, de: b, ref, tipo, fecha: b.dataset.avFecha || '', propio: !!p, l: (p || []).filter(c => typeof c === 'string'), pz: pzDe(p), otros: otrosDe(p), arriba: null };
     G.l0 = JSON.stringify(lista(G));   // what it had: unchanged, nothing is written
     dibujar(); requestAnimationFrame(() => pop.classList.add('on'));
     document.addEventListener('pointerdown', fuera, true); document.addEventListener('keydown', tecla, true); document.addEventListener('focusin', foco, true);
@@ -168,13 +154,12 @@
     if (!g) return;
     const l = lista(g);
     if (JSON.stringify(l) === g.l0) { if (G === g) cerrar(volver); return; }
-    if (g.elige) { if (G === g) cerrar(volver); g.elige.poner(l); alDia(); return; }   // nothing made yet: what was chosen goes back to its host, nothing is written (D-588)
     const r = await A().cosa(g.ref, l);
     if (!r || !r.ok) { if (M._in && M._in.toast) M._in.toast(r && r.error === 'sin turno' ? 'La Mesa está abierta en otro sitio: el aviso no se guardó.' : 'No se pudo guardar el aviso.', { error: true }); return; }
     if (G === g) cerrar(volver); alDia();
   }
   // caught first and kept: the host under it (a task's card writes with a click, D-209) never sees it
-  const deFila = e => e.target && e.target.closest && e.target.closest('#mesa .av-fila[data-av-ref], #mesa .av-fila[data-av-elegir]');
+  const deFila = e => e.target && e.target.closest && e.target.closest('#mesa .av-fila[data-av-ref]');
   ['pointerdown', 'mousedown'].forEach(t => document.addEventListener(t, e => { if (deFila(e)) e.stopPropagation(); }, true));
   document.addEventListener('click', e => { const b = deFila(e); if (!b) return; e.preventDefault(); e.stopPropagation(); if (G && G.de === b) salir(); else abrir(b); }, true);   // its own row again: closes keeping what changed (M6)
 
@@ -184,7 +169,7 @@
 #mesa .av-fila .av-k{flex:none;color:var(--mute)}#mesa .av-fila .av-v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mesa :where(.av-fila.av-chip){width:auto;max-width:260px;margin:0;align-items:center;gap:6px}#mesa .av-fila.av-chip .av-ic{flex:none;width:14px;height:14px;color:var(--mute)}
 #mesa .pp-cm :where(.av-chip){min-height:28px;margin-left:-8px;font-size:inherit}
-#mesa .av-fila.av-elige{color:var(--acc-ink)}#mesa .av-fila.av-elige .av-ic{color:currentColor}#mesa .av-fila.av-elige.av-de-tipo{color:var(--mute)}   /* a bell of something not made yet: its own, in accent; its kind's, in grey (D-588, as the iPhone's, D-581) */#mesa .pp-cm+.pp-cm:has(>.av-fila){margin-top:4px}`   /* the text in line with its column (revisión estética, B1) */ + `
+#mesa .pp-cm+.pp-cm:has(>.av-fila){margin-top:4px}`   /* the text in line with its column (revisión estética, B1) */ + `
 #mesa .av-pop{position:fixed;z-index:85;box-sizing:border-box;width:300px;max-width:calc((100vw - var(--md-barra, 0px)) - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:12px;background:var(--panel-2);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font:13px/1.35 var(--font);opacity:0;transition:opacity var(--d2) var(--ease)}
 #mesa .av-pop.on{opacity:1}
 #mesa .av-pop .av-h{margin:0 0 8px;font-size:15px;font-weight:800;letter-spacing:-.02em}
@@ -206,7 +191,7 @@
 #mesa .av-pop .av-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}#mesa .av-pop .av-sol{color:var(--mute);font-size:12px}
 @media (prefers-reduced-motion:reduce){#mesa .av-pop{transition:none}}`;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  M.avisosUI = { version: VERSION, fila, valor, campana, alDia, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G, colocar: () => colocar() };   // alDia: the core asks for it when a post changes under its row (revisión funcional, M3)
+  M.avisosUI = { version: VERSION, fila, valor, alDia, abrir: b => abrir(b), cerrar: () => cerrar(false), abierto: () => !!G, colocar: () => colocar() };   // alDia: the core asks for it when a post changes under its row (revisión funcional, M3)
   alDia();
   (window.MESA_CARGA = window.MESA_CARGA || {}).avisos = 'ok';   // D-115 (B2)
 })();

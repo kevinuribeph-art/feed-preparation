@@ -1,4 +1,4 @@
-// finanzas.js · 1.1 · Finanzas y Personal dentro de la Mesa (encargo «Mesa dentro», lotes 5 y 6: D-816 a D-822, D-826 y D-827). Solo en el Mac
+// finanzas.js · 1.3 · Finanzas y Personal dentro de la Mesa (encargo «Mesa dentro», lotes 5 y 6: D-816 a D-822, D-826 y D-827; `sabe` e `ir`, D-912). Solo en el Mac
 // (index.html) y solo para Kevin: el servidor tiene que decir que esta cuenta es la suya. Un empleado, ni marco ni petición.
 // Se carga en async y empieza cuando la Mesa ha terminado de abrir: la Mesa nunca lo espera.
 //
@@ -6,11 +6,13 @@
 // (MESA._in.anchura.poner) y, al ir a una parte de Finanzas, se esconde sin recargarse. Las dos se hablan con postMessage, cada una con
 // el origen exacto de la otra, y nunca va un dato: ni en un mensaje, ni en la dirección, ni en la consola.
 //   Finanzas → Mesa  {fp: 1, que: 'lista' | 'ancho', ancho} · {que: 'delante', quien} · {que: 'nombre', texto, y} · {que: 'sin-subir', hay}
+//                    {que: 'sabe', cosas}, detrás de cada «lista»: qué se le puede pedir. Vale hasta la «lista» siguiente
 //   Mesa → Finanzas  {mesa: 1, que: 'delante', quien}, a cada «lista» y cuando la Mesa cambia sola quién va delante
+//                    {que: 'sabe', cosas}, al recibir «lista»: qué quiere recibir la Mesa (hoy, nada) · {que: 'ir', parte: 'ingresos'}
 // Si Finanzas no contesta, la Mesa queda como siempre, a todo el ancho, y se intenta la próxima vez que se abra.
 (function () {
   'use strict';
-  const VERSION = '1.2';
+  const VERSION = '1.3';
   const M = window.MESA, D = document, R = D.documentElement;
   if (!M || R.hasAttribute('data-movil')) return;
   const I = () => M._in || {}, raiz = () => (I().root ? I().root() : null);
@@ -24,10 +26,15 @@
   }
 
   // `lista`, Finanzas ha contestado y su barra está puesta; `ancho`, el último que dijo; `delante`, quién va delante; `vc`, hay una «Vista
-  // cliente» puesta; `foco`, lo que tenía el foco en la Mesa cuando se fue al marco
-  const st = { marco: null, de: null, quien: null, lista: false, ancho: 0, delante: 'mesa', sinSubir: false, vc: false, foco: null };
+  // cliente» puesta; `foco`, lo que tenía el foco en la Mesa cuando se fue al marco; `sabe`, lo que Finanzas dijo que se le puede pedir
+  const st = { marco: null, de: null, quien: null, lista: false, ancho: 0, delante: 'mesa', sinSubir: false, vc: false, foco: null, sabe: [] };
   const enFinanzas = () => st.lista && st.delante === 'finanzas' && !st.vc;
-  const di = quien => { if (st.marco && st.marco.contentWindow) st.marco.contentWindow.postMessage({ mesa: 1, que: 'delante', quien }, st.de); };
+  const manda = o => { if (st.marco && st.marco.contentWindow) st.marco.contentWindow.postMessage({ mesa: 1, ...o }, st.de); }, di = quien => manda({ que: 'delante', quien });
+  // Qué se le puede pedir a Finanzas (D-912): lo que ella dijo y, además, con su barra puesta: sin barra no puede ponerse delante. Cada vez
+  // que cambia, «mesa-finanzas»: la tarjeta «Por cobrar» se abre, o deja de abrirse
+  const PARTES = ['ingresos', 'nuevo'], sabe = c => st.lista && st.ancho > 0 && !st.vc && st.sabe.includes(c);
+  let dicho = '';
+  const avisa = () => { const y = PARTES.filter(sabe).join(); if (y !== dicho) { dicho = y; D.dispatchEvent(new Event('mesa-finanzas')); } };
 
   const CSS = `#fin-marco{position:fixed;inset:0;width:100%;height:100%;border:0;visibility:hidden}
 html.fin-barra #fin-marco,html.fin-delante #fin-marco{visibility:visible}
@@ -136,7 +143,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
     const v = vista(); if (v === st.vc || !st.marco) return; st.vc = v; nombre('');
     if (v && st.delante === 'finanzas') st.delante = 'mesa';
     if (st.lista) di(st.delante);   // también al quitarla: con dos «atrás» seguidos Finanzas podía creer que iba ella
-    poner(); if (!enFinanzas()) aLaMesa();
+    poner(); if (!enFinanzas()) aLaMesa(); avisa();
   }
   const ojos = new MutationObserver(mirar);
 
@@ -150,14 +157,15 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   function oir(e) {
     const m = st.marco, d = e.data; if (!m || e.source !== m.contentWindow || e.origin !== st.de || !d || d.fp !== 1) return;
     if (d.que === 'lista') {
+      st.sabe = [];
       if (falta) { falta = false; clearTimeout(tl); } else oida = true; saludo = suya();
       const vuelve = st.lista; st.lista = true; st.ancho = px(d.ancho); st.sinSubir = false; nombre('');
       if (!st.ancho) st.delante = 'mesa';
-      di(st.delante); if (vuelve) poner(); if (enFinanzas() || !vuelve) cambiar(st.delante);
+      di(st.delante); manda({ que: 'sabe', cosas: [] }); if (vuelve) poner(); if (enFinanzas() || !vuelve) cambiar(st.delante);
     } else if (d.que === 'ancho') {
       // Al imprimir la página desde el menú del navegador, en Safari Finanzas se mide en la hoja, dice 0 y en el acto lo de antes: si aquí cabe su barra, no se le hace caso (D-827)
       const a = px(d.ancho); if (!a && cabe()) return; st.ancho = a; nombre('');
-      if (!st.ancho && st.delante === 'finanzas') { di('mesa'); cambiar('mesa'); ultNo = performance.now(); return; }   // sin barra no hay cómo volver: se pone la Mesa delante. Con algo abierto, Finanzas contesta que sigue ella
+      if (!st.ancho && st.delante === 'finanzas') { di('mesa'); cambiar('mesa'); ultNo = performance.now(); avisa(); return; }   // sin barra no hay cómo volver: se pone la Mesa delante. Con algo abierto, Finanzas contesta que sigue ella
       poner(); if (!enFinanzas()) aLaMesa();
     } else if (d.que === 'delante' && (d.quien === 'mesa' || d.quien === 'finanzas')) {
       // «atrás» con la «Vista cliente» puesta, o en una ventana sin sitio para la barra: saldría Finanzas sin forma de volver
@@ -165,6 +173,8 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
       cambiar(d.quien);
     } else if (d.que === 'nombre') nombre(d.texto, d.y);
     else if (d.que === 'sin-subir') st.sinSubir = d.hay === true;
+    else if (d.que === 'sabe') st.sabe = st.lista && Array.isArray(d.cosas) ? PARTES.filter(c => d.cosas.includes(c)) : [];
+    avisa();
   }
   window.addEventListener('message', oir);
 
@@ -179,7 +189,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   const SAFARI = 'GestureEvent' in window, suya = () => { try { return st.marco.contentWindow.postMessage; } catch (e) { return null; } };
   let oida = false, falta = false, tl = 0, ESPERA = 6000, saludo = null, safari = SAFARI;
   function cargado() { if (oida) { oida = false; return; } if (safari && st.lista && saludo && suya() === saludo) return; falta = true; clearTimeout(tl); tl = setTimeout(sinBarra, ESPERA); }
-  function sinBarra() { if (!st.lista) return; st.lista = st.sinSubir = false; st.delante = 'mesa'; nombre(''); poner(); aLaMesa(); }
+  function sinBarra() { if (!st.lista) return; st.lista = st.sinSubir = false; st.sabe = []; st.delante = 'mesa'; nombre(''); poner(); aLaMesa(); avisa(); }
 
   // ---------- poner el marco y quitarlo ----------
   let src = null;   // las pruebas
@@ -193,8 +203,8 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   }
   function quitar() {
     n++; clearTimeout(t); clearTimeout(tl); clearTimeout(vacia); ojos.disconnect(); const m = st.marco; if (!m) return;
-    const era = D.activeElement === m; Object.assign(st, { lista: false, ancho: 0, delante: 'mesa', sinSubir: false }); nombre(''); boton = arrastra = false; poner();
-    m.remove(); Object.assign(st, { marco: null, de: null, quien: null, vc: false, foco: null }); oida = falta = false; saludo = null; if (era) window.focus();
+    const era = D.activeElement === m; Object.assign(st, { lista: false, ancho: 0, delante: 'mesa', sinSubir: false, sabe: [] }); nombre(''); boton = arrastra = false; poner();
+    m.remove(); Object.assign(st, { marco: null, de: null, quien: null, vc: false, foco: null }); oida = falta = false; saludo = null; if (era) window.focus(); avisa();
   }
 
   // Solo Kevin: lo dice el servidor. Sin red o sin sesión todavía no se sabe, y «no lo sé» no es «no»: se vuelve a preguntar. `no`, la
@@ -219,7 +229,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   const alAbrir = () => { abierta = true; setTimeout(empezar, 0); };
   if (window.MESA_ABIERTA) alAbrir(); else D.addEventListener('mesa-abierta', alAbrir, { once: true });
 
-  if (M._in) M._in.finanzas = { version: VERSION, mirar, alVolver, estado: () => ({ marco: !!st.marco, lista: st.lista, ancho: st.ancho, delante: st.delante, vista: st.vc, sinSubir: st.sinSubir }) };
+  if (M._in) M._in.finanzas = { version: VERSION, mirar, alVolver, sabe, ir: parte => { if (!sabe(parte)) return false; manda({ que: 'ir', parte }); return true; }, estado: () => ({ marco: !!st.marco, lista: st.lista, ancho: st.ancho, delante: st.delante, vista: st.vc, sinSubir: st.sinSubir }) };
   if (M._test) M._test.finanzas = { empezar: o => { src = (o && o.src) || null; if (o && o.espera) ESPERA = o.espera; safari = o && typeof o.safari === 'boolean' ? o.safari : SAFARI; no = null; veces = 0; abierta = true; return empezar(); }, quitar: () => { quitar(); src = null; ESPERA = 6000; safari = SAFARI; no = null; }, marco: () => st.marco, foco: () => st.foco };
   (window.MESA_CARGA = window.MESA_CARGA || {}).finanzas = 'ok';   // D-115
 })();

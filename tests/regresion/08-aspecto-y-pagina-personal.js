@@ -937,7 +937,7 @@
   // =====================================================================================================
   async function paginaAbierta() {
     await hasta(() => M.personal, 8000, 'personal.js');
-    try { for (const k of ['mesa-pp-tareas', 'mesa-pp-cvista', 'mesa-pp-esp', 'mesa-pp-camp', 'mesa-pp-cest']) W.sessionStorage.removeItem(k); } catch (e) { /* */ }   // and no campaign's (D-392)   // each opening as a new tab's: Tareas folded (D-225), «Mensuales», no sporadic page (D-377)
+    try { for (const k of ['mesa-pp-tareas', 'mesa-pp-cvista', 'mesa-pp-esp', 'mesa-pp-camp', 'mesa-pp-cfil']) W.sessionStorage.removeItem(k); W.localStorage.removeItem('mesa-pp-clifila'); const p = M.personal._p; p.st.cf = { ...p.CF0 }; p.st.fila = 1; } catch (e) { /* */ }   // and no campaign's (D-392)   // each opening as a new tab's: Tareas folded (D-225), «Mensuales», no sporadic page (D-377)
     ok(M.personal.abrir() !== false || M.personal.abierta(), 'no se abrió la página personal');
     await M.personal.render(); await espera(30);
   }

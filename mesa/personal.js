@@ -3023,7 +3023,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     cerrada: () => { cerradaT = Date.now(); },   // a window just opened or closed: the second click of a double one does nothing (portada.js)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
     ve, desde, marcaDe, cobrar, corto,   // the four cards (portada.js)
-    salirDQ, EXT, TK, I, esc, ICO, st, filaHTML, filaVoz, tarjetaCSS, cliTodos, pasaCF, cfPon, cfN, CF0, porUrgencia, avatar, avatarN, cliDe, clis, ponerDe, esPersonal, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, PERS, diaHora, tramo, tramoCli, ultDia, enTramo, marcaT, grupoT, moverInicio, finOk, finNuevo, finHTML, rangoT, conFin, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
+    salirDQ, EXT, TK, I, esc, ICO, st, filaHTML, filaVoz, tarjetaCSS, cliTodos, pasaCF, cfPon, cfN, cfLeer, CF0, porUrgencia, avatar, avatarN, cliDe, clis, ponerDe, esPersonal, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, PERS, diaHora, tramo, tramoCli, ultDia, enTramo, marcaT, grupoT, moverInicio, finOk, finNuevo, finHTML, rangoT, conFin, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
     entregar, entregaMarcar, senVale, senDe, senAjusta, senPuede, SEN_ANTES, espGrupos, espFicha, espCabHTML, espCajasHTML, espVoz, espQueda, espQuieta: id => ESQ.has(id),   // the delivery of a session (D-782) and the sporadic clients' cards (D-786)
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
     hacerCamp, abrirCamp, salirCamp, vcPoner, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)
@@ -3191,7 +3191,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   #mesa .una .clf{grid-template-columns:192px minmax(0,1fr) 108px;gap:18px;min-height:92px;box-sizing:border-box;padding-block:8px}
   #mesa .una .clf-m{grid-column:2;grid-row:1}#mesa .una .clf-c{grid-column:3;justify-self:end;max-width:none}
   #mesa .una .clf-d i{height:20px;border-radius:5px}#mesa .una .clf-d span{display:none}
-  #mesa .una>.pp-phr{display:grid;grid-template-columns:192px minmax(0,1fr) 108px;gap:18px;padding:0 6px 0 0}#mesa .una .pp-phl{flex-wrap:nowrap;gap:6px}#mesa .una .pp-pfn{grid-column:3;justify-self:end}#mesa .una .clf-f i{display:none}
+  #mesa .una>.pp-phr{display:grid;grid-template-columns:198px minmax(0,1fr) 108px;gap:18px;padding:0 6px 0 0}#mesa .una .pp-phl{flex-wrap:nowrap;gap:6px}#mesa .una .pp-pfn{grid-column:3;justify-self:end}#mesa .una .clf-f i{display:none}
   #mesa .una .clf-cab{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:12.5px;white-space:nowrap;text-align:center;color:var(--mute-p)}#mesa .clf-cab b{font-weight:600;color:var(--ink-2)}#mesa .clf-cab .hoy,#mesa .clf-cab .hoy b{color:var(--acc-ink-p)}#mesa .clf-cab .hoy{font-weight:600}
 }
 /* a sporadic client's card (D-786): two to a row while each has 320 px, as in the phone; one to a row, lying down from 900 */

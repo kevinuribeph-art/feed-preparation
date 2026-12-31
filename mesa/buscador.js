@@ -219,7 +219,7 @@
     if (B.pie !== pie) q$('.bu-p').innerHTML = B.pie = pie;
     if (!ver || !f) return; const a = f.offsetTop, z = a + f.offsetHeight; if (!B.i) l.scrollTop = 0; else if (a < l.scrollTop + 34) l.scrollTop = a - 34; else if (z > l.scrollTop + l.clientHeight - 8) l.scrollTop = z - l.clientHeight + 8;
   }
-  function mueve(n) { if (!B.F.length) return; B.tocada = true; B.i = (B.i + n + B.F.length) % B.F.length; marca(true); }
+  function mueve(n) { if (!B.F.length) return; B.tocada = true; tHaz = -1e9; B.i = (B.i + n + B.F.length) % B.F.length; marca(true); }
   function tipo(k) { B.tp = k; B.tocada = false; q$('.bu-t').innerHTML = tiposHTML(); repinta(false); const b = q$('.bu-b[aria-pressed="true"]'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); campo().focus({ preventScroll: true }); }
 
   // ---------- abrirlo ----------
@@ -279,8 +279,8 @@
   function clic(e) {
     e.stopPropagation(); if (!B || !B.ab) return; const b = e.target.closest('[data-bu]'), k = b && b.dataset.bu; if (!k || k === 'campo') return;
     if (e.detail && Date.now() - B.en < P().DBL) return;   // el segundo clic de uno doble, en la lupa: cae en lo que acaba de salir debajo
-    if (k === 'tipo') return tipo(b.dataset.t); const f = e.target.closest('.bu-f'), y = f && B.F[+f.dataset.n];
-    if (k === 'marcar') { if (e.detail > 1) return; B.i = +f.dataset.n; B.tocada = true; marca(false); haz(y); return; }
+    if (k === 'tipo') return tipo(b.dataset.t); if (e.detail > 1) return; const f = e.target.closest('.bu-f'), y = f && B.F[+f.dataset.n];
+    if (k === 'marcar') { B.i = +f.dataset.n; B.tocada = true; marca(false); haz(y); return; }
     if (e.detail) E().tapa(); if (k === 'cerrar') cerrar(); else abre(y);
   }
   // el ratón marca la fila solo si se mueve él: al desplazar con las flechas, la que pasa por debajo no
@@ -295,8 +295,8 @@
     if (k === 'Escape') { hago(); cerrar(); return true; }
     if (k === 'Tab') { const l = [...B.el.querySelectorAll('input, button:not([tabindex="-1"])'), ...I().root().querySelectorAll('.toasts button')].filter(n => n.getClientRects().length), i = l.indexOf(t); hago(); l[i < 0 ? 0 : (i + (e.shiftKey ? l.length - 1 : 1)) % l.length].focus(); return true; }   // no sale de aquí; el «Deshacer» de abajo, también
     if ((k === 'ArrowDown' || k === 'ArrowUp') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { hago(); mueve(k === 'ArrowDown' ? 1 : -1); return true; }
-    if (!en) return true;
-    if (k === 'Enter') { hago(); if (e.repeat || e.metaKey || e.ctrlKey || e.shiftKey) return true; const y = B.F[B.i]; if (e.altKey) haz(y); else abre(y); return true; }
+    if (!en) { if (k === 'Enter' && !B.el.contains(t)) tHaz = performance.now(); return true; }   // «Deshacer» con el teclado: el cursor vuelve al campo, y un segundo Intro abriría la fila
+    if (k === 'Enter') { hago(); if (e.repeat || e.metaKey || e.ctrlKey || e.shiftKey) return true; const y = B.F[B.i]; if (e.altKey) haz(y); else if (performance.now() - tHaz > 450) abre(y); return true; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || t.selectionStart !== t.selectionEnd) return true;
     if ((k === 'ArrowRight' && t.selectionEnd === t.value.length) || (k === 'ArrowLeft' && !t.selectionStart)) { hago(); const i = TIPOS.findIndex(x => x[0] === B.tp), n = TIPOS.length; tipo(TIPOS[(i + (k === 'ArrowRight' ? 1 : n - 1)) % n][0]); }
     return true;

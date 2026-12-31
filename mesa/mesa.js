@@ -7317,7 +7317,7 @@ ${TK_FUENTES}
     const span = document.createElement('span'); span.textContent = msg; t.append(span);
     if (opt && opt.action) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = opt.action;
-      b.addEventListener('click', () => { t.remove(); opt.onAction(); });
+      b.addEventListener('click', e => { if (e.detail > 1) return; t.remove(); opt.onAction(); });   // the second of a double click falls on the notice that comes down to its place (D-985)
       if (opt.ver) b.dataset.toast = 'ver';   // it only shows (the review's «Ver», D-572): a window that looks lets it through (solomira.js)
       t.append(b);
     } else if (opt && opt.fija) {   // it stays until closed (the editor's changes lost on losing the turn, D-559)

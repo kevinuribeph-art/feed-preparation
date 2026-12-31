@@ -5,7 +5,7 @@
 (function webBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.31';   // 1.31: a task of several clients goes to the web of each sporadic one, without the others' names (D-834). 1.30: dueno(), whether this account is Kevin's (D-816). 1.28: without an invoice's PDF in this browser, «Enviar» stops and says which (D-691); 1.27: what Kevin writes to the client passes the rule of other clients' names before it goes (mensajeMal; D-623); 1.26: a reel's video goes with its post, in every row (null if none, or once its month is no longer kept); it enters the approved version as a photo, only when the reel has one, so the others keep their print (D-602). 1.25: a sporadic client's task of several days sends its last day, `fin`, only when it has one; every row sent carries it (null if none) (D-593). 1.24: «Del cliente» only with something to read, else the line «Escribir al cliente» in its place, also in a sporadic client's session sheet; `caja` in conversacion() for the iPhone (D-574); a collab names its partner (sinOtros, D-575). 1.23: a window that loses the turn sends at once the eye's change still waiting (ojoYa); in a window that looks, «Esta pestaña está en pausa…» of the eye and of «Enviar» goes to its one notice, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a window that only looks («mira», D-556) asks the server nothing and writes no «read» nor pending (1.21 went in the ?v= only). 1.20: a cobro puntual that names another client, told by its concept (D-526). 1.19: one Zernio said failed goes to its web as «aprobada», by itself (D-473). 1.18: a session eliminated goes from its web at once, only it, its print up to date where its month was (quitarSesion, enSuWeb; D-460). 1.17: each session with its kind and its end's time (sesiones.tipo, D-429). 1.16: every board of the client counted by one function, by month, one «Enviar todo», the client's part once, a month never sent apart (D-418); Programada → Publicada at its time doesn't count and a state by hand goes by itself (D-419); the eye's notice with «Deshacer» and its lone send (D-420). 1.15: the summary of «Cómo fue» goes without the month in its posts' names (D-415). 1.14: a session's questions checked for other clients' names, its content's size said before sending (D-383); a note «Hecha» doesn't go (D-385). 1.13: a sporadic client's web: its sessions with what it sees, its tasks and notes, its photos, its conversation (D-378)   // 1.12: «Tu plan»: each month's price without IVA, its IVA, what it doesn't include and its conditions (D-376). 1.11: its web in the indicator beside «Calendario»: a row per post whose content changes and «El orden del feed» in one line, «Entrar», «Salir» or «Reintentar»; the client's comments and a change of theirs not applied stay until the post is opened; the print of the rest in «enviados» (D-372). 1.10: «Web al día» / «Web: N cambios» abre la lista de lo que el cliente verá distinto, con «Enviar»; lo enviado se apunta campo a campo y, lo de antes, se toma del servidor (D-355). 1.9: what was read of each month of the open client is kept while the active month changes (feed continuo, D-317); an older board's pinned posts go by their date (D-327). 1.8: un cliente de solo contenido se envía por cliente, desde su página: todas sus sesiones y su huella por cliente (D-312). 1.7: el acuerdo de hoy de cuándo a cuándo, si se renueva, su paquete y lo que incluye (D-308). 1.6: el enlace de métricas (D-294); el acuerdo, el tramo de cada factura, la reunión con el ojo abierto y las entregas de un cliente de solo contenido (D-297); M.web.hilo, lo ya leído de una publicación para su ventana en la «Vista cliente» (D-295). 1.5: la cuota solo si paga cada mes y cada factura por su primer mes (D-288); una reunión no se envía (D-291). 1.4: en el iPhone (D-267) no arranca solo; conversacion(B), contestar(B, slot, texto) y leido(pid, hora) para su cara, nunca estadoWeb ni lecturas (R2); «desde el escritorio». 1.3: con la entrada de la Mesa (D-262) no hay código por correo aquí: sin sesión, la Mesa vuelve a su entrada
+  const VERSION = '1.32';   // 1.32: a post approved from «Esperando al cliente» shows approved in its web at once; what the client wrote and whether it could be read (D-923, D-925 to D-927). 1.31: a task of several clients goes to the web of each sporadic one, without the others' names (D-834). 1.30: dueno(), whether this account is Kevin's (D-816). 1.28: without an invoice's PDF in this browser, «Enviar» stops and says which (D-691); 1.27: what Kevin writes to the client passes the rule of other clients' names before it goes (mensajeMal; D-623); 1.26: a reel's video goes with its post, in every row (null if none, or once its month is no longer kept); it enters the approved version as a photo, only when the reel has one, so the others keep their print (D-602). 1.25: a sporadic client's task of several days sends its last day, `fin`, only when it has one; every row sent carries it (null if none) (D-593). 1.24: «Del cliente» only with something to read, else the line «Escribir al cliente» in its place, also in a sporadic client's session sheet; `caja` in conversacion() for the iPhone (D-574); a collab names its partner (sinOtros, D-575). 1.23: a window that loses the turn sends at once the eye's change still waiting (ojoYa); in a window that looks, «Esta pestaña está en pausa…» of the eye and of «Enviar» goes to its one notice, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a window that only looks («mira», D-556) asks the server nothing and writes no «read» nor pending (1.21 went in the ?v= only). 1.20: a cobro puntual that names another client, told by its concept (D-526). 1.19: one Zernio said failed goes to its web as «aprobada», by itself (D-473). 1.18: a session eliminated goes from its web at once, only it, its print up to date where its month was (quitarSesion, enSuWeb; D-460). 1.17: each session with its kind and its end's time (sesiones.tipo, D-429). 1.16: every board of the client counted by one function, by month, one «Enviar todo», the client's part once, a month never sent apart (D-418); Programada → Publicada at its time doesn't count and a state by hand goes by itself (D-419); the eye's notice with «Deshacer» and its lone send (D-420). 1.15: the summary of «Cómo fue» goes without the month in its posts' names (D-415). 1.14: a session's questions checked for other clients' names, its content's size said before sending (D-383); a note «Hecha» doesn't go (D-385). 1.13: a sporadic client's web: its sessions with what it sees, its tasks and notes, its photos, its conversation (D-378)   // 1.12: «Tu plan»: each month's price without IVA, its IVA, what it doesn't include and its conditions (D-376). 1.11: its web in the indicator beside «Calendario»: a row per post whose content changes and «El orden del feed» in one line, «Entrar», «Salir» or «Reintentar»; the client's comments and a change of theirs not applied stay until the post is opened; the print of the rest in «enviados» (D-372). 1.10: «Web al día» / «Web: N cambios» abre la lista de lo que el cliente verá distinto, con «Enviar»; lo enviado se apunta campo a campo y, lo de antes, se toma del servidor (D-355). 1.9: what was read of each month of the open client is kept while the active month changes (feed continuo, D-317); an older board's pinned posts go by their date (D-327). 1.8: un cliente de solo contenido se envía por cliente, desde su página: todas sus sesiones y su huella por cliente (D-312). 1.7: el acuerdo de hoy de cuándo a cuándo, si se renueva, su paquete y lo que incluye (D-308). 1.6: el enlace de métricas (D-294); el acuerdo, el tramo de cada factura, la reunión con el ojo abierto y las entregas de un cliente de solo contenido (D-297); M.web.hilo, lo ya leído de una publicación para su ventana en la «Vista cliente» (D-295). 1.5: la cuota solo si paga cada mes y cada factura por su primer mes (D-288); una reunión no se envía (D-291). 1.4: en el iPhone (D-267) no arranca solo; conversacion(B), contestar(B, slot, texto) y leido(pid, hora) para su cara, nunca estadoWeb ni lecturas (R2); «desde el escritorio». 1.3: con la entrada de la Mesa (D-262) no hay código por correo aquí: sin sesión, la Mesa vuelve a su entrada
   const I = () => M._in;
   if (M.web && M.web._off) { try { M.web._off(); } catch (e) { /* una versión anterior ya no está */ } }
   const OFF = [];
@@ -494,6 +494,46 @@
     const ult = new Map(); for (const a of l || []) if (!v || a.hora > v) { const o = ult.get(a.pid); if (!o || a.hora > o.hora) ult.set(a.pid, a); }   // the last of each post: the one leerConversacion treats
     return [...ult.values()].filter(a => !HECHAS.has(a.id));
   }
+  // ---- inicio-mesa · lote 4 ----
+  // A post approved from «Esperando al cliente» shows approved in its web at once (D-925, Kevin's 1B; the rest of the states, as D-419):
+  // only that word, never its content; and its «Deshacer» or ⌘Z puts it back. One at a time, in the order asked, and only the last thing
+  // asked for each goes. Whatever stands in the way leaves it as a change to send, as one approved by hand
+  const QUIERE = new Map();   // 'cli|slot' → { est, at }: what the window asked for, and when its client got it to approve
+  let estadoQ = Promise.resolve();
+  const suEstado = (s, B) => { const e = I().vivo(s) ? estWeb(I(), s, B) : ''; return e === 'aprobada' || e === 'por_aprobar' ? e : ''; };
+  // s, B: the post on its board, loaded (its version is worked out as a send does); clis: its clients, both of a collab's.
+  // → '' (its web says it, or it never had it) or why it waits for the next send: 'red' · 'sesion' · 'cambios' · 'cliente'
+  function estadoYa(s, B, clis) {
+    const est = suEstado(s, B), ks = clis.map(c => [c, c + '|' + s.id]); if (!est) return Promise.resolve('');
+    ks.forEach(([, k]) => { const v = QUIERE.get(k), e0 = I().envDe ? I().envDe(s, { client: k.split('|')[0] }) : null; QUIERE.set(k, { est, at: e0 && e0.estado === 'por_aprobar' ? e0.at : (v && v.at) || '' }); });   // at: the send it was waiting since; one from another time never comes back
+    const p = estadoQ.then(async () => { const mal = []; for (const [cli, k] of ks) if ((QUIERE.get(k) || {}).est === est) mal.push(await estadoUno(s, B, cli, est, k)); return ['cliente', 'cambios', 'sesion', 'red'].find(x => mal.includes(x)) || ''; });
+    estadoQ = p.then(() => {}, () => {});
+    return p;
+  }
+  async function estadoUno(s, B, cli, est, k) {
+    const X = I(), T = { ...B, client: cli }, e0 = X.envDe ? X.envDe(s, T) : null, c = sb(), vale = () => !X.locked && (QUIERE.get(k) || {}).est === est && suEstado(s, B) === est;
+    if (MOVIL || !c || !e0 || e0.visible === false || e0.estado === est) return '';   // never sent, hidden, or it says so already
+    if (!c.usuario()) return 'sesion';
+    try {
+      for (let n = 0; st.enviando && n < 300; n++) await new Promise(z => setTimeout(z, 200));   // a send on its way: after it
+      if (!vale()) return '';
+      if (!(await esDueno(c))) return 'sesion';
+      const p = await fila(s, T, 0), donde = `publicaciones?cliente_id=eq.${encodeURIComponent(cli)}&pid=eq.${p.pid}`, l = await c.leer(donde + '&select=pid,version,estado,visible'), r = l && l[0];
+      if (!r || !r.visible) return '';
+      if (r.version !== p.version || !['por_aprobar', 'aprobada'].includes(r.estado)) return 'cambios';   // it has something else to send: all of it together
+      const dec = (await sinLeerDec(c, cli)).find(a => a.pid === p.pid && a.version === p.version);
+      if (dec && !(dec.decision === 'aprobada' && est === 'aprobada')) return 'cliente';   // it has just answered: that first
+      if (!vale() || st.enviando) return st.enviando ? 'cambios' : '';
+      if (r.estado !== est) await c.actualizar(donde, { estado: est });
+      const v = st.cliente === cli && st.servidor && st.servidor.get(p.pid); if (v) v.estado = est;
+      if (X.envPoner) await X.envPoner([{ ...e0, estado: est, at: (est === 'por_aprobar' && (QUIERE.get(k) || {}).at) || new Date().toISOString() }]).catch(() => 0);
+      st.firma = ''; pedirRepaso();
+      return '';
+    } catch (e) { return 'red'; }
+  }
+  // a step of ⌘Z that changed the state of a post whose web the window changed: its web with it
+  function estadoZ(l) { for (const { s, B } of l) { const clis = [...QUIERE.keys()].filter(k => k.endsWith('|' + s.id)).map(k => k.slice(0, -s.id.length - 1)); if (clis.length && suEstado(s, B)) estadoYa(s, B, clis).catch(() => 0); } }
+  // ---- /inicio-mesa · lote 4 ----
   let autoVa = false, autoEsp = '', autoT = 0, autoLeido = '';   // what waited for a decision of the client the last time, and when; what the open board read for
   async function autoEstados(B, Ls, serv, c) {
     const X = I(); if (autoVa || MOVIL || X.locked || st.enviando || st.dueno !== true || X.root().classList.contains('client')) return;
@@ -981,7 +1021,9 @@
       await c.borrar(`tareas_notas?cliente_id=eq.${ce}` + (P.tareasNotas.length ? `&id=not.in.(${P.tareasNotas.map(x => `"${x.id.replace(/"/g, '')}"`).join(',')})` : ''));
     }
     const ahoraIso = new Date().toISOString();   // lo enviado de cada publicación, campo a campo: la marca y la lista cuentan desde aquí (D-355)
+    const tiene = X.envDe && X.espera ? P.publicaciones.filter(p => p.firma && p.fila.visible && p.fila.estado === 'por_aprobar').map(p => { const r = X.envDe(p.s, { client: cli }); return { slot: p.s.id, at: r && r.visible !== false && r.estado === 'por_aprobar' ? r.at : ahoraIso }; }) : [];   // desde cuándo la tiene por aprobar: el primer envío (D-923)
     if (X.envPoner) await X.envPoner(P.publicaciones.filter(p => p.firma).map(p => ({ cliente: cli, slot: p.s.id, ...p.firma, estado: p.fila.estado, orden: p.fila.orden, visible: p.fila.visible, at: ahoraIso }))).catch(() => 0);
+    if (tiene.length) await X.espera.enviada(tiene).catch(() => 0);
     for (const [k, q] of QUITA) if (q.clis.includes(cli) && (B.contenido || B.esporadico || mesesT(B).includes(q.mes))) { q.clis = q.clis.filter(x => x !== cli); if (!q.clis.length) QUITA.delete(k); }   // it went with this send, for this client (D-460)
     return { ok: true, publicaciones: filasPub.filter(f => f.visible).length, ocultas: sobran.length, imagenes: [...imgs.values()].reduce((n, l) => n + l.length, 0), subidas: sube.n, sesiones: sesFilas.length };
   }
@@ -1336,11 +1378,51 @@
   // Lo que los clientes han dicho desde su web y Kevin aún no ha visto (posterior a su marca de leído de ese cliente): la página
   // personal lo pone en «Esperando al cliente». Se lee cada 2 minutos; al abrir el tablero del cliente queda leído.
   const RESP = new Map();   // 'cliente|slotId' → 'aprobó' · 'pidió cambios' · 'retiró su decisión' · 'ha comentado'
+  // ---- inicio-mesa · lote 4 ----
+  // What the client wrote when asking for changes (D-926): of the ones still in «No aprobado», whether read or not and however old; its last
+  // decision of each. In this tab's memory only. LEIDO says if the last look went well: a look that fails is not «nobody said anything» (D-927)
+  const MOTIVO = new Map(), LEIDO = { at: 0, mal: '' };   // 'cliente|slotId' → { motivo, hora }; mal: '' · 'sesion' · 'red' · 'mira'
+  async function leerMotivos(X, c) {
+    const por = new Map();   // cliente → Map(pid → slot)
+    for (const b of (await X.idbAll('boards')) || []) {
+      const cli = b && (b.client || (String(b.key || '').match(/^(.+)-\d{4}-\d{2}$/) || [])[1]); if (!cli) continue;
+      for (const s of b.slots || []) if ((s.estado && s.estado.v === 'noaprobado') || /^pidió/.test(RESP.get(cli + '|' + s.id) || '')) { if (!por.has(cli)) por.set(cli, new Map()); por.get(cli).set(await pidDe(cli, s.id), s.id); }
+    }
+    const out = new Map();
+    for (const [cli, m] of por) for (let i = 0, ps = [...m.keys()]; i < ps.length; i += 40) {   // by parts: the server gives 1.000 rows at most
+      const l = await c.leer(`aprobaciones?select=pid,decision,motivo,hora&cliente_id=eq.${encodeURIComponent(cli)}&pid=in.(${ps.slice(i, i + 40).join(',')})&order=hora.desc&limit=1000`), ya = new Set();
+      for (const a of [...(l || [])].sort((x, y) => (x.hora < y.hora ? 1 : -1))) { if (ya.has(a.pid)) continue; ya.add(a.pid); if (a.decision === 'cambios') out.set(cli + '|' + m.get(a.pid), { motivo: String(a.motivo || '').trim(), hora: a.hora }); }
+    }
+    return out;
+  }
+  let leeQ = null;
+  // everything the clients said, in one look; the ones who ask while it goes get the same one
+  function leerRespuestas() {
+    if (leeQ) return leeQ;
+    const antes = JSON.stringify([LEIDO.mal, [...MOTIVO]]);
+    const p = leeQ = (async () => {
+      const X = I(), c = sb();
+      try {
+        if (!X || !c) { LEIDO.mal = ''; return; }
+        if (X.locked && !MOVIL) { LEIDO.mal = 'mira'; return; }
+        if (!c.usuario() || !(await esDueno(c))) { LEIDO.mal = 'sesion'; return; }
+        await leerRespuestasYa();
+        if (!MOVIL) { const m = await leerMotivos(X, c); MOTIVO.clear(); m.forEach((v, k) => MOTIVO.set(k, v)); }
+        LEIDO.at = X.ahora ? X.ahora() : Date.now(); LEIDO.mal = '';
+      } catch (e) { LEIDO.mal = c && !c.usuario() ? 'sesion' : 'red'; }
+    })().finally(() => {
+      leeQ = null;
+      if (!MOVIL && antes !== JSON.stringify([LEIDO.mal, [...MOTIVO]]) && M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render();
+    });
+    return p;
+  }
+  const motivo = (cli, id) => MOTIVO.get(cli + '|' + id) || null;
+  // ---- /inicio-mesa · lote 4 ----
   function olvidarRespuestas(cli) {
     let n = 0; for (const k of [...RESP.keys()]) if (k.startsWith(cli + '|')) { RESP.delete(k); n++; }
     if (n && M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render();
   }
-  async function leerRespuestas() {
+  async function leerRespuestasYa() {
     const X = I(), c = sb(); if (!X || !c || !c.usuario() || (X.locked && !MOVIL)) return;   // the iPhone reads while the Mac has the Mesa (it only reads, D-267)
     if (!(await esDueno(c))) return;
     const desde = new Date(Date.now() - 60 * 864e5).toISOString();
@@ -1425,7 +1507,7 @@
   }));
   let tic = 0, tic2 = 0;
   M.web = {
-    version: VERSION, barra, enviar, paquete, listo, marca, detalle, pintarDetalle, leer: leerConversacion, contestado, leerRespuestas, conversacion, contestar, leido, hilo,
+    version: VERSION, barra, enviar, paquete, listo, marca, detalle, pintarDetalle, leer: leerConversacion, contestado, leerRespuestas, motivo, lectura: () => ({ ...LEIDO }), estadoYa, estadoZ, conversacion, contestar, leido, hilo,
     estado: () => { const c = sb(); return { proyecto: !!c, sesion: !!(c && c.usuario()), cambios: st.cambios, enviando: !!st.enviando, error: st.error, grupos: (st.grupos || []).map(g => ({ key: g.key, titulo: g.titulo, n: g.filas.length, nunca: !!g.nunca })) }; },
     enviarTodo: () => enviarTodo(), enviarMes: k => enviarMes(k),   // D-418
     sabe: B => !!(B && st.servidor && st.cliente === B.client),   // the server read with every month of the client (D-418)   // ya leyó del servidor lo de este tablero: la ventana puede decir «Aún no está en la web» (D-355)

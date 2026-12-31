@@ -552,7 +552,7 @@
 
   // ---------- la ventana «Retrasadas» (D-943) ----------
   // Las que cuentan la pastilla de Hoy y la línea de la ventana de tareas, cada una con su filtro: la que lleva más tiempo, primero
-  const queCuentan = () => { const p = P(); return abierta('tareas') ? x => p.pasaV(x.k || { tipo: 'centrega', clientes: x.clientes, hecha: false }) : cuentas.de(p.st.hq); };
+  const queCuentan = () => { const p = P(); return abierta('tareas') ? x => p.pasaV(x.k || { tipo: 'centrega', cliente: x.clientes[0], hecha: false }) : cuentas.de(p.st.hq); };
   const retrasadas = d => cuentas.retrasadas(d).filter(queCuentan()).sort((a, b) => (a.ult || a.dia).localeCompare(b.ult || b.dia) || (a.hora || '99').localeCompare(b.hora || '99'));
   const idRetr = x => (x.k ? x.k.id : idEsp(x));
   function filaRetr(x, d) {
@@ -586,7 +586,7 @@
   async function volver(paso, antes, luego) {
     const p = P(); if (paso && p.H.u[p.H.u.length - 1] === paso) { await p.deshacer(false); return; }
     if (p.H.r.includes(paso)) return;          // ya deshecho con ⌘Z
-    await p.cargarTK(); const j = JSON.stringify, l = antes.map((r, i) => { const t = p.TK.get(r.id), y = luego[i]; if (!t || t._b || !y) return null; const x = p.copia(t), ks = ['fecha', 'hora', 'fin', 'entrega', 'hecha'].filter(k => j(r[k]) !== j(y[k]) && j(t[k]) === j(y[k])); for (const k of ks) if (r[k] === undefined) delete x[k]; else x[k] = r[k]; x.at = p.ahoraISO(); return ks.length ? { id: x.id, despues: x } : null; }).filter(Boolean);
+    await p.cargarTK(); const j = JSON.stringify, l = antes.map((r, i) => { const t = p.TK.get(r.id), y = luego[i]; if (!t || t._b || !y) return null; const x = p.copia(t), dia = j([t.fecha, t.fin]) === j([y.fecha, y.fin]), ks = ['fecha', 'hora', 'fin', 'entrega', 'hecha'].filter(k => (dia || k === 'hecha') && j(r[k]) !== j(y[k]) && j(t[k]) === j(y[k])); for (const k of ks) if (r[k] === undefined) delete x[k]; else x[k] = r[k]; x.at = p.ahoraISO(); return ks.length ? { id: x.id, despues: x } : null; }).filter(Boolean);
     if (l.length) await p.hacer(l); p.pintar(); if (M.web && M.web.tocado) M.web.tocado();
   }
   // Al quitar una, la siguiente ocupa su sitio: un doble clic, o la tecla sin soltar, no la tocan. Con el teclado, el foco va a la siguiente
@@ -597,7 +597,7 @@
     const foco = () => { tRet = performance.now(); const a = D.activeElement, v = venEl(); if (V && V.k === 'retr' && v && (!a || a === D.body)) ((sigId && v.querySelector(`.pt-rf[data-id="${window.CSS.escape(sigId)}"] .pt-rti`)) || v.querySelector('.pt-v')).focus({ preventScroll: true }); };
     // un entregable: lo que se le hace, su aviso y su vuelta atrás
     const enSu = async (fn, txt) => {
-      const c0 = id.split('|')[0], x0 = (I().camp.get(c0).entregables || []).find(y => y.id === id.split('|')[1]), n = await enEntregable(id, y => y.estado !== 'hecho' && y.estado !== 'aprobado', fn);
+      const c0 = id.split('|')[0], x0 = ((I().camp.get(c0) || {}).entregables || []).find(y => y.id === id.split('|')[1]), n = await enEntregable(id, y => y.estado !== 'hecho' && y.estado !== 'aprobado', fn);
       if (!n) { avisa('No se ha podido guardar. Vuelve a intentarlo.', { key: 'pt-ret' }); await p.refrescar(); return; }
       const paso = p.H.u[p.H.u.length - 1]; await p.refrescar();
       avisa(txt(x0.nombre || 'Entregable'), { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: async () => { if (p.H.u[p.H.u.length - 1] === paso) await p.deshacer(false); else avisa('Ha cambiado algo después: deshazlo con ⌘Z o en su campaña.', { key: 'pt-ret' }); await p.refrescar(); } });

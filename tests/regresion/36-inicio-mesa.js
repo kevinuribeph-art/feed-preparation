@@ -222,7 +222,7 @@
     await im1Mod(); relojEn(IM1_HOY); try {
       await hfCli2(); await tablero([pub(1)]); await M.cobros.cargar([{ id: 'jt-z', cliente: CLIENTE, periodo: '2026-10', importe: 380, factura: 'Z', emitida: '2026-10-26', vence: '2026-11-05' }]); await im1Abre(); await fnDi({ que: 'sabe', cosas: ['ingresos'] }); await espera(40); fnFalsa().oido.length = 0;
       const b = im1Circ(); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, clic = detail => D.elementFromPoint(x, y).dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, view: W, detail, clientX: x, clientY: y }));
-      clic(1); await hasta(() => !im1Circ(), 3000, 'cobrarla'); ok(D.elementFromPoint(x, y).closest('.pt-t.abre[data-t="cob"]'), 'el segundo clic no cae en la tarjeta'); clic(2); clic(0); await espera(60); igual([fnFalsa().oido, im1Aviso().length], [[], 1], 'el doble clic'); await espera(520); clic(2); await espera(30); igual(fnFalsa().oido, [], 'un doble clic lento'); clic(1); await espera(40); igual(fnFalsa().oido, [{ mesa: 1, que: 'ir', parte: 'ingresos' }], 'un clic después');
+      const suya = detail => q('.pt-t.abre[data-t="cob"]').dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, view: W, detail, clientX: x, clientY: y })); clic(1); await hasta(() => !im1Circ(), 3000, 'cobrarla'); suya(2); suya(0); clic(2); await espera(60); igual([fnFalsa().oido, im1Aviso().length], [[], 1], 'el doble clic'); await espera(520); suya(2); await espera(30); igual(fnFalsa().oido, [], 'un doble clic lento'); suya(1); await espera(40); igual(fnFalsa().oido, [{ mesa: 1, que: 'ir', parte: 'ingresos' }], 'un clic después');
     } finally { await im1Limpio(); }
   }));
 
@@ -1294,6 +1294,15 @@
         im9P().st.tf = { q: [CLIENTE], t: ['tarea', 'sesion', 'reunion'], noh: true }; for (const td of [{ v: 's', l: '2026-11-30' }, { d: '2026-12-30', l: '2026-12-28' }, { d: 'sin' }, { solo: true }]) { await im9Ve(td); const t = im9D('.pt-dti span'), H = [...im9D('.pt-h').children].map(x => x.getBoundingClientRect()); ok(t.scrollWidth <= t.clientWidth + 1, `a ${w} px se corta «${im1SinNb(t)}»`); ok(H.every((x, i) => !i || x.left >= H[i - 1].right - .6) && H.pop().right <= im9D('.pt-h').getBoundingClientRect().right + .6, `a ${w} px algo se monta sobre «${im1SinNb(t)}»`); } im9P().st.tf = { q: [], t: [], noh: false };
       }
     } finally { await M.removeClient('sf-zeta').catch(() => {}); }
+  }));
+
+  prueba('JT174', 'El segundo clic de uno doble no toca lo que sube a su sitio (D-911, D-969): al cobrar la última factura, el cliente que queda debajo no se abre; al marcar un entregable en «Tu día», el siguiente no se marca, tampoco en Safari, que da ese clic por uno nuevo; un clic en otro sitio, o más tarde, sí llega', IM9_CON(async () => {
+    const X = 300, Y = 300, da = (el, detail, x = X, y = Y) => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, view: W, detail, clientX: x, clientY: y })), mesa = D.getElementById('mesa'); let llegan = 0; const oye = () => { llegan++; }; await im1Dia();
+    await M.cobros.cargar([{ id: 'jt9-z', cliente: CLIENTE, periodo: '2026-10', importe: 380, factura: 'Z', emitida: '2026-10-26', vence: '2026-11-05' }]); await im1Abre();
+    const cli = () => q('.pt-t.pp-clientes h2'); da(im1Circ(), 1); mesa.addEventListener('click', oye); try { da(cli(), 2); da(cli(), 1); igual(llegan, 0, 'el segundo clic llega a Clientes'); da(cli(), 1, X + 80); igual(llegan, 1, 'un clic en otro sitio no llega'); await espera(1050); da(cli(), 1); igual(llegan, 2, 'un clic más tarde no llega'); } finally { mesa.removeEventListener('click', oye); }
+    await M.campanas.cargar([{ id: 'ca-jt9d', cliente: CLIENTE, nombre: 'Doble', ancla: { fecha: '2026-11-10' }, entregables: [{ nombre: 'Doble uno', d: 0, estado: 'pendiente' }, { nombre: 'Doble dos', d: 0, estado: 'pendiente' }] }]); await M.personal.render();
+    const fila = t => im9A('.pt-df[data-cmp]').find(f => im1SinNb(f.querySelector('.pt-dt > span')) === t), hecho = t => fila(t).classList.contains('hecha');
+    for (const [segundo, a, b] of [[2, 'Doble uno', 'Doble dos'], [1, 'Doble dos', 'Doble uno']]) { da(fila(a).querySelector('.pp-ck'), 1); const p0 = performance.now(); da(fila(b).querySelector('.pp-ck'), segundo); ok(performance.now() - p0 < 400, 'la prueba ha ido demasiado lenta'); await hasta(() => hecho(a), 3000, 'marcar ' + a); await espera(80); ok(!hecho(b), `el segundo clic (${segundo}) marca también «${b}»`); await espera(1050); da(fila(a).querySelector('.pp-ck'), 1); await hasta(() => !hecho(a), 3000, 'desmarcar ' + a); await espera(1050); }
   }));
   // ---- /inicio-mesa · lote 9 ----
 

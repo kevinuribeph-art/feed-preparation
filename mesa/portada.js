@@ -710,7 +710,9 @@
     cerrar(true); if (raton) unSolo(); p.crearDesdeCampo(undefined, ven);
   }
   // creada con el ratón, el segundo clic de uno doble cae en lo que había debajo: no pulsa nada ni se lleva el foco
-  function unSolo() { const n = ['mousedown', 'click', 'dblclick'], f = e => { if (repe(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }; n.forEach(t => window.addEventListener(t, f, true)); setTimeout(() => n.forEach(t => window.removeEventListener(t, f, true)), 450); }
+  // Lo que se va al pulsarlo deja a otra cosa debajo del ratón: el segundo clic de uno doble no la toca. Con el teclado, nada
+  const unaVez = e => { if (e && e.detail) { repe(e); unSolo(1000); } };
+  function unSolo(ms = 450) { const n = ['mousedown', 'click', 'dblclick'], f = e => { if (repe(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }; n.forEach(t => window.addEventListener(t, f, true)); setTimeout(() => n.forEach(t => window.removeEventListener(t, f, true)), ms); }
   // «/» en el campo abre su menú: la ventana le deja el sitio
   D.addEventListener('input', () => setTimeout(() => { if (T && M.escritura && M.escritura.menuAbierto()) cerrar(); }, 0));
   const campo = { abrir: campoAbrir, abierto: v => !!T && (v === undefined || T.ven === !!v), cerrar: foco => { if (T) cerrar(foco); }, soltar: () => { if (!T) return; if (T.rh) { Object.assign(tN(), T.era); T.rh = null; P().camposNueva(T.ven); } cerrar(); } };
@@ -1013,7 +1015,8 @@
     if (k === 'pt-prog') venAbrir('prog');
     else if (k === 'pt-esp') venAbrir('esp');
     else if (k === 'pt-cob') { if (I().finanzas && !seguida(e)) I().finanzas.ir('ingresos'); }
-    else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); }
+    else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) { unaVez(e); p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); } }   // si era la última, la tarjeta se encoge y sube la de debajo
+    else if (k === 'pt-dent') unaVez(e);
     else if (k === 'pt-tar') { const hoy = I().hoy(), m = miraD(hoy); venAbrir('tareas', { vista: m.v === 'm' ? 'mes' : 'semana', sem: Math.round(p.difD(cuentas.lunes(hoy), m.l) / 7) }); }   // por lo que se está mirando
     else if (k === 'pt-retr') venAbrir('retr', { dia: !!el.closest('.pt-dia') });
     else if (/^pt-d(dia|sem|casa|fil|fqx)$/.test(k)) clicD(k, el);

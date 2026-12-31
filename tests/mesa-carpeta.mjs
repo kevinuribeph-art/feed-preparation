@@ -126,8 +126,8 @@ function revisarApple(d) {
   const mal = [], cab = existsSync(join(d, '_headers')) ? leer(d, '_headers') : '';
   if (!existsSync(join(d, APPLE))) mal.push('falta ' + APPLE);
   else {
-    let dice = null; try { dice = JSON.parse(leer(d, APPLE), (k, v) => k === 'comment' ? undefined : v); } catch { mal.push('no es JSON'); }
-    if (dice && !isDeepStrictEqual(dice, APPLE_DICE)) mal.push('no dice justo la app del iPhone y movil.html#pub/*');
+    let dice; try { dice = JSON.parse(leer(d, APPLE), (k, v) => k === 'comment' ? undefined : v); } catch { mal.push('no es JSON'); }
+    if (dice !== undefined && !isDeepStrictEqual(dice, APPLE_DICE)) mal.push('no dice justo la app del iPhone y movil.html#pub/*');
   }
   const { 'content-type': tipo, ...suyas } = cabeceras(cab, '/' + APPLE);
   if (tipo !== 'application/json') mal.push('va como «' + (tipo || 'lo que diga Pages') + '» y no como application/json');
@@ -237,6 +237,7 @@ try {
   const noJusto = 'no dice justo la app del iPhone y movil.html#pub/*', suTipo = /^(\/\.well-known\/apple-app-site-association\n)  Content-Type: application\/json\n/m;
   rotoApple('sin el archivo', 'falta ' + APPLE, d => unlinkSync(join(d, APPLE)));
   rotoApple('con el JSON roto', 'no es JSON', d => writeFileSync(join(d, APPLE), leer(d, APPLE).slice(0, -4)));
+  rotoApple('con un null', noJusto, d => writeFileSync(join(d, APPLE), 'null'));
   rotoApple('con otra app', noJusto, otroApple(j => { j.applinks.details[0].appIDs = ['XXXXXXXXXX.otra.app']; }));
   rotoApple('con toda la Mesa a la app', noJusto, otroApple(j => { j.applinks.details[0].components = [{ '/': '*' }]; }));
   rotoApple('con webcredentials', noJusto, otroApple(j => { j.webcredentials = { apps: APPLE_DICE.applinks.details[0].appIDs }; }));

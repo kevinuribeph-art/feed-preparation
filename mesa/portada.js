@@ -203,7 +203,7 @@
   const venEl = () => enPag('.pt-ven:not(.pt-sale)');
   const ventana = R => (V && (V.R = R) ? `<div class="pt-ven" data-k="ven"><div class="pt-fon" data-pp="pt-vcer" data-k="fondo"></div><section class="pt-v" data-t="${V.k}" role="dialog" aria-modal="true" aria-label="${VENTANAS[V.k].nombre}" tabindex="-1">${VENTANAS[V.k].html(R)}</section></div>` : '');
   // su cabecera: el título, con ‹ y › si se recorre por fechas (doble clic en él, vuelve a hoy), y cerrar
-  const venCab = (t, por) => `<header class="pt-vh">${por ? `<button type="button" class="pt-vi" data-pp="pt-vnav" data-n="-1" aria-label="${por} anterior" title="${por} anterior">${P().ICO.der}</button><h2 data-pp="pt-vhoy" aria-live="polite" title="Doble clic: volver a hoy">${t}</h2><button type="button" class="pt-vi" data-pp="pt-vnav" data-n="1" aria-label="${por} siguiente" title="${por} siguiente">${P().ICO.der}</button>` : `<h2>${t}</h2>`}<button type="button" class="pt-vx" data-pp="pt-vcer" data-k="x" aria-label="Cerrar" title="Cerrar">${P().ICO.x}</button></header>`;
+  const venCab = (t, por) => `<header class="pt-vh">${por ? `<button type="button" class="pt-vi" data-pp="pt-vnav" data-n="-1" aria-label="${por} anterior" title="${por} anterior">${P().ICO.der}</button><h2 data-pp="pt-vhoy" tabindex="0" aria-live="polite" title="Doble clic o Intro: volver a hoy">${t}</h2><button type="button" class="pt-vi" data-pp="pt-vnav" data-n="1" aria-label="${por} siguiente" title="${por} siguiente">${P().ICO.der}</button>` : `<h2>${t}</h2>`}<button type="button" class="pt-vx" data-pp="pt-vcer" data-k="x" aria-label="Cerrar" title="Cerrar">${P().ICO.x}</button></header>`;
   // de dónde sale: un poco hacia su tarjeta
   const haciaSu = (v, k) => { const t = enPag(`.pt-t[data-t="${k}"]`); if (!t) return ''; const a = t.getBoundingClientRect(), b = v.getBoundingClientRect(); return `translate(${Math.round((a.left + a.width / 2 - b.left - b.width / 2) * .12)}px,${Math.round((a.top + a.height / 2 - b.top - b.height / 2) * .12)}px) `; };
   function venEntra(el) {
@@ -238,8 +238,9 @@
   }
   // Esc la cierra y el tabulador no sale de ella. Lo que se abra encima (la rueda de un filtro, una tarjeta grande, un menú) tiene antes sus teclas
   function venTecla(e) {
-    const el = venEl(), root = I().root(); if (!V || !el || G || P().CARD || root.querySelector('.cpmenu, .detail:not([hidden]), .pp-ov, .pp-dq')) return;
+    const el = venEl(), root = I().root(); if (!V || !el || G || P().CARD || root.querySelector('.cpmenu, .detail:not([hidden]), .pp-ov, .pp-dq, .lock')) return;
     if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); venCerrar(true); return; }
+    if (e.key === 'Enter' && D.activeElement === el.querySelector('.pt-vh h2') && VENTANAS[V.k].clic) { e.preventDefault(); VENTANAS[V.k].clic('pt-vhoy', D.activeElement, { detail: 2 }); return; }   // en el título, como el doble clic
     if (e.key !== 'Tab') return;
     const v = el.querySelector('.pt-v'), l = [...v.querySelectorAll('button:not([disabled]),input,select,a[href],[tabindex="0"]')].filter(n => n.getClientRects().length), a = D.activeElement, i = l.indexOf(a);
     if (v.contains(a) && (e.shiftKey ? i > 0 : i < l.length - 1)) return;   // dentro, como siempre; en los bordes, da la vuelta
@@ -251,7 +252,7 @@
     l.forEach(id => pedidas.add(id)); I().loadThumbs(l).catch(() => {}).then(() => { if (V) repintar(); });
   }
 
-  // ---------- la ventana «Falta programar» (D-917 a D-919) ----------
+  // ---------- la ventana «Falta programar» (D-917, D-918) ----------
   const DIA3 = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const rango = l => { const a = P().corto(l), b = P().corto(P().addD(l, 6)); return `${a.slice(-3) === b.slice(-3) ? a.slice(0, -4) : a} – ${b}`; };
   // qué le falta, en pocas palabras y por este orden; lo programado, nada: lo dice su color
@@ -278,6 +279,7 @@
       nombre: 'Falta programar',
       de: () => ({ sem: cuentas.lunes(I().hoy()), cli: [], hacer: false }),   // la semana de hoy, de todos y con todo
       html(R) {
+        V.cli = V.cli.filter(c => R.filas.some(f => f.c.id === c));   // uno que se ha borrado no se queda filtrando sin su botón
         const p = P(), d = datos(R), l = cuentas.semana(d, V.sem), toca = l.filter(cuentas.toca), n = toca.filter(suya).length, sig = cuentas.semana(d, p.addD(V.sem, 7)).filter(x => cuentas.toca(x) && suya(x)).length;
         const con = new Set([...d.pubs.filter(o => o.dia && o.e0 !== 'cancelado').flatMap(o => o.clientes), ...d.hs.map(h => h.client)]);
         const cl = R.filas.map(f => f.c.id).filter(c => V.cli.includes(c) || (con.has(c) && d.ve([c]))), ve = l.filter(x => suya(x) && (!V.hacer || cuentas.toca(x)));
@@ -405,7 +407,7 @@
 #mesa :is(.pt-vi,.pt-vx):hover{background:var(--bg-3)}
 #mesa .pt-vf{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px}
 #mesa .pt-vf button{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:30px;margin:0;padding:0 11px;border:0;border-radius:var(--r-pill);background:var(--bg-3);font-size:13px;white-space:nowrap;color:var(--ink-2);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
-#mesa .pt-vf .pp-ava{flex:none;width:20px;height:20px;margin-left:-6px;font-size:8px}#mesa .pt-vc>span:not(.pp-ava){min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .pt-vf em{font-style:normal;opacity:.8}
+#mesa .pt-vf .pp-ava{flex:none;width:20px;height:20px;margin-left:-6px;font-size:8px}#mesa .pt-vc>span:not(.pp-ava){min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .pt-vf .pp-ava:not(.kit){background:var(--panel)}#mesa .pt-vf em{font-style:normal;opacity:.8}
 #mesa .pt-vc:hover{background:var(--line-strong)}#mesa .pt-vf .pt-vc[aria-pressed="true"]{background:var(--ink);color:var(--bg);font-weight:600}
 #mesa .pt-vf .pt-vp{height:34px;margin-right:8px;padding:0 15px;background:var(--acc);font-size:14px;font-weight:800;color:var(--on-acc)}#mesa .pt-vf .pt-vp:hover{background:var(--acc-hover)}
 #mesa .pt-vp[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--panel),0 0 0 4.5px var(--acc)}#mesa .pt-vp svg{width:15px;height:15px;stroke-width:3}

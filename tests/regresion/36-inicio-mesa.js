@@ -239,7 +239,7 @@
   }));
   // ---- /inicio-mesa · lote 1 ----
 
-  // ---- inicio-mesa · lote 3 ---- la ventana «Falta programar» y la ventana encima (D-916 a D-919)
+  // ---- inicio-mesa · lote 3 ---- la ventana «Falta programar» y la ventana encima (D-916 a D-918)
   const im3V = () => q('.pt-ven:not(.pt-sale)'), im3q = s => im3V().querySelector(s), im3a = s => [...im3V().querySelectorAll(s)];
   const im3Abre = async () => { if (!M.personal.abierta()) await im1Abre(); ptT('prog').click(); await hasta(() => im3V(), 2000, 'la ventana'); await espera(260); };
   const im3Tit = () => im1SinNb(im3q('.pt-vh h2')), im3Dias = () => im3a('.pt-vd').map(d => +d.dataset.f.slice(8) + ':' + [...d.querySelectorAll('.pt-p')].map(p => (p.dataset.slot || 'hs') + ' ' + p.classList[1]).join(',')).join('|');
@@ -276,16 +276,18 @@
 
   prueba('JT68', 'La ventana se cierra con Esc, con su botón y con un clic fuera, y el foco entra y vuelve al título de su tarjeta; el tabulador no sale de ella; el segundo clic de un doble clic no abre ni cierra lo de debajo (D-916)', IM1_CON(async () => {
     await im1Sale(); await im3Abre(); const v = () => im3q('.pt-v'), tit = () => ptT('prog').querySelector('.pt-abre'); igual([v().getAttribute('role'), v().getAttribute('aria-modal'), v().getAttribute('aria-label'), D.activeElement === v(), tit().getAttribute('aria-haspopup')], ['dialog', 'true', 'Falta programar', true, 'dialog'], 'al abrirse');
-    const l = im3a('button'); ok(!im3Tecla('Tab').defaultPrevented, 'desde la ventana, al primero, el del navegador'); ok(im3Tecla('Tab', { shift: true }).defaultPrevented && D.activeElement === l[l.length - 1], 'hacia atrás, al último'); ok(im3Tecla('Tab').defaultPrevented && D.activeElement === l[0], 'y del último al primero'); l[3].focus(); ok(!im3Tecla('Tab').defaultPrevented, 'por dentro, el del navegador');
+    const l = im3a('button'); ok(!im3Tecla('Tab').defaultPrevented, 'desde la ventana, al primero, el del navegador'); ok(im3Tecla('Tab', { shift: true }).defaultPrevented && D.activeElement === l[l.length - 1], 'hacia atrás, al último'); ok(im3Tecla('Tab').defaultPrevented && D.activeElement === l[0], 'y del último al primero'); l[3].focus(); ok(!im3Tecla('Tab').defaultPrevented, 'por dentro, el del navegador'); const lk = D.createElement('div'); lk.className = 'lock'; lk.innerHTML = '<button>Sí</button>'; M._in.root().append(lk); try { lk.firstChild.focus(); ok(!im3Tecla('Tab').defaultPrevented && !im3Tecla('Escape').defaultPrevented && im3V(), 'una pregunta encima no tiene sus teclas'); } finally { lk.remove(); }
+    await im3Ir('.pt-vi[data-n="1"]', 2); im3q('.pt-vh h2').focus(); im3Tecla('Enter'); await espera(20); igual([im3Tit(), D.activeElement === im3q('.pt-vh h2')], ['9 – 15 nov', true], 'Intro en las fechas, a hoy');
     im3Tecla('Escape'); igual([!!im3V(), D.activeElement === tit(), M.personal.abierta()], [false, true, true], 'Esc');
     for (const s of ['.pt-vx', '.pt-fon']) { await im3Abre(); im3q(s).click(); await espera(20); igual([!!im3V(), D.activeElement === tit()], [false, true], s); }
     await im3Abre(); await espera(750); im3q('.pt-fon').click(); await espera(20); im3Dos(q('.pp-av[data-slot="r2"]')); await espera(40); ok(M.personal.abierta(), 'el segundo clic abre lo de debajo al cerrar'); await espera(750); ptT('prog').click(); await espera(20); im3Dos(im3q('.pt-p')); await espera(40); ok(M.personal.abierta() && im3V(), 'el segundo clic abre lo de debajo al abrir'); im3q('.pt-v7').click(); ok(im3V(), 'un clic en el hueco la cierra');
   }));
 
-  prueba('JT69', 'Un cambio que llega con la ventana abierta la vuelve a dibujar en su sitio: no se cierra, no cambia de semana ni de filtro, no pierde dónde iba ni el foco, y un clic a medias llega (D-916)', IM1_CON(async () => {
+  prueba('JT69', 'Un cambio que llega con la ventana abierta la vuelve a dibujar en su sitio: no se cierra, no cambia de semana ni de filtro, no pierde dónde iba ni el foco, y lo que se estaba pulsando sigue siendo lo mismo; un cliente borrado no se queda filtrando (D-916)', IM1_CON(async () => {
     await im1Sale(); await tablero([...Array.from({ length: 14 }, (_, i) => ({ ...pub(1, 'Foto', 18), id: 'm' + i, name: 'Foto M' + i })), { ...pub(2, 'Foto', 19), id: 'otra' }, pub(3, 'Foto', 12)]); await im1Abre(); await im3Abre(); await espera(750); await im3Ir('.pt-vi[data-n="1"]'); await im3Ir('.pt-vp'); const nodo = im3V(), b = im3q('.pt-vb'), p = im3q('.pt-p[data-slot="m9"]'); p.focus(); b.scrollTop = 120; const y = b.scrollTop; ok(y > 60, 'no baja: ' + y);
     M.setEstado('otra', 'cancelado'); await M.flush(); await M.personal.render(); igual([im3V() === nodo, im3Tit(), im3q('.pt-vp').getAttribute('aria-pressed'), im3q('.pt-vb').scrollTop, D.activeElement === p, im3q('.pt-p[data-slot="m9"]') === p, !!im3q('.pt-p[data-slot="otra"]')], [true, '16 – 22 nov', 'true', y, true, true, false], 'al llegar un cambio');
-    ptT('hoy').querySelector('.pt-sel'); await im3Ir('.pt-vi[data-n="1"]'); igual(im3q('.pt-vb').scrollTop, 0, 'otra semana, desde arriba');
+    await im3Ir('.pt-vi[data-n="1"]'); igual(im3q('.pt-vb').scrollTop, 0, 'otra semana, desde arriba');
+    await im3Ir(`.pt-vc[data-c="${CLIENTE}"]`); const p1 = M.personal._p, R = p1.calcular(p1.D), dv = x => { const n = D.createElement('div'); n.innerHTML = p1.EXT.portada.ventana(x); return n.querySelectorAll('.pt-vc[aria-pressed="true"]').length; }; igual([dv(R), dv({ ...R, filas: R.filas.filter(f => f.c.id !== CLIENTE) }), dv(R)], [1, 0, 0], 'un cliente borrado');
   }));
 
   prueba('JT70', 'Una publicación de la ventana se abre como desde Avisos, y un día de historias, sus historias; al volver al inicio, la ventana está cerrada (D-917)', IM1_CON(async () => {
@@ -302,7 +304,7 @@
         ok(v.left >= m.left + 8 && v.right <= m.right - 8 && v.top >= 8 && v.bottom <= W.innerHeight - 8 && Math.abs(v.left - m.left - (m.right - v.right)) < 2 && v.height > 500, que + 'la ventana ' + json([v.left, v.right, v.top, v.bottom, m.left, m.right]));
         const c = im3q('.pt-vb'); igual([c.scrollWidth <= c.clientWidth, c.scrollHeight > c.clientHeight], [true, true], que + 'baja por dentro');
         for (const e of im3a('.pt-vh > *, .pt-vf > *, .pt-vl > *, .pt-vb, .pt-vd')) { const r = e.getBoundingClientRect(); ok(r.left >= v.left && r.right <= v.right + 1, que + 'se sale ' + e.className); }
-        for (const e of im3a('.pt-px b, .pt-po, .pt-vh h2, .pt-vl span')) ok(e.scrollWidth <= e.clientWidth + 1 || W.getComputedStyle(e).display === 'inline-flex', `${que}se corta «${im1SinNb(e)}»`);
+        for (const e of im3a('.pt-px b, .pt-po, .pt-vh h2, .pt-vl span')) ok(e.scrollWidth <= e.clientWidth + 1 || !e.clientWidth, `${que}se corta «${im1SinNb(e)}»`);
         const cj = n => { const r = D.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
         for (const e of [...im3a('.pt-p').slice(0, 2), ...im3a('.pt-p[data-pp="hs"]')]) { const y = e.querySelector('.pt-pa').getBoundingClientRect(), r = e.getBoundingClientRect(); for (const n of e.querySelectorAll('b, small')) { const x = cj(n); ok(x.right <= y.left + 1 || x.left >= y.right - 1 || x.bottom <= y.top + 1 || x.top >= y.bottom - 1, `${que}«${im1SinNb(n)}» y la foto del cliente se montan`); ok(x.right <= r.right && y.right <= r.right && y.left >= r.left, que + 'se sale de su casilla'); } }
         const u = im3a('.pt-p').pop(); u.focus(); u.scrollIntoView({ block: 'nearest' }); const r = u.getBoundingClientRect(), z = c.getBoundingClientRect(); ok(r.bottom <= z.bottom + 1 && r.top >= z.top, que + 'no se llega a la última'); c.scrollTop = 0;
@@ -310,7 +312,7 @@
     } finally { f.style.height = h0; f.style.width = w0; M._test.barra(0); await hasta(() => W.innerWidth > 1100, 3000, 'la ventana ancha'); }
   }));
 
-  prueba('JT72', 'En una Mesa que solo mira, la ventana se abre, pasa de semana y filtra, y la guarda conoce todos sus botones; en la «Vista cliente» no se abre, y al pasar a la página de un esporádico se va (D-916, D-542)', IM1_CON(async () => {
+  prueba('JT72', 'En una Mesa que solo mira, la ventana se abre, pasa de semana y filtra, y la guarda conoce todos sus botones; en la «Vista cliente» no se abre, y si la página enseña otra cosa, se va (D-916, D-542)', IM1_CON(async () => {
     await im1Sale(); await im1Abre();
     try { vaOn(); await espera(60); const n = await djN(); vaClic(ptT('prog').querySelector('.pt-abre')); await hasta(() => im3V(), 2000, 'mirando no se abre'); await espera(750); igual(vaControles(im3V()).filter(x => x.c === '?' || x.d === '?' || x.i === '?').map(x => x.f), [], 'la guarda no sabe qué es'); vaClic(im3q('.pt-vi[data-n="1"]')); vaClic(im3q('.pt-vp')); await espera(30); igual([im3Tit(), im3q('.pt-vp').getAttribute('aria-pressed'), await djN()], ['16 – 22 nov', 'true', n], 'mirando'); vaClic(im3q('.pt-vx')); await espera(20); ok(!im3V(), 'mirando no se cierra'); } finally { vaOff(); }
     const E = M.personal._p.EXT.portada, root = M._in.root(); root.classList.add('client'); try { igual([E.venAbrir('prog'), !!im3V()], [false, false], 'en la «Vista cliente»'); } finally { root.classList.remove('client'); }
@@ -334,13 +336,13 @@
 
   prueba('JT75', 'Al enseñar una semana pide las miniaturas que le faltan, una sola vez cada una, y las pone al llegar (D-916)', IM1_CON(async () => {
     await im1Sale(); await tablero([pub(1, 'Foto', 11), { ...pub(2, 'Foto', 19), id: 'lejos' }]); M._in.S.slots.find(s => s.id === 'lejos').photos = ['foto-jt75']; await im1Abre(); const X = M._in, de = X.loadThumbs, pide = [];
-    try { X.loadThumbs = async l => { pide.push(...l); }; await im3Abre(); await espera(750); ok(!pide.includes('foto-jt75'), 'pide las de otra semana'); await im3Ir('.pt-vi[data-n="1"]'); await im3Ir('.pt-vp', 2); igual(pide.filter(x => x === 'foto-jt75').length, 1, 'pedida'); ok(im3q('.pt-p[data-slot="lejos"] .pt-pf svg'), 'sin foto aún, su icono');
-      M.files['foto-jt75'] = { id: 'foto-jt75', thumbUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=' }; await M.personal.render(); ok(im3q('.pt-p[data-slot="lejos"] .pt-pf img'), 'al llegar'); } finally { X.loadThumbs = de; delete M.files['foto-jt75']; }
+    try { let llega; X.loadThumbs = async l => { pide.push(...l); if (l.includes('foto-jt75')) await new Promise(r => { llega = r; }); }; await im3Abre(); await espera(750); ok(!pide.includes('foto-jt75'), 'pide las de otra semana'); await im3Ir('.pt-vi[data-n="1"]'); await im3Ir('.pt-vp', 2); igual(pide.filter(x => x === 'foto-jt75').length, 1, 'pedida'); ok(im3q('.pt-p[data-slot="lejos"] .pt-pf svg'), 'sin foto aún, su icono');
+      M.files['foto-jt75'] = { id: 'foto-jt75', thumbUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=' }; llega(); await hasta(() => im3q('.pt-p[data-slot="lejos"] .pt-pf img'), 2000, 'al llegar no se pone'); } finally { X.loadThumbs = de; delete M.files['foto-jt75']; }
   }));
 
   prueba('JT76', 'La ventana sale de su tarjeta y vuelve a ella; se puede cerrar a medio abrir y volver a abrir mientras se va, sin que quede otra; lo que se va no recibe clics; con «reducir movimiento», solo un fundido (D-916)', IM1_CON(async () => {
     await im1Sale(); await im1Abre(); const p = M.personal._p, mv = () => im3q('.pt-v').getAnimations()[0].effect.getKeyframes(); ptT('prog').click(); ok(/translate/.test(mv()[0].transform) && /scale\(0?\.95\)/.test(mv()[0].transform), 'de dónde sale: ' + json(mv()[0].transform));
-    im3Tecla('Escape'); const s = q('.pt-sale'); igual([!!im3V(), !!s, s && W.getComputedStyle(s).pointerEvents, s && s.querySelectorAll('[data-pp]').length, s && s.inert], [false, true, 'none', 0, true], 'cerrada a medio abrir'); p.EXT.portada.venAbrir('prog'); igual(qa('.pt-ven').length, 1, 'abierta mientras se iba'); await espera(300); igual(qa('.pt-ven').length, 1, 'un rato después'); im3Tecla('Escape'); await hasta(() => !q('.pt-ven'), 2000, 'queda la que se va');
+    im3Tecla('Escape'); const s = q('.pt-sale'); igual([!!im3V(), !!s, s && W.getComputedStyle(s).pointerEvents, s && s.querySelectorAll('[data-pp]').length, s && s.inert], [false, true, 'none', 0, true], 'cerrada a medio abrir'); const va = s.querySelector('.pt-v').getAnimations().pop().effect.getKeyframes().pop().transform; ok(/translate/.test(va) && !/translate\(0px/.test(va), 'a dónde vuelve: ' + va); p.EXT.portada.venAbrir('prog'); igual(qa('.pt-ven').length, 1, 'abierta mientras se iba'); await espera(300); igual(qa('.pt-ven').length, 1, 'un rato después'); im3Tecla('Escape'); await hasta(() => !q('.pt-ven'), 2000, 'queda la que se va');
     const mm = W.matchMedia; try { W.matchMedia = x => (/reduced-motion/.test(x) ? { matches: true, addEventListener() {}, removeEventListener() {} } : mm.call(W, x)); if (!p.pocoMov()) throw new Error('no se simula'); p.EXT.portada.venAbrir('prog'); ok(mv().every(k => !k.transform || k.transform === 'none'), 'se mueve'); } finally { W.matchMedia = mm; }
   }));
   // ---- /inicio-mesa · lote 3 ----

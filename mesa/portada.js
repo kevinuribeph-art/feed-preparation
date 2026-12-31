@@ -88,6 +88,23 @@
       for (const x of l) { const n = d.espera(x); for (const c of x.clientes) { const y = m.get(c); if (y === undefined || (n != null && (y == null || n > y))) m.set(c, n); } }
       return [...m].map(([id, dias]) => ({ id, dias })).sort((a, b) => (b.dias == null ? -1 : b.dias) - (a.dias == null ? -1 : a.dias));
     },
+    // ---- inicio-mesa · lote 9 ----
+    // Tu día (D-966). `l`: [{ dia, u (su último día), hora, ya (hecha, y ya no recién marcada: esa sigue en su sitio), c (cuándo se creó) }]. Lo de ese día, también lo que empezó antes y sigue: `h`, su hora,
+    // solo el primer día. Por hora; lo que no tiene, al final, y lo hecho detrás
+    delDia: (l, dia) => l.filter(x => x.dia && x.dia <= dia && x.u >= dia).map(x => ({ ...x, h: x.dia === dia ? x.hora || '' : '' }))
+      .sort((a, b) => (a.h || '99').localeCompare(b.h || '99') || (a.h ? 0 : !!a.ya - !!b.ya) || String(a.c || '').localeCompare(String(b.c || ''))),
+    // hoy, alrededor de la raya: encima, lo hecho sin hora y lo que ya ha empezado; debajo, lo que queda
+    conRaya(l, hoy, ahora) {
+      const t = cuentas.delDia(l, hoy), fue = x => (x.h ? x.h < ahora || (x.h === ahora && !!x.ya) : !!x.ya), a = t.filter(fue);
+      return { antes: [...a.filter(x => !x.h), ...a.filter(x => x.h)], quedan: t.filter(x => !fue(x)) };
+    },
+    // de un tramo, por días: [{ dia, l }], solo los que tienen algo; lo de varios días, en cada uno
+    porDias(l, d0, d1, mas) {
+      const m = new Map();
+      for (const x of l) if (x.dia) for (let d = x.dia > d0 ? x.dia : d0, u = x.u < d1 ? x.u : d1; d <= u; d = mas(d, 1)) m.set(d, [...(m.get(d) || []), x]);
+      return [...m.keys()].sort().map(dia => ({ dia, l: cuentas.delDia(m.get(dia), dia) }));
+    },
+    // ---- /inicio-mesa · lote 9 ----
     // las cosas de antes de hoy sin hacer; lo de varios días, desde el último
     retrasadas: d => d.items.filter(x => COSA[x.tipo] && x.cat === 'pasado' && !x.hecha),
     deHoy: d => d.items.filter(x => COSA[x.tipo] && x.cat === 'hoy' && !x.hecha),
@@ -170,7 +187,8 @@
       + (u ? `<div class="pt-f" data-id="${esc(u.r.id)}"><button type="button" class="pt-o" data-pp="pt-cobrar" data-id="${esc(u.r.id)}" title="Marcar cobrada" aria-label="Marcar cobrada la de ${esc(nombre(u.r.cliente))}, ${esc(eur(u.r.importe))}">${p.ICO.hecho}</button><span class="pt-fn" title="${esc([u.r.factura ? 'Factura ' + u.r.factura : '', C.nombre(u.r, R.hoy)].filter(Boolean).join(' · '))}"><span>${esc(nombre(u.r.cliente))}</span><small${u.e.k === 'retrasada' ? ' class="red"' : ''}>${esc(cuando(u))}</small></span><b>${esc(eur(u.r.importe))}</b></div>`
         : `<p class="pt-d"><span>${c.mes.length ? 'Todo cobrado este mes' : 'Ninguna factura pendiente'}</span></p>`), abre);
   }
-  const html = R => hoyHTML(R) + progHTML(R) + espHTML(R) + cobHTML(R);
+  // cada una por su lado: la rejilla de la página (personal.js, `pagina`) las pone en su columna
+  const tarjetas = R => ({ hoy: hoyHTML(R), prog: progHTML(R), esp: espHTML(R), cob: cobHTML(R), dia: diaHTML(R) });
 
   // ---------- el globo de un filtro, con una rueda ----------
   // Cuelga de su botón, dentro de #mesa y fuera de la página: un dato que llega la vuelve a dibujar y él sigue abierto y donde iba. Girar
@@ -231,7 +249,7 @@
     if (mudo) { if (g.o.alIrse) g.o.alIrse(); } else if (g.o.alCerrar) g.o.alCerrar();
     const n = foco && !mudo && (g.o.vuelve ? g.o.vuelve() : g.o.ancla()); if (n) n.focus({ preventScroll: true });
   }
-  const tras = enInicio => { if (G) { if (enInicio && G.o.ancla()) { if (G.o.poner) G.o.poner(); colocar(); } else cerrar(false, true); } if (V) { if (enInicio) fotos(); else venCerrar(false, true); } };
+  const tras = enInicio => { trasDia(enInicio); if (G) { if (enInicio && G.o.ancla()) { if (G.o.poner) G.o.poner(); colocar(); } else cerrar(false, true); } if (V) { if (enInicio) fotos(); else venCerrar(false, true); } };
 
   // ---------- la ventana encima (D-916) ----------
   // La de una tarjeta: sale de ella y vuelve a ella. Va en el html de la página (`ventana`, que pide personal.js), así que un dato que llega la
@@ -367,25 +385,26 @@
     // lo suyo (la semana o el mes, el campo y el filtro) está en el `st` de personal.js, que dibuja los días y «Sin fecha» (tareasHTML)
     tareas: {
       nombre: 'Tareas', sale: () => enPag('[data-pp="pt-tar"]'),
-      de(o) { const s = P().st; s.vista = o.vista === 'mes' ? 'mes' : 'semana'; s.tsem = s.tmes = 0; return {}; },   // siempre por hoy
+      de(o) { const s = P().st; s.vista = o.vista === 'mes' ? 'mes' : 'semana'; s.tsem = o.sem || 0; s.tmes = 0; return {}; },   // por hoy; desde Tu día, por la semana que se esté mirando
       html(R) {
-        const p = P(), s = p.st; s.tf.q = s.tf.q.filter(x => x === p.PERS || x === p.TRAB || p.cliOk(x));   // uno que se ha borrado no se queda filtrando
+        const p = P(), s = p.st; fLimpia();
         const z = p.tareasHTML(R, null, true), t = esc(May(p.tramoV(R.hoy).t)), n = retrasadas(datos(R)).length, por = s.vista === 'mes' ? 'Mes' : 'Semana', et = etiqueta();
         const seg = [['semana', 'Semana'], ['mes', 'Mes']].map(([v, x]) => `<button type="button" class="${s.vista === v ? 'on' : ''}" data-pp="tvista" data-v="${v}" aria-pressed="${s.vista === v}">${x}</button>`).join('');
         const ir = (d, x) => `<button type="button" class="pt-vi ${d < 0 ? 'pp-ant' : 'pp-sig'}" data-pp="tnav" data-d="${d}" data-n="${d}" aria-label="${por} ${x}" title="${por} ${x}">${p.ICO.der}</button>`;
         return `<header class="pt-vh pt-vht"><h2>Tareas</h2><div class="seg pt-vs2" role="group" aria-label="Por semana o por mes">${seg}</div>`
-          + `<span class="pt-bf${et ? ' act' : ''}"><button type="button" class="pt-bfb" data-pp="pt-vfil" aria-haspopup="dialog" aria-expanded="${!!(G && G.de === 'filtro')}" aria-label="Filtrar${et ? ': ' + esc(et) : ''}" title="${et ? esc(et) : 'Filtrar'}">${p.ICO.filtro}${et ? `<span>${esc(et)}</span>` : ''}</button>${et ? `<button type="button" class="pt-bfx" data-pp="pt-vfqx" aria-label="Quitar el filtro" title="Quitar el filtro">${p.ICO.x}</button>` : ''}</span>`
+          + botonF('pt-vfil', 'pt-vfqx', 'filtro', et)
           + `<span class="pt-vnv">${ir(-1, 'anterior')}<b class="pp-rango" data-pp="trango" role="button" tabindex="0" aria-live="polite" title="Doble clic o Intro: volver a hoy">${t}</b>${ir(1, 'siguiente')}</span>${venX()}</header>`
           + `<div class="pt-vt">${z.nueva}${n ? `<button type="button" class="pt-vre" data-pp="pt-retr" title="Ver lo que se ha pasado"><b>Retrasadas</b> <span>${n}</span>${p.ICO.der}</button>` : ''}</div>`
           + `<div class="pt-vb pt-vtc" data-k="lista">${z.sin}<div class="pt-vdd">${z.cuerpo}</div></div>`;
       },
       clic(k) {
         if (k === 'pt-vfil') { if (G) cerrar(true); else filtroAbrir(); }
-        else if (k === 'pt-vfqx') { cerrar(false, true); sinFiltro(); const b = botonFiltro(); if (b) b.focus({ preventScroll: true }); }
+        else if (k === 'pt-vfqx') fuera1(false);
       }
     },
     retr: {
-      nombre: 'Retrasadas', encima: true, sale: () => enPag('.pt-v[data-t="tareas"] [data-pp="pt-retr"]') || (V ? null : enPag('.pt-t[data-t="hoy"] [data-pp="pt-retr"]') || enPag('.pt-t[data-t="hoy"]')),
+      nombre: 'Retrasadas', encima: true, de(o) { retrDia = !!o.dia; return {}; },   // de la línea de Tu día, con su filtro; de la pastilla de Hoy, con lo que mira ella
+      sale: () => enPag('.pt-v[data-t="tareas"] [data-pp="pt-retr"]') || (V ? null : retrDia ? enPag('.pt-dia [data-pp="pt-retr"]') || enPag('.pt-dia [data-pp="pt-tar"]') : enPag('.pt-t[data-t="hoy"] [data-pp="pt-retr"]') || enPag('.pt-t[data-t="hoy"]')),
       html(R) {
         const d = datos(R), l = retrasadas(d), n = l.filter(x => x.k).length;
         return venCab('Retrasadas', '', l.length > 1 ? `<span class="pt-rn">${l.length} sin hacer</span>` : '')
@@ -542,11 +561,11 @@
   // quién y el aviso. Cada cosa entra al elegirla; se cierra con Esc, pulsando fuera o creando. Con el ratón, el foco no sale del campo: se sigue escribiendo.
   const TDO = '#t', MAXAV = 6, UNI = [['m', 'minutos'], ['h', 'horas'], ['d', 'días'], ['s', 'semanas']];
   let T = null;   // { ven, pop, mes: 'AAAA-MM', dia (el del teclado), rh (las ruedas de la hora, abiertas), era (lo de antes de abrirlas), q, a, falta }
-  const tN = () => P().nuevaN(T.ven), tCampo = () => P().campoN(T.ven);
+  const tN = () => P().nuevaN(T.ven), tV = () => P().verN(T.ven), tCampo = () => P().campoN(T.ven);
   const mesMas = (m, n) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + n, 1)).toISOString().slice(0, 7);
   const DIAL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], diaLargo = d => { const p = P(); return `${DIAL[p.dow(d)]} ${+d.slice(8)} de ${p.MESL[+d.slice(5, 7) - 1]} de ${d.slice(0, 4)}`; };
   function campoAbrir(ven, teclado) {
-    const p = P(), N = p.nuevaN(ven), i = p.campoN(ven); if (!i) return false; const base = N.fecha || I().hoy();
+    const p = P(), i = p.campoN(ven); if (!i) return false; const base = p.verN(ven).fecha || I().hoy();
     const ok = abrir({
       de: 'nueva', ancla: () => p.cajaN(ven), nombre: 'Fecha, aviso y para quién', clase: 'pt-tdo' + (ven ? '' : ' izq'), izq: !ven, sep: 8, vuelve: () => p.campoN(ven),
       armar(pop) {
@@ -566,8 +585,8 @@
       esc: () => { if (!T.rh) return false; Object.assign(tN(), T.era); horaCierra(); p.camposNueva(ven); return true; },
       tecla: tTecla,
       antes: () => { if (T.rh) horaVale(); const n = T.pop.querySelector('[data-pz="n"]'); const a = D.activeElement; if (n && n === a) tCambia({ target: n }); else if (a && T.pop.contains(a) && a.matches('.mx-in')) a.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); },   // lo tecleado sin confirmar entra
-      alIrse: () => { T = null; p.clasesN(ven); if (p.page) p.page.style.paddingBottom = ''; },
-      alCerrar: () => { T = null; p.trasClic(() => { p.clasesN(ven); if (!T && p.page) p.page.style.paddingBottom = ''; }); }
+      alIrse: () => { T = null; p.clasesN(ven); sinHueco(); },
+      alCerrar: () => { T = null; p.trasClic(() => { p.clasesN(ven); if (!T) sinHueco(); }); }
     });
     if (!ok) return false; p.clasesN(ven); hueco(); colocar(); return true;
   }
@@ -575,12 +594,14 @@
   function hueco() {
     const n = P().cajaN(T.ven), c = n && !T.ven && n.closest('.pp'); if (!c) return; const r = n.getBoundingClientRect(), h = T.pop.offsetHeight + 16, falta = r.bottom + h - window.innerHeight;
     if (falta <= 0 || r.top - h >= 0) return; const s = Math.ceil(Math.min(falta, Math.max(0, r.top - c.getBoundingClientRect().top - 8))), y = c.scrollTop + s;
+    c.style.setProperty('--pt-alto', c.firstElementChild.offsetHeight + 'px');   // en una sola pantalla la página mide lo que la ventana: que no encoja con el sitio de más
     if (y > c.scrollHeight - c.clientHeight) { const de = parseFloat(getComputedStyle(c).paddingBottom) + c.clientHeight; c.style.paddingBottom = de + 'px'; c.style.paddingBottom = Math.ceil(de - (c.scrollHeight - c.clientHeight - y)) + 'px'; }
     c.scrollTop = y;
   }
+  const sinHueco = () => { const c = P().page; if (c) { c.style.paddingBottom = ''; c.style.removeProperty('--pt-alto'); } };
   // el calendario o, en su sitio y del mismo alto, las dos ruedas de la hora
   function calDibuja() {
-    const p = P(), N = tN(), hoy = I().hoy(), c = T.pop.querySelector('.pt-tca'), a = D.activeElement, era = c.contains(a) ? a.dataset.d ? '[data-d][tabindex="0"]' : a.dataset.n ? `[data-n="${a.dataset.n}"]` : '' : '';
+    const p = P(), N = tV(), hoy = I().hoy(), c = T.pop.querySelector('.pt-tca'), a = D.activeElement, era = c.contains(a) ? a.dataset.d ? '[data-d][tabindex="0"]' : a.dataset.n ? `[data-n="${a.dataset.n}"]` : '' : '';
     if (T.rh) { c.querySelector('.pt-tch b').textContent = p.diaN(N.fecha); horaLinea(); return; }
     const d1 = T.mes + '-01', desde = p.addD(d1, -((p.dow(d1) + 6) % 7)), b = (k, i, t) => `<button type="button" class="pt-tci" data-n="${k}" aria-label="${t}" title="${t}">${p.ICO[i]}</button>`;
     if (T.dia.slice(0, 7) !== T.mes) T.dia = N.fecha.slice(0, 7) === T.mes ? N.fecha : hoy.slice(0, 7) === T.mes ? hoy : d1;
@@ -590,20 +611,20 @@
     horaLinea(); if (era) { const n = c.querySelector(era); if (n) n.focus({ preventScroll: true }); }
   }
   function horaLinea() {
-    const p = P(), N = tN(), h = T.pop.querySelector('.pt-tho'), t = `<button type="button" class="pt-thb${N.hora ? '' : ' va'}" data-n="hora" aria-expanded="${!!T.rh}" aria-label="${N.hora ? 'Hora: ' + N.hora : 'Sin hora. Ponerle una'}">${p.ICO.reloj}<b>${N.hora || 'Sin hora'}</b>${p.ICO.chev}</button>${T.rh ? '<button type="button" class="pt-tac" data-n="listo">Listo</button>' : ''}${N.hora ? '<button type="button" class="pt-tgr" data-n="sinh">Quitar la hora</button>' : ''}`;
+    const p = P(), N = tV(), h = T.pop.querySelector('.pt-tho'), t = `<button type="button" class="pt-thb${N.hora ? '' : ' va'}" data-n="hora" aria-expanded="${!!T.rh}" aria-label="${N.hora ? 'Hora: ' + N.hora : 'Sin hora. Ponerle una'}">${p.ICO.reloj}<b>${N.hora || 'Sin hora'}</b>${p.ICO.chev}</button>${T.rh ? '<button type="button" class="pt-tac" data-n="listo">Listo</button>' : ''}${N.hora ? '<button type="button" class="pt-tgr" data-n="sinh">Quitar la hora</button>' : ''}`;
     if (h._t === t) return; const a = D.activeElement, k = h.contains(a) && a.dataset.n; h.innerHTML = h._t = t; if (k) { const n = h.querySelector(`[data-n="${k}"]`) || h.querySelector('[data-n="hora"]'); n.focus({ preventScroll: true }); }
   }
   function horaAbre() {
-    const p = P(), N = tN(), c = T.pop.querySelector('.pt-tca'), era = { fecha: N.fecha, hora: N.hora }, h = N.hora || '10:00';
+    const p = P(), N = tN(), c = T.pop.querySelector('.pt-tca'), era = { fecha: N.fecha, hora: N.hora, sinF: N.sinF }, h = N.hora || '10:00';
     const rh = ruedasHora({ hora: h, alMover: v => { if (T && T.rh === rh) { tN().hora = v; p.pastillaPon(T.ven); horaLinea(); avDibuja(); } } }); if (!rh) return;
-    N.fecha = N.fecha || I().hoy(); N.hora = h; T.era = era; T.rh = rh;
+    N.fecha = tV().fecha || I().hoy(); N.sinF = false; N.hora = h; T.era = era; T.rh = rh;
     c.innerHTML = `<div class="pt-tch"><button type="button" class="pt-tci" data-n="listo" aria-label="Volver al calendario" title="Volver al calendario">${p.ICO.der}</button><b></b><span class="pt-tci"></span></div><div class="pt-thc"></div><div class="pt-tho"></div>`;
     c.querySelector('.pt-thc').append(rh.el); rh.armar(); calDibuja(); p.pastillaPon(T.ven); avDibuja(); rh.foco();
   }
-  const horaCierra = () => { T.rh = null; T.era = null; T.mes = (tN().fecha || T.mes).slice(0, 7); T.dia = tN().fecha || T.dia; calDibuja(); avDibuja(); const i = tCampo(); if (i) i.focus({ preventScroll: true }); };
+  const horaCierra = () => { T.rh = null; T.era = null; T.mes = (tV().fecha || T.mes).slice(0, 7); T.dia = tV().fecha || T.dia; calDibuja(); avDibuja(); const i = tCampo(); if (i) i.focus({ preventScroll: true }); };
   const horaVale = () => { tN().hora = T.rh.valor(); P().camposNueva(T.ven); };
   function tDia(d, teclado) {
-    const N = tN(); N.fecha = d; if (!d) N.hora = ''; if (d) { T.dia = d; if (teclado) T.mes = d.slice(0, 7); }
+    const N = tN(); N.fecha = d; N.sinF = !d; if (!d) N.hora = ''; if (d) { T.dia = d; if (teclado) T.mes = d.slice(0, 7); }
     P().camposNueva(T.ven); calDibuja(); avDibuja();
   }
   function tQuien(v) {
@@ -615,7 +636,7 @@
   // ----- el aviso: los de siempre (D-475), y uno a su manera. Sin día no hay cuándo, y con lo ya pasado no llegaría: se dice
   const tAv = () => P().avisoN(T.ven), esPz = x => typeof x === 'object';
   function avDibuja() {
-    const p = P(), N = tN(), c = T.pop.querySelector('.pt-tav'), pasado = N.fecha && p.pasoN(N);
+    const p = P(), N = tV(), c = T.pop.querySelector('.pt-tav'), pasado = N.fecha && p.pasoN(N);
     const no = !N.fecha ? 'Ponle un día y podrás avisarte.' : !pasado ? '' : N.fecha === I().hoy() && !N.hora ? 'Sin hora, avisa a las 09:00 y ya ha pasado. Ponle una hora.' : 'Ya ha pasado: no puede avisarte.';
     if (no) { T.a = null; const t = `<p class="pt-tno">${no}</p>`; if (c._t !== t) c.innerHTML = c._t = t; return; }
     if (T.a) T.a.poner();
@@ -623,7 +644,7 @@
       const A = M.avisos, l = () => tAv(), otros = () => l().filter(esPz).slice(1);
       T.a = ruedaVarias({
         nombre: 'Aviso en tu iPhone', marcas: () => { const pz = l().filter(esPz); return [...l().filter(x => !esPz(x)), ...pz.slice(1).map((x, i) => 'o' + i), ...(pz.length ? ['pz'] : [])]; },
-        opciones: () => [{ v: '', t: 'Sin aviso' }, ...A.opciones('tar', l().filter(x => !esPz(x))).map(k => ({ v: k, t: A.texto1(k, p.cuandoN(tN())) })), ...otros().map((x, i) => ({ v: 'o' + i, t: A.texto1(x, p.cuandoN(tN())) })), { v: 'pz', t: 'Personalizado' }], alTocar: tAviso
+        opciones: () => [{ v: '', t: 'Sin aviso' }, ...A.opciones('tar', l().filter(x => !esPz(x))).map(k => ({ v: k, t: A.texto1(k, p.cuandoN(tV())) })), ...otros().map((x, i) => ({ v: 'o' + i, t: A.texto1(x, p.cuandoN(tV())) })), { v: 'pz', t: 'Personalizado' }], alTocar: tAviso
       });
       if (!T.a) { c.innerHTML = c._t = '<p class="pt-tno">No se ha cargado la lista. Recarga la Mesa.</p>'; return; }
       c._t = ''; c.innerHTML = '<div class="pt-frr" data-r="a"></div><div class="pt-tpz" hidden></div>'; c.firstChild.append(T.a.el); T.a.armar();
@@ -738,9 +759,9 @@
     avisa(`Copiado: «${t}». Pégaselo a Claude.`, { key: 'pt-ccr', ms: 6000 });
   }
 
-  // ---------- el filtro de la ventana de tareas (D-942) ----------
+  // ---------- el filtro de las tareas, el mismo en su ventana y en Tu día (D-942, D-969) ----------
   const TIPOS = [['tarea', 'Tareas', 'tarea'], ['sesion', 'Sesiones', 'sesion'], ['reunion', 'Reuniones', 'reunion'], ['camp', 'Campañas', 'campana']];
-  const botonFiltro = () => enPag('.pt-v[data-t="tareas"] [data-pp="pt-vfil"]');
+  const botonFiltro = pag => enPag(pag ? '.pt-dia [data-pp="pt-dfil"]' : '.pt-v[data-t="tareas"] [data-pp="pt-vfil"]');
   const quienF = x => (x === P().PERS ? 'Personal' : x === P().TRAB ? 'Trabajo' : nombre(x));
   // lo elegido, en pocas palabras: hasta dos por su nombre, y más, cuántos
   function etiqueta() {
@@ -749,36 +770,49 @@
     if (f.t.length) u.push(y(TIPOS.filter(t => f.t.includes(t[0])).map(t => t[1]), true) || `${f.t.length} tipos`);
     if (f.noh) u.push('Sin lo hecho'); return u.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(', ');
   }
+  const botonF = (abre, quita, de, et) => `<span class="pt-bf${et ? ' act' : ''}"><button type="button" class="pt-bfb" data-pp="${abre}" aria-haspopup="dialog" aria-expanded="${!!(G && G.de === de)}" aria-label="Filtrar${et ? ': ' + esc(et) : ''}" title="${et ? esc(et) : 'Filtrar'}">${P().ICO.filtro}${et ? `<span>${esc(et)}</span>` : ''}</button>${et ? `<button type="button" class="pt-bfx" data-pp="${quita}" aria-label="Quitar el filtro" title="Quitar el filtro">${P().ICO.x}</button>` : ''}</span>`;
+  const fLimpia = () => { const p = P(), f = p.st.tf; if (f.q.some(x => x !== p.PERS && x !== p.TRAB && !p.cliOk(x))) p.st.tf = { ...f, q: f.q.filter(x => x === p.PERS || x === p.TRAB || p.cliOk(x)) }; };   // uno que se ha borrado no se queda filtrando
   const pon = f => { P().st.tf = { ...P().st.tf, ...f }; P().pintar(); }, sinFiltro = () => pon({ q: [], t: [], noh: false });
+  // en Tu día, quitarlo lo devuelve también a hoy, si lo que se ve lo eligió «Cuándo»
+  const sinFiltroDia = () => { const p = P(), t = p.st.td; if (t.solo || (t.v !== 'd' && !t.l)) p.st.td = { ...p.TD0 }; sinFiltro(); };
+  const fuera1 = pag => { cerrar(false, true); if (pag) sinFiltroDia(); else sinFiltro(); const b = botonFiltro(pag); if (b) b.focus({ preventScroll: true }); };
   const mete = (l, v) => (!v ? [] : l.includes(v) ? l.filter(x => x !== v) : [...l, v]);
-  function filtroAbrir() {
-    const p = P(), ico = i => `<span class="pt-ric">${p.ICO[i]}</span>`; let q = null, t = null, caja = null;
-    const lee = () => p.cosasV(V && V.R ? V.R : p.calcular(p.D)), cuantas = (C, f) => C.dentro.filter(k => p.pasaV(k, { ...p.st.tf, ...f })).length;
-    const quienes = C => { const con = new Set([...C.l.filter(k => !k.hecha), ...C.dentro].flatMap(k => p.clis(k))), R = p.calcular(p.D); return [...R.filas.map(f => f.c.id), ...p.esps().map(e => e.id)].filter(c => con.has(c) || p.st.tf.q.includes(c)); };
-    const pie = C => { const n = cuantas(C, {}), v = caja.querySelector('[data-f="noh"]'); v.setAttribute('aria-checked', String(p.st.tf.noh)); caja.querySelector('.pt-fn2').textContent = pl(n, 'cosa', 'cosas'); };
-    let C = null;
+  // pag: el de Tu día, que lleva además «Cuándo» y cuenta lo que mira la tarjeta
+  function filtroAbrir(pag) {
+    const p = P(), ico = i => `<span class="pt-ric">${p.ICO[i]}</span>`, W = {}; let caja = null, C = null;
+    const lee = () => { const R = !pag && V && V.R ? V.R : p.calcular(p.D); return pag ? cosasD(R) : p.cosasV(R); }, cuantas = f => C.dentro.filter(k => p.pasaV(k, { ...p.st.tf, ...f })).length;
+    const quienes = () => { const con = new Set([...C.l.filter(k => !k.hecha), ...C.dentro].flatMap(k => p.clis(k))), R = p.calcular(p.D); return [...R.filas.map(f => f.c.id), ...p.esps().map(e => e.id)].filter(c => con.has(c) || p.st.tf.q.includes(c)); };
+    const pie = () => { caja.querySelector('[data-f="noh"]').setAttribute('aria-checked', String(p.st.tf.noh)); caja.querySelector('.pt-fn2').textContent = pl(cuantas({}), 'cosa', 'cosas'); };
+    const mide = () => { const t = pag && enPag('.pt-dia'); if (t) caja.style.width = Math.min(440, t.offsetWidth - 18) + 'px'; };   // de lado a lado de su tarjeta
+    const todas = () => { if (!caja) return; mide(); C = lee(); for (const k in W) W[k].poner(); pie(); };   // también si la página se queda igual: las cifras de una rueda dependen de las otras
+    const RU = [
+      ['q', 'De quién', { marcas: () => p.st.tf.q, alTocar: v => { pon({ q: mete(p.st.tf.q, v) }); todas(); }, opciones: () => [{ v: '', t: 'Todos', ico: ico('reunion'), n: cuantas({ q: [] }) }, { v: p.TRAB, t: 'Trabajo', ico: ico('maletin') }, { v: p.PERS, t: 'Personal', ico: ico('cliente') }, ...quienes().map(c => ({ v: c, t: nombre(c), ico: p.avatar(c, 'xs') }))].map(x => ({ n: cuantas({ q: [x.v] }), ...x })) }],
+      ...(pag ? [['c', 'Cuándo', { una: true, marcas: () => [cuaOn()].filter(Boolean), alTocar: v => { cua(v); todas(); }, opciones: () => [{ v: '', t: cuaIni() }, ...CUA.map(([v, t]) => ({ v, t }))] }]] : []),
+      ['t', 'Qué', { marcas: () => p.st.tf.t, alTocar: v => { pon({ t: mete(p.st.tf.t, v) }); todas(); }, opciones: () => [{ v: '', t: 'Todo', ico: '', n: cuantas({ t: [] }) }, ...TIPOS.map(([v, x, i]) => ({ v, t: x, ico: ico(i), n: cuantas({ t: [v] }) }))] }]
+    ];
     abrir({
-      de: 'filtro', ancla: botonFiltro, nombre: 'Filtrar las tareas', clase: 'pt-fil', izq: true, alCerrar: () => p.pintar(),
+      de: pag ? 'fdia' : 'filtro', ancla: () => botonFiltro(pag), nombre: 'Filtrar las tareas', clase: 'pt-fil' + (pag ? ' pt-fdi' : ''), izq: true, alCerrar: () => p.pintar(), ...(pag ? { sep: 5, borde: () => enPag('.pt-dia .pt-h') } : {}),
       armar(pop) {
-        caja = pop; C = lee();
-        pop.innerHTML = `<div class="pt-fr"><h3>De quién</h3><div class="pt-frr" data-r="q"></div></div><div class="pt-fr"><h3>Qué</h3><div class="pt-frr" data-r="t"></div></div>`
+        caja = pop; mide(); C = lee();
+        pop.innerHTML = RU.map(([k, t]) => `<div class="pt-fr"><h3>${t}</h3><div class="pt-frr" data-r="${k}"></div></div>`).join('')
           + `<div class="pt-fno"><button type="button" role="checkbox" aria-checked="false" data-f="noh"><b class="pt-cas">${p.ICO.hecho}</b>Esconder lo hecho</button></div><div class="pt-fpi"><button type="button" class="pt-fqu" data-f="nada">Quitar filtros</button><span class="pt-fn2" role="status"></span></div>`;
-        q = ruedaVarias({ nombre: 'De quién', marcas: () => p.st.tf.q, alTocar: v => pon({ q: mete(p.st.tf.q, v) }), opciones: () => [{ v: '', t: 'Todos', ico: ico('reunion'), n: cuantas(C, { q: [] }) }, { v: p.TRAB, t: 'Trabajo', ico: ico('maletin') }, { v: p.PERS, t: 'Personal', ico: ico('cliente') }, ...quienes(C).map(c => ({ v: c, t: nombre(c), ico: p.avatar(c, 'xs') }))].map(x => ({ n: cuantas(C, { q: [x.v] }), ...x })) });
-        t = ruedaVarias({ nombre: 'Qué', marcas: () => p.st.tf.t, alTocar: v => pon({ t: mete(p.st.tf.t, v) }), opciones: () => [{ v: '', t: 'Todo', ico: '', n: cuantas(C, { t: [] }) }, ...TIPOS.map(([v, x, i]) => ({ v, t: x, ico: ico(i), n: cuantas(C, { t: [v] }) }))] });
-        if (!q) { pop.innerHTML = '<p class="pt-no">No se ha cargado la lista. Recarga la Mesa.</p>'; return null; }
-        for (const [k, r] of [['q', q], ['t', t]]) { pop.querySelector(`[data-r="${k}"]`).append(r.el); r.armar(); }
-        pop.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; if (b.dataset.f === 'noh') pon({ noh: !p.st.tf.noh }); else { sinFiltro(); q.el.focus({ preventScroll: true }); } });
-        pie(C); return q.el;
+        for (const [k, t, o] of RU) {
+          const r = W[k] = ruedaVarias({ nombre: t, ...o }); if (!r) { delete W[k]; pop.innerHTML = '<p class="pt-no">No se ha cargado la lista. Recarga la Mesa.</p>'; caja = null; return null; }
+          pop.querySelector(`[data-r="${k}"]`).append(r.el); r.armar();
+        }
+        pop.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; if (b.dataset.f === 'noh') pon({ noh: !p.st.tf.noh }); else { if (pag) sinFiltroDia(); else sinFiltro(); W.q.el.focus({ preventScroll: true }); } todas(); });
+        pie(); return W.q.el;
       },
-      poner() { if (!q) return; C = lee(); q.poner(); t.poner(); pie(C); },
-      tecla: e => { const r = [q, t].find(x => x && x.el === D.activeElement); return !!r && r.tecla(e); }
+      poner: todas,
+      tecla: e => { const r = Object.values(W).find(x => x.el === D.activeElement); return !!r && r.tecla(e); }
     });
     p.pintar();
   }
 
   // ---------- la ventana «Retrasadas» (D-943) ----------
-  // Las que cuentan la pastilla de Hoy y la línea de la ventana de tareas, cada una con su filtro: la que lleva más tiempo, primero
-  const queCuentan = () => { const p = P(); return abierta('tareas') ? x => p.pasaV(x.k || { tipo: 'centrega', cliente: x.clientes[0], hecha: false }) : cuentas.de(p.st.hq); };
+  // Las que cuentan la pastilla de Hoy y las líneas de la ventana de tareas y de Tu día, cada una con su filtro: la que lleva más tiempo, primero
+  let retrDia = false;                         // «Retrasadas», abierta desde Tu día
+  const porFiltro = x => P().pasaV(x.k || { tipo: 'centrega', cliente: x.clientes[0], hecha: false }), queCuentan = () => (abierta('tareas') || (abierta('retr') && retrDia) ? porFiltro : cuentas.de(P().st.hq));
   const retrasadas = d => cuentas.retrasadas(d).filter(queCuentan()).sort((a, b) => (a.ult || a.dia).localeCompare(b.ult || b.dia) || (a.hora || '99').localeCompare(b.hora || '99'));
   const idRetr = x => (x.k ? x.k.id : idEsp(x));
   function filaRetr(x, d) {
@@ -842,6 +876,125 @@
   }
   // ---- /inicio-mesa · lote 6 ----
 
+  // ---- inicio-mesa · lote 9 ----
+  // ---------- «Tu día» (D-964 a D-972) ----------
+  // Lo que se mira está en `st.td` (personal.js): { v: 'd' un día, 's' una semana, 'm' este mes, 't' todo; d: '' hoy, 'sin' sin fecha, o un día; l: el lunes de su
+  // semana, '' la de hoy; solo: hoy sin «Mañana» }. Cada cambio es un objeto nuevo: con él, la lista se vuelve a colocar. Nunca salen publicaciones
+  const DIAM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const horaYa = () => I().localTime(new Date(I().ahora()).toISOString());
+  function miraD(hoy) {
+    const p = P(), t = p.st.td, esta = cuentas.lunes(hoy), l = t.l || esta, v = t.v, d = v !== 'd' ? '' : t.d || hoy, es = d === hoy, otra = l !== esta;
+    const [d0, d1] = v === 'd' ? [d, d] : v === 's' ? [otra ? l : hoy, p.addD(l, 6)] : v === 'm' ? [hoy, p.addD(mesMas(hoy.slice(0, 7), 1) + '-01', -1)] : [hoy, '9999-12-31'];
+    return { v, d, l, d0, d1, es, otra, sin: d === 'sin', casa: es && !otra, man: es && !t.solo, tarde: es || (v !== 'd' && !otra) };   // tarde: con lo de hoy delante, la línea «Retrasadas»
+  }
+  const tramoTxt = (l, u) => `${l.slice(0, 7) === u.slice(0, 7) ? +l.slice(8) : P().corto(l)} – ${P().corto(u)}`;
+  const tituloD = (m, hoy) => (m.v === 'm' ? May(P().MESL[+hoy.slice(5, 7) - 1]) : m.v === 't' ? 'Todo' : m.v === 's' ? tramoTxt(m.l, P().addD(m.l, 6)) : m.sin ? 'Sin fecha' : m.es ? 'Tu día' : `${DIAM[P().dow(m.d)]} ${+m.d.slice(8)}`);
+  const cosaD = k => { const u = k.fecha ? P().ultDia(k) : ''; return { k, dia: k.fecha || '', u, hora: !k.camp && /^\d{2}:\d{2}$/.test(k.hora || '') ? k.hora : '', hecha: !!k.hecha, ya: !!k.hecha && !P().saliendo(k.id), c: k.creada }; };
+  // todo lo que puede salir, y lo que mira ahora (`dentro`, para las cifras del filtro). Lo hecho sin fecha, solo el día en que se hizo
+  function cosasD(R) {
+    const p = P(), hoy = R.hoy, m = miraD(hoy), l = [...p.enLista(), ...p.entregablesV()].filter(k => k.fecha || !k.hecha || I().localDay(k.hecha) === hoy), nota = p.sueltas(), hasta = m.man ? p.addD(hoy, 1) : m.d1;
+    const sin = m.sin || m.v === 't';
+    return { l, nota, dentro: [...l.filter(k => (k.fecha ? !m.sin && k.fecha <= hasta && p.ultDia(k) >= m.d0 : sin)), ...(sin ? nota : [])] };
+  }
+  // Una fila: su hora, su círculo, lo que es y, a la derecha, sus subtareas, cuántos días dura y de quién es. Detrás del nombre, si lleva detalles o foto
+  function filaD(x, dia, hoy, ahora) {
+    const p = P(), k = x.k, id = esc(k.id), nota = k.tipo === 'nota', n = nota ? p.tituloN(k.txt) : null, t = nota ? n.t : k.txt || 'Sin título', h = x.h || '';
+    const quieta = x.hecha || k.espera, pas = !quieta && !!x.u && x.u < hoy, tarde = !quieta && dia === hoy && h && h < ahora, dias = x.u > x.dia ? p.difD(x.dia, x.u) + 1 : 0;
+    const su = k.subtareas || [], nh = su.filter(y => y.hecha).length, cl = p.clis(k).filter(p.cliOk), det = nota ? n.mas : p.conTxt(k.detalles), fo = (k.fotos || []).length;
+    const abre = k.camp ? `data-pp="campana" data-cmp="${esc(k.camp)}"` : 'data-pp="tver"', que = k.tipo === 'sesion' ? (p.esReunion(k) ? ['reunion', 'Reunión'] : ['sesion', 'Sesión']) : k.camp ? ['campana', `Campaña: ${k.de}`] : null;
+    const casilla = nota ? `<span class="pt-dn" title="Nota">${p.ICO.nota}</span>` : k.apr ? `<span class="pt-dn ok" title="Aprobado por el cliente">${p.ICO.hecho}</span>`
+      : `<input type="checkbox" class="pp-ck" data-pp="${k.camp ? 'pt-dent' : 'ck'}" data-id="${id}" data-r="${dia}"${x.hecha ? ' checked' : ''} aria-label="${esc(`Hecha: ${t}`)}">`;
+    return `<div class="pt-df${x.hecha ? ' hecha' : ''}${pas ? ' pas' : ''}${tarde ? ' tarde' : ''}" ${nota ? `data-nid="${id}"` : k.camp ? `data-id="${id}" ${abre}` : `data-tid="${id}"`} data-k="${dia}"${h ? ` data-h="${h}"` : ''}>${h ? `<span class="pt-dh">${h}</span>` : ''}${casilla}`
+      + `<span class="pt-dx"><span class="pt-dt" ${abre} data-id="${id}" data-r="${dia}" tabindex="0" role="button" title="${esc(t)}">${que ? `<i title="${esc(que[1])}">${p.ICO[que[0]]}</i>` : ''}<span>${esc(t)}</span></span>${det ? `<i class="pt-di" title="Con detalles">${p.ICO.texto}</i>` : ''}${fo ? `<i class="pt-di" title="${fo === 1 ? 'Con una foto' : `Con ${fo} fotos`}">${p.ICO.foto}</i>` : ''}</span>`
+      + (su.length ? `<span class="pt-ds" title="${nh} de ${su.length} subtareas hechas"><span aria-hidden="true"><i style="width:${Math.round(nh / su.length * 100)}%"></i></span>${nh}/${su.length}</span>` : '') + (dias ? `<b class="pt-dd" title="${esc(p.tramo(k))}">${dias} días</b>` : '')
+      + (cl.length ? `<span class="pt-da">${cl.length < 3 ? cl.map(c => p.avatar(c, 'xs')).join('') : p.avatarN(cl)}</span>` : '') + `</div>`;
+  }
+  const cuantosD = l => { const n = l.filter(x => !x.hecha).length; return n ? ` <span>${n}</span>` : ''; };
+  // La raya no dice aquí su hora: la pone `trasDia`, y cada minuto se cambia sola sin dibujar la página. Solo se dibuja si adelanta a algo
+  function listaD(R, m, con) {
+    const p = P(), hoy = R.hoy, ahora = horaYa(), man = p.addD(hoy, 1), C = cosasD(R), sigue = k => p.saliendo(k.id), l = C.l.filter(k => p.pasaV(k) || (sigue(k) && p.pasaV(k, { ...p.st.tf, noh: false }))).map(cosaD);
+    const filas = (a, dia) => a.map(x => filaD(x, dia, hoy, ahora)).join(''), nada = t => `<p class="pt-dv">${t}${con}.</p>`;
+    if (m.es) {
+      const h = cuentas.conRaya(l, hoy, ahora), a = m.man ? cuentas.delDia(l, man) : [];
+      return filas(h.antes, hoy) + `<div class="pt-ah" data-k="ahora" data-dia="${hoy}" data-propio></div>` + (filas(h.quedan, hoy) || (h.antes.length ? '<p class="pt-dv">Nada más por hoy.</p>' : nada('Nada para hoy'))) + (a.length ? `<h3 class="pt-dg">Mañana${cuantosD(a)}</h3>${filas(a, man)}` : '');
+    }
+    const sin = () => { const s = l.filter(x => !x.dia).sort((a, b) => a.ya - b.ya || String(a.c || '').localeCompare(String(b.c || ''))), n = C.nota.filter(k => p.pasaV(k)).map(cosaD); return [...s, ...n]; };   // las notas que quedan sueltas, al final (D-761)
+    if (m.v === 'd') return filas(m.sin ? sin() : cuentas.delDia(l, m.d), m.sin ? '' : m.d) || nada(m.sin ? 'Nada sin fecha' : 'Nada para este día');
+    const G2 = cuentas.porDias(l, m.d0, m.d1, p.addD).map(g => [g.dia === hoy ? 'Hoy' : g.dia === man ? 'Mañana' : `${DIAM[p.dow(g.dia)]} ${g.dia.slice(0, 7) === hoy.slice(0, 7) ? +g.dia.slice(8) : p.corto(g.dia)}${g.dia.slice(0, 4) === hoy.slice(0, 4) ? '' : ' ' + g.dia.slice(0, 4)}`, g.l, g.dia]);
+    if (m.v === 't') { const s = sin(); if (s.length) G2.push(['Sin fecha', s, '']); }
+    return G2.map(([t, a, dia]) => `<h3 class="pt-dg">${t}${cuantosD(a)}</h3>${filas(a, dia)}`).join('') || nada('Nada en estos días');
+  }
+  function diaHTML(R) {
+    const p = P(), hoy = R.hoy; fLimpia(); const m = miraD(hoy), et = etiqueta(), n = m.tarde ? cuentas.retrasadas(datos(R)).filter(porFiltro).length : 0;
+    const ir = (d, t) => `<button type="button" class="pt-dir" data-pp="pt-dsem" data-v="${d}" aria-label="${t}" title="${t}">${p.ICO.der}</button>`;
+    const dias = Array.from({ length: 7 }, (x, i) => p.addD(m.l, i)).map(d => `<button type="button" class="${d === hoy ? 'hoy' : d < hoy ? 'ant' : ''}" data-pp="pt-ddia" data-v="${d}" aria-pressed="${m.d === d}"${d === hoy ? ' aria-current="date"' : ''} aria-label="${diaLargo(d)}"><small>${INI[p.dow(d)]}</small><b>${+d.slice(8)}</b></button>`).join('');
+    return `<section class="pt-t pt-dia pp-tareas" data-t="dia" data-k="dia"><div class="pt-h"><h2><button type="button" class="pt-dti" data-pp="pt-tar" aria-haspopup="dialog" title="Abrir las tareas por semana y por mes">${esc(tituloD(m, hoy))}${p.ICO.der}</button></h2>${botonF('pt-dfil', 'pt-dfqx', 'fdia', et)}${m.casa ? '' : '<button type="button" class="pt-dho" data-pp="pt-dcasa">Hoy</button>'}</div>`
+      + p.nuevaHTML(false)
+      + `<div class="pt-tira" role="group" aria-label="Qué día se ve">${ir(-1, 'Semana anterior')}<button type="button" class="pt-dsf" data-pp="pt-ddia" data-v="sin" aria-pressed="${m.sin}" aria-label="Sin fecha" title="Lo que no tiene fecha">${p.ICO.fechaX}</button>${dias}${ir(1, 'Semana siguiente')}</div>`
+      + (n ? `<button type="button" class="pt-vre pt-dre" data-pp="pt-retr" title="Ver lo que se ha pasado"><b>Retrasadas</b> <span>${n}</span>${p.ICO.der}</button>` : '')
+      + `<div class="pt-baj" data-k="lista">${listaD(R, m, et ? ' con este filtro' : '')}<div class="pt-hu" data-k="hueco" data-propio aria-hidden="true"></div></div></section>`;
+  }
+  // ----- lo que se elige: otro día, otra semana, «Cuándo», y volver a hoy
+  const ponD = o => { const p = P(); p.st.td = { ...p.TD0, ...o }; p.pintar(); p.camposNueva(false); };   // la pastilla del campo dice el día que se mira
+  const CUA = [['hoy', 'Solo hoy'], ['sem', 'Esta semana'], ['mes', 'Este mes'], ['todo', 'Todos los días']];
+  const cuaOn = () => { const t = P().st.td; return t.solo ? 'hoy' : t.v === 's' ? (miraD(I().hoy()).otra ? '' : 'sem') : { m: 'mes', t: 'todo' }[t.v] || ''; };
+  const cuaIni = () => { const m = miraD(I().hoy()); return m.es || cuaOn() ? 'Hoy y mañana' : tituloD(m, I().hoy()); };   // la primera: lo que se ve sin tocar «Cuándo»
+  function cua(v) { if (!v) { if (cuaOn()) ponD({}); return; } ponD(v === cuaOn() ? {} : { hoy: { solo: true }, sem: { v: 's' }, mes: { v: 'm' }, todo: { v: 't' } }[v]); }
+  const lunesD = l => (l === cuentas.lunes(I().hoy()) ? '' : l);
+  function clicD(k, el) {
+    const p = P(), hoy = I().hoy(), m = miraD(hoy), v = el.dataset.v;
+    if (k === 'pt-ddia') ponD(v === 'sin' ? { d: 'sin' } : { d: v === hoy ? '' : v, l: lunesD(cuentas.lunes(v)) });
+    else if (k === 'pt-dsem') { const l = lunesD(p.addD(m.l, 7 * +v)); ponD(l ? { v: 's', l } : {}); }
+    else if (k === 'pt-dcasa') { ponD({}); const b = enPag('.pt-dia .hoy'); if (b && (!D.activeElement || D.activeElement === D.body)) b.focus({ preventScroll: true }); }
+    else if (k === 'pt-dfil') { if (G) cerrar(true); else filtroAbrir(true); }
+    else if (k === 'pt-dfqx') fuera1(true);
+  }
+  // Un entregable de campaña, hecho o por hacer: un paso del ⌘Z de la página, como en su campaña. Si no se guarda, su casilla vuelve a como estaba
+  async function marcaEnt(el) {
+    const p = P(), si = el.checked, id = el.dataset.id, n = await enEntregable(id, y => y.estado !== 'aprobado' && (y.estado === 'hecho') !== si, y => { y.estado = si ? 'hecho' : 'pendiente'; });
+    if (!n) { el.checked = !si; avisa('No se ha podido guardar. Vuelve a intentarlo.', { key: 'pt-dent' }); } await p.refrescar();
+  }
+  // El día de una tarea nueva si no se ha elegido otro (D-970): el que se mira, nunca uno pasado; sin día elegido, el lunes de esa semana; en «Sin fecha», ninguno
+  const baseDia = () => { const hoy = I().hoy(), m = miraD(hoy), d = m.v === 'd' ? m.d : m.otra ? m.l : hoy; return d === 'sin' ? '' : d < hoy ? hoy : d; };
+  // Creada en el campo: se trae a la vista y se enciende un momento; si no está entre lo que se mira, se dice a qué día ha ido
+  function creada(r) {
+    const li = listaEl(), f = li && li.querySelector(`.pt-df[data-tid="${window.CSS.escape(r.id)}"]`);
+    if (!f) { avisa(`«${r.txt}» está creada${r.fecha ? `, para ${r.fecha === I().hoy() ? 'hoy' : 'el ' + elDia(r.fecha)}` : ', sin fecha'}.`, { key: 'pp-novev', ms: 5000 }); return; }
+    const a = f.getBoundingClientRect(), b = li.getBoundingClientRect(); if (seBaja(li)) { if (a.top < b.top + 24 || a.bottom > b.bottom - 8) { li.scrollTop += a.top - b.top - 90; alMano = true; ySuyo = li.scrollTop; } } else f.scrollIntoView({ block: 'nearest' });
+    if (f.animate) { const c = getComputedStyle(P().page).getPropertyValue('--acc-soft').trim(); f.animate([{ backgroundColor: c }, { backgroundColor: c, offset: .45 }, { backgroundColor: 'transparent' }], { duration: 1500, easing: 'ease-out' }); }
+  }
+  // ----- la lista: dónde se queda
+  // Se coloca sola con la raya siempre a la misma altura, o más arriba si hay algo atrasado de hoy que ver; en cuanto él la mueve, ya no. Vuelve a colocarse al abrir la
+  // página, al volver a hoy y al cambiar lo que se mira o el filtro
+  let alMano = false, tdDe = null, tfDe = null, puesto = 0, altoDe = 0, ySuyo = 0, liDe = null, tRaya = 0, RO = null;
+  const listaEl = () => enPag('.pt-dia .pt-baj'), seBaja = li => getComputedStyle(li).overflowY === 'auto';
+  function rayaPon() { const a = enPag('.pt-dia .pt-ah'); if (!a) return null; const t = `${horaYa()}, ahora`; if (a.textContent !== t) a.textContent = t; return a; }
+  function coloca(auto) {
+    const li = listaEl(); if (!li) return; const hu = li.querySelector('.pt-hu'), a = li.querySelector('.pt-ah'), baja = seBaja(li), b = li.getBoundingClientRect(), y = e => e.getBoundingClientRect().top - b.top + li.scrollTop;
+    let va = 0; if (a && baja) { const y0 = y(a), la = li.querySelector('.pt-df.tarde'); va = y0 - 46; if (la) va = Math.min(va, y(la) - 8); va = Math.round(Math.max(0, y0 - 170, va)); }
+    const alto = baja && a ? Math.max(0, Math.ceil(va + li.clientHeight - y(hu))) + 'px' : '0px'; if (hu.style.height !== alto) hu.style.height = alto;
+    altoDe = li.clientHeight; if (auto && baja && Math.abs(li.scrollTop - va) >= 1) li.scrollTop = va; puesto = li.scrollTop; if (auto) ySuyo = puesto;
+  }
+  const borra = li => li.classList.toggle('cor', li.scrollTop > 2);   // con algo por encima, su borde se desvanece
+  function trasDia(enInicio) {
+    const p = P(), l = enInicio && p.page ? [...p.page.querySelectorAll('.pt-baj')] : [];
+    for (const li of l) { if (!li._pt) { li._pt = true; li.addEventListener('scroll', () => { borra(li); if (li !== listaEl()) return; if (li.clientHeight !== altoDe) { coloca(!alMano); return; } if (Math.abs(li.scrollTop - puesto) > 1) { alMano = true; ySuyo = puesto = li.scrollTop; } }, { passive: true }); } borra(li); }
+    const li = l.length ? listaEl() : null; if (!li) { liDe = null; clearTimeout(tRaya); return; }
+    if (tdDe !== p.st.td || tfDe !== p.st.tf) { tdDe = p.st.td; tfDe = p.st.tf; alMano = false; if (!li.querySelector('.pt-ah')) li.scrollTop = 0; }
+    const nueva = li !== liDe; liDe = li; const ra = rayaPon(); if (ra) ra.dataset.dia = I().hoy(); coloca(!alMano); if (nueva && alMano) { li.scrollTop = ySuyo; puesto = li.scrollTop; }   // de vuelta de la página de un cliente: donde estaba
+    if (nueva && window.ResizeObserver) { if (RO) RO.disconnect(); RO = new ResizeObserver(() => { const x = listaEl(); if (x && x.clientHeight !== altoDe) coloca(!alMano); }); RO.observe(li); }
+    borra(li); reloj();
+  }
+  // cada minuto en punto: la hora de la raya y, si ha llegado a algo o ha cambiado el día, la página otra vez, en su sitio
+  function reloj() { clearTimeout(tRaya); if (enPag('.pt-dia .pt-ah')) tRaya = setTimeout(minuto, 60030 - (I().ahora() % 60000)); }
+  function minuto() {
+    const p = P(); if (!p.st.on) return; const a = rayaPon(), li = listaEl(), h = horaYa(); if (!a || !li) return;
+    let n = a.nextElementSibling, pasa = a.dataset.dia !== I().hoy(); for (; n && !pasa && n.matches('.pt-df'); n = n.nextElementSibling) if (n.dataset.h && n.dataset.h < h) pasa = true;
+    if (pasa) { const sobre = li.matches(':hover'), era = alMano; if (sobre) alMano = true; p.repasar(); if (sobre) alMano = era; }   // con el ratón encima, lo que iba a pulsar no se le va de debajo
+    reloj();
+  }
+  // ---- /inicio-mesa · lote 9 ----
+
   // ---------- los clics ----------
   const enPag = sel => P().page && P().page.querySelector(sel);
   // Al cobrar una, la siguiente ocupa su sitio: un doble clic, o la tecla Intro sin soltar, no la cobran; si era la última, tampoco abre
@@ -855,8 +1008,9 @@
     else if (k === 'pt-esp') venAbrir('esp');
     else if (k === 'pt-cob') { if (I().finanzas && !seguida(e)) I().finanzas.ir('ingresos'); }
     else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); }
-    else if (k === 'pt-tar') venAbrir('tareas');
-    else if (k === 'pt-retr') venAbrir('retr');
+    else if (k === 'pt-tar') { const hoy = I().hoy(), m = miraD(hoy); venAbrir('tareas', { vista: m.v === 'm' ? 'mes' : 'semana', sem: Math.round(p.difD(cuentas.lunes(hoy), m.l) / 7) }); }   // por lo que se está mirando
+    else if (k === 'pt-retr') venAbrir('retr', { dia: !!el.closest('.pt-dia') });
+    else if (/^pt-d(dia|sem|casa|fil|fqx)$/.test(k)) clicD(k, el);
     else if (k === 'pt-cfil') { if (G) cerrar(true); else cliFiltroAbrir(); }
     else if (k === 'pt-cfqx') { cerrar(false, true); sinFiltroCli(); const b = botonCli(); if (b) b.focus({ preventScroll: true }); }
     else if (k === 'pt-ccr') copiarCrear(el.dataset.t);
@@ -871,10 +1025,41 @@
   }
 
   const CSS = `
+/* ---- inicio-mesa · lote 9 ---- */
+/* «Tu día» (D-964 a D-971): el título abre la ventana de tareas; debajo, el campo, la semana, «Retrasadas» y la lista del día, por hora */
+#mesa .pt-dia .pt-h{flex:none;justify-content:flex-start;gap:12px;min-height:28px}#mesa .pt-dia .pt-h h2{flex:0 1 auto;min-width:0;display:flex}
+#mesa .pt-dti{display:inline-flex;align-items:center;gap:3px;min-width:0;height:28px;margin:0 0 0 -8px;padding:0 6px 0 8px;border:0;border-radius:15px;background:none;font:inherit;letter-spacing:inherit;color:inherit;white-space:nowrap;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pt-dti svg{flex:none;width:13px;height:13px;color:var(--mute)}
+#mesa .pt-dia .pt-bf{height:28px;margin-left:0}#mesa .pt-dia :is(.pt-bfb,.pt-bfx){height:28px;min-width:28px}#mesa .pt-dia .pt-bf:not(.act) .pt-bfb{padding:0}#mesa .pt-dia .pt-bf.act{overflow:hidden}
+#mesa .pt-dho{flex:none;height:28px;margin:0 0 0 auto;padding:0 12px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+#mesa .pt-dti:hover,#mesa .pt-dho:hover{background:var(--bg-3)}
+#mesa .pt-dia .pp-nueva{flex:none;margin:10px 0 0}
+#mesa .pt-tira{flex:none;display:grid;grid-template-columns:20px 44px repeat(7,minmax(0,1fr)) 20px;gap:2px;margin:10px -8px 6px}
+#mesa .pt-tira button{display:grid;justify-items:center;align-content:center;min-width:0;min-height:38px;margin:0;padding:3px 0;border:0;border-radius:10px;background:none;font:inherit;line-height:1.2;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+#mesa .pt-tira small{font-size:11px}#mesa .pt-tira b{font-size:14px;font-weight:600;color:var(--ink)}#mesa .pt-tira .ant b{color:var(--mute)}#mesa .pt-tira .hoy b{color:var(--acc-ink)}
+#mesa .pt-tira .pt-dsf{color:var(--ink)}#mesa .pt-dsf svg{width:27px;height:27px;stroke-width:1.7}#mesa .pt-dir svg{width:14px;height:14px}#mesa .pt-dir:first-child svg{rotate:180deg}
+#mesa .pt-tira button:hover{background:var(--bg-2);--mute:var(--mute-p)}#mesa .pt-tira [aria-pressed="true"],#mesa .pt-tira [aria-pressed="true"]:hover{background:var(--bg-3);--mute:var(--mute-p);--acc-ink:var(--acc-ink-p)}
+#mesa .pt-vre.pt-dre{width:100%;height:36px;margin:2px 0 4px;padding:0 10px 0 12px;border-radius:10px}#mesa .pt-dre svg{margin-left:auto}
+#mesa :is(.pt-dti,.pt-dho,.pt-tira button):active{transform:scale(.96)}#mesa :is(.pt-dti,.pt-dho,.pt-tira button):focus-visible{outline:2px solid var(--focus);outline-offset:1px}#mesa .pt-dt:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
+#mesa .pt-df{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:43px;padding:5px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.35;color:var(--ink);cursor:pointer}
+#mesa .pt-df:first-child,#mesa :is(.pt-ah,.pt-dg,.pt-df.pas) + .pt-df{border-top-color:transparent}
+#mesa .pt-df::before{content:'';position:absolute;z-index:0;inset:0 -8px;border-radius:10px;transition:background var(--d1) var(--ease)}#mesa .pt-df:not(.pas):hover::before{background:var(--bg-2)}#mesa .pt-df>*{position:relative}
+#mesa .pt-dh{flex:none;width:40px;font-size:13.5px;font-weight:600;white-space:nowrap}
+#mesa .pt-df .pp-ck{width:19px;height:19px;box-shadow:inset 0 0 0 1.6px var(--mute)}#mesa .pt-df .pp-ck::after{content:'';position:absolute;inset:-9px}#mesa .pt-df .pp-ck:hover{box-shadow:inset 0 0 0 1.6px var(--ok)}#mesa .pt-df .pp-ck:checked{background:var(--ok);box-shadow:none}#mesa .pt-df .pp-ck:checked::before{inset:3px;background:var(--panel)}
+#mesa .pt-dn{flex:none;display:grid;place-items:center;width:19px;height:19px;color:var(--mute)}#mesa .pt-dn svg{width:16px;height:16px}#mesa .pt-dn.ok{border-radius:50%;background:var(--ok);color:var(--panel)}#mesa .pt-dn.ok svg{width:12px;height:12px;stroke-width:3}
+#mesa .pt-dx{flex:1;min-width:0;display:flex;align-items:center;gap:6px}#mesa .pt-dt{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:5px;outline:none}#mesa .pt-dt>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mesa .pt-dt>i{flex:none;display:inline-flex;color:var(--chg)}#mesa .pt-dt svg{width:15px;height:15px}#mesa .pt-di{flex:none;display:inline-flex;color:var(--mute)}#mesa .pt-di svg{width:14px;height:14px}
+#mesa .pt-ds{flex:none;display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}#mesa .pt-ds>span{width:38px;height:5px;border-radius:3px;overflow:hidden;background:var(--bg-3)}#mesa .pt-ds i{display:block;height:100%;border-radius:3px;background:var(--ok)}
+#mesa .pt-df .pt-dd{flex:none;font-size:13px;font-weight:600;white-space:nowrap}#mesa .pt-da{flex:none;display:inline-flex;align-items:center}#mesa .pt-da .pp-ava{width:22px;height:22px;font-size:8.5px}#mesa .pt-da>.pp-ava+.pp-ava{margin-left:-6px;box-shadow:0 0 0 2px var(--panel)}
+#mesa .pt-df.hecha :is(.pt-dh,.pt-dt,.pt-dt>i){font-weight:400;color:var(--mute)}#mesa .pt-df.hecha .pt-dt>span{text-decoration:line-through}#mesa .pt-df.tarde .pt-dh{color:var(--chg)}
+#mesa .pt-df.pas{min-height:41px;margin:3px -8px;padding:5px 8px 5px 11px;border-top:0;border-radius:9px;background:var(--red-soft);box-shadow:inset 3px 0 0 var(--red)}#mesa .pt-df.pas:hover{box-shadow:inset 3px 0 0 var(--red),inset 0 0 0 1px var(--red)}#mesa .pt-df.pas .pp-ck:not(:checked){background:var(--panel)}
+#mesa .pt-df:is(.pas,:hover){--mute:var(--mute-p)}#mesa .pt-df.pp-drop{box-shadow:0 0 0 2px var(--acc);border-radius:9px}
+#mesa .pt-ah{display:flex;align-items:center;gap:8px;height:18px;font-size:11.5px;font-weight:600;line-height:18px;white-space:nowrap;color:var(--acc-ink)}#mesa .pt-ah::after{content:'';flex:1;height:2px;border-radius:1px;background:currentColor}
+#mesa .pt-dia .pt-dg{margin:11px 0 3px;font-size:13.5px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--ink)}#mesa .pt-dia .pt-dg:first-child{margin-top:4px}#mesa .pt-dg span{margin-left:4px;font-weight:400;color:var(--mute)}
+#mesa .pt-baj .pt-dv{margin:0;padding:10px 0;font-size:14px;color:var(--mute)}
+#mesa .pt-fdi .pt-fr+.pt-fr{margin-top:3px}#mesa .pt-fdi .pt-fpi{margin-top:4px}
+/* ---- /inicio-mesa · lote 9 ---- */
 /* Avisos (D-930): la nube, los cuatro botones y las filas */
-#mesa .pp-avisos{background:var(--panel);border-radius:var(--r-lg);padding:10px 18px 14px}
-#mesa .pp-avisos .pp-phr{margin:0 -8px}
-#mesa .pt-av4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:420px;margin:8px -6px 11px}
+#mesa .pt-av4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:560px;margin:10px -6px 11px;flex:none}
 #mesa .pt-av4 button{display:grid;justify-items:center;min-width:0;margin:0;padding:7px 0 6px;border:0;border-radius:12px;background:var(--bg-2);font:inherit;font-size:12.5px;line-height:1.15;color:var(--mute);white-space:nowrap;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-av4 b{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}#mesa .pt-av4 .red{color:var(--red)}
 #mesa .pt-av4 button:hover,#mesa .pt-av4 [aria-pressed="true"]{background:var(--bg-3);color:var(--ink-2)}#mesa .pt-av4 button:active{transform:scale(.97)}
@@ -899,7 +1084,10 @@
 #mesa .pp-av .pp-avs{flex:none}#mesa .pp-av .pp-ava{width:24px;height:24px}#mesa .pp-av .pp-ava:only-child{box-shadow:none}#mesa .pp-av.sinprog .pp-ava:not(.kit){background:var(--line)}
 #mesa .pp-av.ses .pp-avx::after{content:'';position:absolute;inset:-6px -42px -6px -50px}#mesa .pp-av.ses:has(.pp-avx:focus-visible){outline:2px solid var(--focus);outline-offset:2px;border-radius:9px}
 #mesa .pp-repro{z-index:1;flex:none;min-height:30px;padding:0 11px;font-size:12.5px}
-#mesa .pp-in.solo-rail .pp-grupos{columns:380px 4;column-gap:44px;padding:0 8px;margin:0 -8px}#mesa .pp-in.solo-rail .pp-grupo{break-inside:avoid;margin:0 0 18px}
+#mesa .pp-repro svg{display:none;width:16px;height:16px}
+/* en una columna estrecha, los cuatro botones se reparten por lo que dicen, y «Reprogramar» es su calendario: el nombre de la sesión se lee */
+@container (max-width:300px){#mesa .pp-av .pp-repro{width:30px;padding:0;border-radius:50%}#mesa .pp-repro svg{display:block;flex:none}#mesa .pp-repro span{display:none}}
+@container (max-width:335px){#mesa .pt-av4{display:flex;gap:4px;margin-inline:-10px}#mesa .pt-av4 button{flex:1 1 auto;padding-inline:3px;font-size:12px}}
 #mesa .pt-avn{margin:4px 0 0}
 #mesa .pt-avl{display:flex;align-items:center;gap:8px;width:calc(100% + 16px);min-height:38px;margin:0 -8px;padding:6px 8px;border:0;border-radius:9px;background:var(--chg-soft);font:inherit;font-size:13.5px;color:var(--chg);text-align:left;cursor:pointer}
 #mesa .pt-avl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .pt-avl em{flex:none;font-style:normal;white-space:nowrap}#mesa .pt-avl svg{flex:none;width:16px;height:16px}#mesa .pt-avl svg:last-child{margin-left:auto;rotate:90deg;transition:rotate var(--d1) var(--ease)}#mesa .pt-avl[aria-expanded="true"] svg:last-child{rotate:270deg}
@@ -949,6 +1137,7 @@
 /* estrecha: el número baja, lo de la derecha se va debajo y del tercer cliente queda la foto; nada se corta */
 @container (max-width:300px){#mesa .pt-n{font-size:32px}#mesa .pt-w{gap:4px}#mesa .pt-pil{padding:3px 8px;font-size:11.5px}#mesa .pt-t .pt-b{margin:10px 0 8px}#mesa .pt-f{gap:8px;font-size:13.5px}#mesa .pt-fn{gap:5px}#mesa .pt-fn small{font-size:12px}
 #mesa .pt-q>span:nth-child(n+3)>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@container (max-width:232px){#mesa :is(.pt-t[data-t="prog"] .pt-r,.pt-q>span:nth-child(n+2)>span:last-child,.pt-fn small){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 #mesa .pt-glo{--fila:34px;position:fixed;z-index:80;box-sizing:border-box;width:190px;padding:6px;border:1px solid var(--line2);border-radius:var(--r-md);background:var(--panel-2);box-shadow:var(--shadow-lg);color:var(--ink);opacity:0;transform:translateY(-6px) scale(.98);transform-origin:top right;transition:opacity var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-glo.arriba{transform:translateY(6px) scale(.98);transform-origin:bottom right}#mesa .pt-glo.on{opacity:1;transform:none}
 #mesa .pt-gb{position:absolute;left:6px;right:6px;top:46px;height:34px;border-radius:10px;background:var(--bg-2)}
@@ -1107,7 +1296,7 @@
     const cls = `pp-av${x.tipo === 'sesion' ? ' ses' : ''}${v.m ? ' sinprog' : ''}${v.m === 'pasado' ? ' pp-avpas' : v.m === 'hoy' ? ' pp-avhoy' : v.m ? ' pp-avman' : ''}${v.largo ? ' largo' : ''}`;
     const titulo = [v.t, quien.join(' × '), x.tipo === 'post' ? `${p.corto(x.dia)}${x.hora ? ' ' + x.hora : ''}` : x.tipo === 'historias' || x.tipo === 'informe' ? '' : p.corto(x.dia), v.que].filter(Boolean).join(' · ');
     const dentro = `<span class="pp-afoto${v.foto ? '' : ' vacia'}">${v.foto ? `<img src="${v.foto}" alt="" loading="lazy" decoding="async">` : v.ico}</span>`, txt = `<b class="pp-nm">${esc(v.t)}</b>${voz} <span class="pp-est${v.ok ? ' ok' : ''}">${v.s}</span>`, av = `<span class="pp-avs">${x.clientes.slice(0, 2).map(c => p.avatar(c, 'xs')).join('')}</span>`;
-    if (x.tipo === 'sesion') return `<div class="${cls}" data-tid="${esc(x.k.id)}" data-k="${esc(suId(x))}" title="${esc(titulo)}">${dentro}<span class="pp-avx" data-pp="tver"${id(x.k.id)} data-k="av" tabindex="0" role="button">${txt}</span>${x.cat === 'pasado' ? `<button type="button" class="btn2 pp-repro" data-pp="reprog"${id(x.k.id)} data-k="av" title="Otra fecha para la sesión">Reprogramar</button>` : ''}${av}</div>`;
+    if (x.tipo === 'sesion') return `<div class="${cls}" data-tid="${esc(x.k.id)}" data-k="${esc(suId(x))}" title="${esc(titulo)}">${dentro}<span class="pp-avx" data-pp="tver"${id(x.k.id)} data-k="av" tabindex="0" role="button">${txt}</span>${x.cat === 'pasado' ? `<button type="button" class="btn2 pp-repro" data-pp="reprog"${id(x.k.id)} data-k="av" title="Otra fecha para la sesión" aria-label="Reprogramar">${P().ICO.fecha}<span>Reprogramar</span></button>` : ''}${av}</div>`;
     if (x.tipo === 'informe') return `<div class="${cls} pp-avinf" data-k="informe" title="${esc(`Dile a Claude «cómo fue ${p.MESL[+x.mes.slice(5, 7) - 1]}»: lo carga de todos los clientes a la vez`)}">${dentro}<span class="pp-avx">${txt}</span>${av}</div>`;   // solo lo recuerda: no abre nada (D-362)
     const pp = x.tipo === 'post' ? ` data-pp="abrir" data-key="${esc(x.B.key)}" data-slot="${esc(x.s.id)}"` : x.tipo === 'historias' ? ` data-pp="hs" data-key="${esc(x.B.key)}"` : x.tipo === 'centrega' ? ` data-pp="campana" data-cmp="${esc(x.c.id)}"` : x.tipo === 'cobro' ? ` data-pp="cobro" data-c="${esc(x.r.cliente)}"${id(x.r.id)}`
       : x.tipo === 'acuerdo' ? ` data-pp="cobro" data-c="${esc(x.c.id)}" data-acu="${esc(x.a.id || '')}"` : x.tipo === 'entrega' ? ` data-pp="entrega" data-c="${esc(x.r.cliente)}"${id(x.r.id)}` : ` data-pp="sentrega"${id(x.k.id)}`;
@@ -1125,7 +1314,7 @@
     const grupo = (c, t, l, todo) => { if (!l.length) return ''; const f = filas(l), mas = todo || st.abiertos.has(c) ? 0 : f.length - TOPE; return `<section class="pp-grupo" data-cat="${c}" data-k="g-${c}">${t}<div class="pp-lista">${(mas > 0 ? f.slice(0, TOPE) : f).join('')}${mas > 0 ? `<button type="button" class="pp-mas" data-pp="mas" data-c="${c}">${mas} más</button>` : ''}</div></section>`; };
     const cuerpo = F ? (F === 'f' ? `<p class="pt-ran">Hasta el ${elMes(d.mas(d.hoy, 6))}</p>` : '') + grupo(F === 'f' ? 'falta' : GRUPO.find(x => x[0] === F)[1], '', g[F], true) + (g[F].length ? '' : `<p class="pp-orden">${HUECO[F]}</p>`)
       : GRUPO.map(([k, c, t]) => grupo(c, `<h3 class="pp-gt">${t}</h3>`, g[k])).join('') || '<p class="pp-orden">Nada que mirar.</p>';
-    return nubeHTML(st) + `<div class="pt-av4" role="group" aria-label="Qué avisos ver">${BOTON.map(([k, t]) => `<button type="button" data-pp="pt-avf" data-v="${k}" aria-pressed="${F === k}"><b${k === 'p' && g.p.length ? ' class="red"' : ''}>${g[k].length}</b> <span>${t}</span></button>`).join('')}</div><div class="pp-grupos">${cuerpo}</div>`;
+    return nubeHTML(st) + `<div class="pt-av4" role="group" aria-label="Qué avisos ver">${BOTON.map(([k, t]) => `<button type="button" data-pp="pt-avf" data-v="${k}" aria-pressed="${F === k}"><b${k === 'p' && g.p.length ? ' class="red"' : ''}>${g[k].length}</b> <span>${t}</span></button>`).join('')}</div><div class="pp-grupos pt-baj" data-k="lista">${cuerpo}</div>`;
   }
   // cuántos hay, para Avisos plegado: los grupos que cuentan y la nube
   const avisosN = R => { const g = cuentas.avisos(datos(R)); return g.p.length + g.h.length + g.m.length + g.r.length + (M.nube && M.nube.avisosN ? M.nube.avisosN() : 0); };
@@ -1135,7 +1324,7 @@
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { html, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo };
+    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo };
     window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar

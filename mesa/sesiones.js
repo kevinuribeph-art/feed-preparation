@@ -1240,7 +1240,7 @@
       const ne = P.copia(P.TK.get(e0.id)); ne.pasado = { cliente: c.id, at: now }; ne.at = now; cambios.push({ id: e0.id, despues: ne });
       await P.escribir(cambios);
       P.remapH(pasa, e0.id);   // its own steps go: it can't come back unpassed
-      if (P.st.tcli === e0.id) P.st.tcli = c.id;
+      if (P.st.tf.q.includes(e0.id)) P.st.tf = { ...P.st.tf, q: P.st.tf.q.map(id => (id === e0.id ? c.id : id)) };
       X.closeDetail(); if (P.CARD && P.CARD.id === e0.id) P.cerrarCard(true);
       P.cvistaPoner('mensuales', est); if (P.st.esp === e0.id) P.salirEsp(false); await P.refrescar(); P.pintar();
       X.toast((tipo === 'contenido' ? `«${e0.txt}» ya es de solo contenido${sigue ? '.' : ': tiene su pestaña arriba.'}` : `«${e0.txt}» ya es mensual: sus meses los crea Claude.`) + (sinIvaMal ? ' No se pudo pasar su «Sin IVA»: ponlo en «Editar cliente · Cobros».' : ''), sinIvaMal ? { ms: 9000 } : undefined);

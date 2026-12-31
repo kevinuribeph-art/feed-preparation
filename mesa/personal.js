@@ -18,13 +18,9 @@
   const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const INI = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], DS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-  const LS_FILA = 'mesa-pp-clifila', LS_ALC = 'mesa-pp-alcance';   // remembered in this browser
-  // the scope of the Lista, 1S · 1M · 3M (D-625; «2M» went): a «2m» saved before reads as 3M (nothing seen before hides); anything
-  // else, as 1M. Only the Mac's: the iPhone's Tareas no longer has it (D-764)
-  const ALC = ['sem', '1m', '3m'], alcLeer = v => (v === '2m' ? '3m' : ALC.includes(v) ? v : '1m');
+  const LS_FILA = 'mesa-pp-clifila';           // remembered in this browser
   const SS_CLI = 'mesa-pp-cliente';            // this tab left the page for a client: a reload stays there
   const SS_CF = 'mesa-pp-cfil', SS_ESP = 'mesa-pp-esp', SS_CAMP = 'mesa-pp-camp';   // the filter of Clientes as this tab left it (D-950), and a sporadic client's page open in it (lote 5 de la 4.55, D-377)
-  const SS_TAREAS = 'mesa-pp-tareas';          // Tareas folded ('1') or open ('0') as this tab left it (D-225); a new tab, folded
   const FOTO_PX = 1600, MINI_PX = 160;         // a task's photo, lowered; and the thumbnail drawn
   const svg = b => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
   const ICO = {                                // Lucide (ISC), one stroke (D-168)
@@ -62,6 +58,7 @@
     asa: svg('<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>'),
     filtro: svg('<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>'), tarea: svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'),   // Lucide list-filter, circle-check
     sinFecha: svg('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m14 14-4 4"/><path d="m10 14 4 4"/>'),   // calendar-x
+    fechaX: svg('<path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="m17 22 5-5"/><path d="m17 17 5 5"/>'),   // calendar-x-2, «Sin fecha» in «Tu día», big (D-966)
     borrar: svg('<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),   // trash-2
     chev: svg('<path d="m6 9 6 6 6-6"/>'), der: svg('<path d="m9 18 6-6-6-6"/>'),
     reducir: svg('<path d="m13.333 10.667 4.667-4.667"/><path d="M17.333 10.667h-4V6.667"/><path d="m6 18 4.667-4.667"/><path d="M6.667 13.333h4v4"/>')
@@ -90,20 +87,19 @@
   const lunes = d => addD(d, -((dow(d) + 6) % 7));
   const nuevoId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  // ---------- state: what the visit shows (D-180: on entering, Tareas folded, Clientes and Avisos open, «Tareas» of Avisos off) ----------
+  // ---------- state: what the visit shows (D-180) ----------
   // «Personal», where a client's key would go: the filter of Tareas (D-872) and whose a new task is. No client can have this key
   const PERS = '#personal';
   // what is chosen in «Nueva tarea». Whose it will be goes apart (ponerNueva), out of the copies: who makes a session from the field
   // copies this and empties `cliente`, the first of them (sesiones.js), and then nothing is said again
   const nuevaVacia = () => ({ fecha: '', hora: '', cliente: '', fotos: [] });
-  const PLG0 = { tareas: true, clientes: false, avisos: false };
+  const TD0 = { v: 'd', d: '', l: '', solo: false };   // what the card «Tu día» shows, on entering: today (portada.js, D-966)
   const st = {
-    on: false, hq: 'todo', modo: 'semana', desp: 0, abiertos: new Set(), plg: { ...PLG0 }, avTareas: false, avf: '', avn: false,
-    tcli: null, ttodas: false, hh: null, arr: null, nueva: nuevaVacia(),
+    on: false, hq: 'todo', modo: 'semana', desp: 0, abiertos: new Set(), avTareas: false, avf: '', avn: false,
+    hh: null, arr: null, td: { ...TD0 }, nueva: nuevaVacia(),
     vista: 'semana', tsem: 0, tmes: 0, nuevaV: nuevaVacia(), tf: { q: [], t: [], noh: false },   // the window of Tareas (D-938): its view, how far from today, its own field and its filter (verTareas, pasaV). Kept while the Mesa is open
     cf: { t: ['men'], e: ['activo'], u: [], c: [], o: '' }, esp: null, camp: null, campDe: null, campVc: null,
-    fila: +lsGet(LS_FILA) === 2 ? 2 : 1,   // Clientes, one to a row or two (D-949); what was kept under its old name (mesa-pp-fila) is neither read nor deleted
-    alcance: alcLeer(lsGet(LS_ALC))
+    fila: +lsGet(LS_FILA) === 2 ? 2 : 1   // Clientes, one to a row or two (D-949); what was kept under its old name (mesa-pp-fila) is neither read nor deleted
   };
   let D = null;                                // what was read: {CL, boards, S}
   const TK = new Map();                        // the tasks and notes: id -> record
@@ -634,9 +630,6 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const f = x.f, m = f.meses[0], id = esc(f.c.id);
     return `<div class="pp-bw clf" ${f.esp ? `data-pp="esp" data-id="${id}"` : `data-pp="cliente"${m.B && !f.cont ? ` data-key="${esc(m.B.key)}"` : ''}`} data-c="${id}">${i ? filaHTML(f, x.u, CLF) : filaHTML(f, x.u, { ...CLF, cob: (c, y, n) => (c.mal ? ['div', 'role="status"'] : CLF.cob(c, y, n)) })}</div>`;   // unread payments: every row says it, only the first one is announced
   }
-  const cabPlg = (k, t, n, pl) => `<button type="button" class="pp-fold" data-pp="plegar" data-p="${k}" aria-expanded="${!pl}" title="${pl ? 'Desplegar' : 'Plegar'} ${t.toLowerCase()}"><b>${t}</b>${n ? `<span>${n}</span>` : ''}</button>`;
-  // that of Tareas (D-938), in two: its triangle folds and its name opens its window
-  const cabTar = (n, pl) => `<span class="pp-fold pp-fold2"><button type="button" class="pp-ftri" data-pp="plegar" data-p="tareas" aria-expanded="${!pl}" aria-label="${pl ? 'Desplegar' : 'Plegar'} tareas" title="${pl ? 'Desplegar' : 'Plegar'} tareas"></button><button type="button" class="pp-fnom" data-pp="pt-tar" aria-haspopup="dialog" title="Abrir las tareas por semana y por mes"><b>Tareas</b>${n ? `<span>${n}</span>` : ''}</button></span>`;
 
   // ---------- tasks and notes ----------
   const vivos = () => [...TK.values()].filter(k => !k._b);   // what is made (a new task still being written isn't, D-203)
@@ -657,17 +650,6 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const SALE = new Map(), SALE_MS = 1000;   // id → {t: its timer, g: the group it was checked in, where it stays meanwhile}
   const sigueHoy = (k, hoy) => !hechaHoy(k, hoy) || SALE.has(k.id);   // still in its row: not done today, or just checked
   const hechasHoy = (hoy, cli) => enLista().filter(k => hechaHoy(k, hoy) && (!cli || conCli(k, cli))).sort((a, b) => String(b.hecha).localeCompare(String(a.hecha)));
-  const RANGO = { sem: ['1 semana', '1S'], '1m': ['1 mes', '1M'], '3m': ['3 meses', '3M'] };
-  function alcance(hoy, a = st.alcance) {      // back and ahead from today; a: the scope (D-625)
-    if (a === 'sem') return [addD(hoy, -7), addD(hoy, 7)];
-    const n = +a.charAt(0), dd = hoy.slice(7);
-    const lim = (m, d) => { const f = finMes(m); return (m + d) > f ? f : m + d; };
-    return [lim(I().addMonths(hoy.slice(0, 7), -n), dd), lim(I().addMonths(hoy.slice(0, 7), n), dd)];
-  }
-  // what of the dated ones enters the Lista (D-180, D-411): the overdue, always; off,
-  // what is left to do up to the scope and still going, and what was just checked a moment; with «Todas», what falls in the scope
-  const alcEntra = (k, hoy, [r0, r1], todas) => !!k.fecha && ((!k.hecha && ultDia(k) < hoy) || (todas ? ((k.fecha >= r0 && k.fecha <= r1) || (k.fecha < r0 && ultDia(k) >= r0))
-    : ((!k.hecha && k.fecha <= r1 && ultDia(k) >= hoy) || (hechaHoy(k, hoy) && SALE.has(k.id) && k.fecha <= r1))));
   const barraPg = (h, n) => `<span class="pp-pb" aria-hidden="true"><i style="width:${(h / n * 100).toFixed(1)}%"></i></span>`;
   const fotosURL = f => { if (!f || !(f.mini instanceof Blob)) return ''; let u = MINI.get(f.id); if (!u) { u = URL.createObjectURL(f.mini); MINI.set(f.id, u); } return u; };
   // pg: {cli}, the list of a sporadic client's page (D-377): only its tasks (its sessions go in its agenda), all those ahead, without
@@ -683,7 +665,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // a campaign's deliverables with a day, as something of the window: they are read there and changed in their campaign or in «Retrasadas»
   function entregablesV() {
     const K = I().camp; if (!K || !K.listo()) return [];
-    return K.vivas().filter(c => cliOk(c.cliente) && ve([c.cliente], 'campana')).flatMap(c => (c.entregables || []).map(e => ({ id: c.id + '|' + e.id, tipo: 'centrega', camp: c.id, txt: e.nombre || 'Entregable', de: c.nombre || 'Campaña', fecha: K.fecha(c, e), cliente: c.cliente, hecha: e.estado === 'hecho' || e.estado === 'aprobado', espera: e.estado === 'aprobar' })).filter(k => k.fecha));
+    return K.vivas().filter(c => cliOk(c.cliente) && ve([c.cliente], 'campana')).flatMap(c => (c.entregables || []).map(e => ({ id: c.id + '|' + e.id, tipo: 'centrega', camp: c.id, txt: e.nombre || 'Entregable', de: c.nombre || 'Campaña', fecha: K.fecha(c, e), cliente: c.cliente, hecha: e.estado === 'hecho' || e.estado === 'aprobado', espera: e.estado === 'aprobar', apr: e.estado === 'aprobado' })).filter(k => k.fecha));
   }
   // from and to of what the window shows, and its title
   function tramoV(hoy) {
@@ -700,28 +682,19 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // whose something new of the window is (D-942): its only mark; null, nobody has said
   const deFiltro = () => { const q = st.tf.q; return q.length !== 1 ? null : q[0] === PERS ? PERS : q[0] === TRAB ? [] : [q[0]]; };
   // ---- /inicio-mesa · lote 6 ----
-  // ven: its window (D-938), what it draws: { nueva, cuerpo, sin }. Everything else, the Lista
+  // ven: its window (D-938), what it draws: { nueva, cuerpo, sin }. The page's own went (D-964): its card is «Tu día» (portada.js)
   function tareasHTML(R, pg, ven) {
-    const X = I(), hoy = R.hoy, todas = enLista().filter(k => !pg || k.tipo === 'tarea'), nsT = pg ? [] : sueltas(), fin = addD(hoy, 6), CV = ven ? cosasV(R) : null;
-    const ttodas = pg ? false : st.ttodas;
-    const conT = [...R.filas.map(f => f.c), ...esps().map(e => ({ id: e.id, name: e.txt }))].filter(c => todas.some(k => conCli(k, c.id) && !(k.hecha && X.localDay(k.hecha) < hoy)) || nsT.some(k => k.cliente === c.id));   // the clients with something to see (a sporadic one too, D-207): tasks, sessions or a note left in «Sin fecha», in the three views (D-760)
-    const conP = !pg && todas.some(k => esPersonal(k) && !(k.hecha && X.localDay(k.hecha) < hoy));   // «Personal», as a client: with something to see (D-872)
-    if (!pg && st.tcli && !(st.tcli === PERS ? conP : conT.some(c => c.id === st.tcli))) st.tcli = null;
-    const tcli = pg ? pg.cli : st.tcli, l = ven ? CV.l.filter(k => pasaV(k)) : todas.filter(k => !tcli || conCli(k, tcli));
+    const X = I(), hoy = R.hoy, fin = addD(hoy, 6), CV = ven ? cosasV(R) : null, l = ven ? CV.l.filter(k => pasaV(k)) : tareas().filter(k => conCli(k, pg.cli));
     const venc = k => !k.hecha && !k.espera && k.fecha && ultDia(k) < hoy;   // a session, once its last day passed (D-218); a deliverable the client has to approve, never
     const diaTxt = d => d === hoy ? 'hoy' : d > hoy && d <= fin ? `${DS[dow(d)]} ${+d.slice(8, 10)}` : corto(d);
     const ck = k => k.camp ? '' : `<input type="checkbox" class="pp-ck" data-pp="ck" data-id="${esc(k.id)}"${k.hecha ? ' checked' : ''} aria-label="${ven ? 'Hecha: ' + esc(k.txt) : 'Hecha'}">`;
     const ver = k => (k.camp ? `data-pp="campana" data-cmp="${esc(k.camp)}" data-id="${esc(k.id)}"` : `data-pp="tver" data-id="${esc(k.id)}"`) + ' tabindex="0" role="button"';   // a click or Enter opens it big (D-182); a deliverable, its campaign
     const suyo = k => (k.tipo === 'nota' ? `data-nid="${esc(k.id)}"` : k.camp ? '' : `data-tid="${esc(k.id)}"`);
     // its details, an icon; its subtasks, a thin bar with how many are done (D-183); without them the line doesn't change
-    const mas = (k, tt, de = '') => { const n = (k.subtareas || []).length, h = n ? k.subtareas.filter(x => x.hecha).length : 0, d = conTxt(k.detalles);
-      if (!n && !d && !de) return tt;
+    const mas = (k, tt) => { const n = (k.subtareas || []).length, h = n ? k.subtareas.filter(x => x.hecha).length : 0, d = conTxt(k.detalles);
+      if (!n && !d) return tt;
       const pr = n ? `<span class="pp-pg${h === n ? ' todo' : ''}" title="${h} de ${n} subtareas hechas">${barraPg(h, n)}${h}/${n}</span>` : '';
-      return `<span class="pp-col"><span class="pp-tl">${tt}${d ? `<span class="pp-tdet" title="Con detalles">${ICO.texto}</span>` : ''}</span>${de ? `<span class="pp-tqs">${de}${pr}</span>` : pr}</span>`; };
-    // whose it is, under its text in the Lista (D-877), as in the iPhone (D-860): a work task, the briefcase and its clients, «Trabajo» without one; a
-    // personal one, nothing. A session, a meeting or a note, its clients: its own icon already says what it is. A sporadic client's page doesn't say it
-    const deQ = (l, ico = '') => { const t = l.map(nombreC).join(' · '); return ico || t ? `<span class="pp-tqn"${t ? ` title="${t}"` : ''}>${ico}<span>${t || 'Trabajo'}</span></span>` : ''; };
-    const deT = k => pg || esPersonal(k) ? '' : deQ(clis(k).filter(cliOk), k.tipo === 'tarea' ? ICO.maletin : '');
+      return `<span class="pp-col"><span class="pp-tl">${tt}${d ? `<span class="pp-tdet" title="Con detalles">${ICO.texto}</span>` : ''}</span>${pr}</span>`; };
     const av = k => avatarN(clis(k).filter(cliOk));
     const fotos = (k, cls = '') => (k.fotos || []).length ? `<button type="button" class="pp-tfo ${cls}" data-pp="foto" data-id="${esc(k.id)}" title="${k.fotos.length === 1 ? 'Ver la foto' : `Ver las ${k.fotos.length} fotos`}" aria-label="Ver la foto"><img src="${fotosURL(k.fotos[0])}" alt="">${k.fotos.length > 1 ? `<b>${k.fotos.length}</b>` : ''}</button>` : '';
     // a session: as a task, with the clapperboard and its time (never tabular figures, D-175)
@@ -737,8 +710,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       if (g === 'pasado' || g === 'despues') return `<span class="pp-tf${venc(k) ? ' rojo' : ''}">${esc(g === 'pasado' ? corto(ultDia(k)) : diaTxt(k.fecha))}${h ? '<br>' + h : ''}</span>`;
       return `<span class="pp-tf">${k.fecha === (g === 'man' ? addD(hoy, 1) : hoy) ? h : ''}</span>`;
     };
-    const conOjo = !!(pg && pg.cli && espCli(pg.cli));   // its page: an eye in each row (D-378)
-    const linea = (k, g) => `<div class="pp-tk pp-tg${conOjo ? ' con-ojo' : ''}${k.hecha ? ' hecha' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}"${conFin(k) && k.fin ? ` title="${esc(tramo(k))}"` : ''}>${g ? cuandoT(k, g) : '<span class="pp-tf pp-tfv"></span>'}<span class="pp-tck">${ck(k)}</span><span class="pp-tx">${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${esc(k.txt)}</span>`, deT(k))}${k.tipo === 'sesion' ? '' : fotos(k)}</span>${conOjo ? ojoTN(k) : ''}</div>`;
+    const conOjo = !!(pg && espCli(pg.cli));   // its page: an eye in each row (D-378)
+    const linea = (k, g) => `<div class="pp-tk pp-tg${conOjo ? ' con-ojo' : ''}${k.hecha ? ' hecha' : ''}${k.tipo === 'sesion' ? ' ses' : ''}${mkCls(marcaT(k, hoy))}" data-tid="${esc(k.id)}"${conFin(k) && k.fin ? ` title="${esc(tramo(k))}"` : ''}>${g ? cuandoT(k, g) : '<span class="pp-tf pp-tfv"></span>'}<span class="pp-tck">${ck(k)}</span><span class="pp-tx">${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${esc(k.txt)}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k)}</span>${conOjo ? ojoTN(k) : ''}</div>`;
     let celda = null;                          // the day being drawn (Semana): an overdue task from before says its date (its days)
     // the mark of one of its days in Semana, Mes and the day's window: a task of several days still going on, «hoy» only today
     // (and «mañana» only tomorrow); gone past, on all of them, as one of a day
@@ -760,38 +733,25 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     };
     // a day's things for its window (D-390): each drawn as in Semana, with its time on its own day
     const diaV = (d, ks) => { const c0 = celda; celda = d; const l = ks.map(k => ({ id: k.id, html: ficha(k), hora: k.fecha === d ? horaK(k) : '', titulo: (k.tipo === 'sesion' ? (esReunion(k) ? 'Reunión · ' : 'Sesión · ') : k.camp ? 'Campaña · ' : 'Tarea · ') + String(k.txt || ''), camp: k.camp })); celda = c0; DIA_V.set(d, l); return l; };
-    const per = !ven && st.tcli === PERS, nueva = nuevaHTML(ven);
-    const filtro = conT.length || conP ? `<div class="pp-tcl" role="group" aria-label="Ver las tareas de"><button type="button" class="pp-tc todos${st.tcli ? '' : ' on'}" data-pp="tcli" data-c="" aria-pressed="${!st.tcli}">Todos</button>${conP ? `<button type="button" class="pp-tc pers${per ? ' on' : ''}" data-pp="tcli" data-c="${PERS}" aria-pressed="${per}">${ICO.cliente}<span data-t="Personal">Personal</span></button>` : ''}${conT.map(c => `<button type="button" class="pp-tc${st.tcli === c.id ? ' on' : ''}" data-pp="tcli" data-c="${esc(c.id)}" aria-pressed="${st.tcli === c.id}" title="${esc(c.name)}" aria-label="${esc(c.name)}">${avatar(c.id)}</button>`).join('')}</div>` : '<span></span>';
-    const sw = `<label class="sw pp-sw"><input type="checkbox" data-pp="ttodas"${st.ttodas ? ' checked' : ''}> Todas</label>`;
     // a note left without a place of its own (D-761): the note's icon where the checkbox goes, its first line (the title it would have as a
     // task) and, with more text, its icon of details
-    const notaT = (n, de = '') => { const { t, mas: resto } = tituloN(n.txt), tt = `<span class="pp-tt" ${ver(n)} aria-label="Nota: ${esc(t)}">${esc(t)}</span>`;
-      return resto || de ? `<span class="pp-col"><span class="pp-tl">${tt}${resto ? `<span class="pp-tdet" title="Con detalles">${ICO.texto}</span>` : ''}</span>${de ? `<span class="pp-tqs">${de}</span>` : ''}</span>` : tt; };
-    let izq = '', barra = '', der = '';
+    const notaT = n => { const { t, mas: resto } = tituloN(n.txt), tt = `<span class="pp-tt" ${ver(n)} aria-label="Nota: ${esc(t)}">${esc(t)}</span>`;
+      return resto ? `<span class="pp-col"><span class="pp-tl">${tt}<span class="pp-tdet" title="Con detalles">${ICO.texto}</span></span></span>` : tt; };
+    let izq = '', der = '';
     if (!ven) {
-      const [r0, r1] = pg ? ['0000-01-01', '9999-12-31'] : alcance(hoy), en = d => d >= r0 && d <= r1;
-      // apagado: what is left to do up to the scope (what was done today goes to «Hechas hoy · N», D-411; just checked, struck out
-      // a moment); encendido: also what was done, within the scope. The overdue ones, always (D-180)
-      const lf = l.filter(k => alcEntra(k, hoy, [r0, r1], ttodas)).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
-      barra = `<span class="pp-tsw"><div class="seg pp-rg" role="group" aria-label="Hasta dónde">${Object.keys(RANGO).map(k => `<button type="button" class="${st.alcance === k ? 'on' : ''}" data-pp="alcance" data-r="${k}" aria-pressed="${st.alcance === k}" title="${RANGO[k][0]} atrás y adelante">${RANGO[k][1]}</button>`).join('')}</div>${sw}</span>`;
-      // in groups as Avisos (D-371): «Se ha pasado» (only if there is), «Hoy» with «Mañana» as its subtitle, «Más adelante» up to the
-      // scope; each says what is left to do. The group is the core's (grupoT), the iPhone's
+      // what is left to do, all of it, and what was just checked, struck out a moment (what was done today goes to «Hechas hoy · N», D-411)
+      const va = k => !k.hecha || (hechaHoy(k, hoy) && SALE.has(k.id)), lf = l.filter(k => k.fecha && va(k)).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.creada).localeCompare(String(b.creada)));
+      // in groups as Avisos (D-371): «Se ha pasado» (only if there is), «Hoy» with «Mañana» as its subtitle, «Más adelante»; each says what is
+      // left to do. The group is the core's (grupoT), the iPhone's
       const G = { pasado: [], hoy: [], man: [], despues: [] }; lf.forEach(k => (G[(SALE.get(k.id) || {}).g || grupoT(k, hoy)] || G.despues).push(k));   // just checked: in its group of before, a moment (D-411)
       const sinH = a => a.filter(k => !k.hecha).length, filas = (a, g) => a.map(k => linea(k, g)).join('');
-      // dragging a row of the page's Lista (D-412): each group is where it goes, and while dragging the empty ones are drawn too
-      // (Hoy, Mañana, Más adelante and Sin fecha), each with an empty dashed place
-      const arr = !pg && !!st.arr && !st.arr.ven, dz = c => pg ? '' : ` data-dz="${c}"`, vacio = '<div class="pp-dzv" aria-hidden="true"></div>';
-      const grupo = (c, t, n, cuerpo, z) => `<section class="pp-tgr" data-tg="${c}"${z ? dz(c) : ''}><h3 class="pp-gt pp-tgt">${t}${n == null ? '' : ` <span>${n}</span>`}</h3><div class="pp-lista">${cuerpo}</div></section>`;
-      const manC = G.man.length ? `<p class="pp-sub pp-tsub">Mañana <span>${sinH(G.man)}</span></p>${filas(G.man, 'man')}` : arr ? `<p class="pp-sub pp-tsub">Mañana</p>${vacio}` : '';
+      const grupo = (c, t, n, cuerpo) => `<section class="pp-tgr" data-tg="${c}"><h3 class="pp-gt pp-tgt">${t} <span>${n}</span></h3><div class="pp-lista">${cuerpo}</div></section>`;
       izq = (G.pasado.length ? grupo('pasado', 'Se ha pasado', sinH(G.pasado), filas(G.pasado, 'pasado')) : '')
-        + (G.hoy.length || G.man.length || arr ? `<section class="pp-tgr" data-tg="hoy"><div class="pp-thoy"${dz('hoy')}><h3 class="pp-gt pp-tgt">Hoy${G.hoy.length ? ` <span>${sinH(G.hoy)}</span>` : ''}</h3><div class="pp-lista">${G.hoy.length ? filas(G.hoy, 'hoy') : arr ? vacio : '<p class="pp-nada">Nada para hoy</p>'}</div></div>${manC ? `<div class="pp-tman"${dz('man')}>${manC}</div>` : ''}</section>` : '')   // «Hoy» and «Mañana», each its own place to drop (review of lot 3)
-        + (G.despues.length || arr ? grupo('despues', 'Más adelante', G.despues.length ? sinH(G.despues) : null, G.despues.length ? filas(G.despues, 'despues') : vacio, true) : '')
+        + (G.hoy.length || G.man.length ? `<section class="pp-tgr" data-tg="hoy"><div class="pp-thoy"><h3 class="pp-gt pp-tgt">Hoy${G.hoy.length ? ` <span>${sinH(G.hoy)}</span>` : ''}</h3><div class="pp-lista">${G.hoy.length ? filas(G.hoy, 'hoy') : '<p class="pp-nada">Nada para hoy</p>'}</div></div>${G.man.length ? `<div class="pp-tman"><p class="pp-sub pp-tsub">Mañana <span>${sinH(G.man)}</span></p>${filas(G.man, 'man')}</div>` : ''}</section>` : '')
+        + (G.despues.length ? grupo('despues', 'Más adelante', sinH(G.despues), filas(G.despues, 'despues')) : '')
         || `<p class="pp-orden">${l.some(k => k.fecha) ? 'Nada con fecha aquí' : 'Ninguna con fecha'}</p>`;
-      const sinV = l.filter(k => !k.fecha && (ttodas ? (!k.hecha || en(X.localDay(k.hecha))) : (!k.hecha || (hechaHoy(k, hoy) && SALE.has(k.id)))));
-      const nsV = nsT.filter(n => !tcli || n.cliente === tcli);   // the notes left, last
-      const lineaN = n => `<div class="pp-tk pp-tg" data-nid="${esc(n.id)}"><span class="pp-tf pp-tfv"></span><span class="pp-tck"><span class="pp-tses" title="Nota">${ICO.nota}</span></span><span class="pp-tx">${notaT(n, n.cliente && cliOk(n.cliente) ? deQ([n.cliente]) : '')}</span></div>`;
-      if (sinV.length || nsV.length) der = `<div class="pp-sinf"${dz('sinfecha')}><p class="pp-sub">Sin fecha <span>${sinV.filter(k => !k.hecha).length + nsV.length}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}${nsV.map(lineaN).join('')}</div></div>`;
-      else if (arr) izq += `<div class="pp-dzs"${dz('sinfecha')}><p class="pp-sub">Sin fecha</p>${vacio}</div>`;   // no column of its own: last, so nothing above moves; its label as in its column
+      const sinV = l.filter(k => !k.fecha && va(k));
+      if (sinV.length) der = `<div class="pp-sinf"><p class="pp-sub">Sin fecha <span>${sinH(sinV)}</span></p><div class="pp-lista">${sinV.map(k => linea(k, null)).join('')}</div></div>`;
     } else {
       DIA_V.clear();   // only the days of this drawing
       // today's cell also holds the overdue ones from before what is seen (those seen are on their own day)
@@ -823,10 +783,9 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (ven) {   // «Sin fecha», always there: what is dragged out of it and into it (D-940). The notes, last (D-761)
       const sv = CV.sin.filter(k => pasaV(k)), nv = CV.nota.filter(k => pasaV(k)), n = sv.filter(k => !k.hecha).length + nv.length;
       const fichaN = x => `<div class="pp-fi pp-fin" data-nid="${esc(x.id)}" title="${esc(tituloN(x.txt).t)}"><span class="pp-tses" title="Nota">${ICO.nota}</span>${notaT(x)}${av(x)}</div>`;
-      return { nueva, cuerpo: izq, sin: `<section class="pp-sin" data-dz="sinfecha" data-k="sin"><h3>Sin fecha${n ? ` <span>${n}</span>` : ''}</h3>${sv.map(ficha).join('')}${nv.map(fichaN).join('')}${sv.length || nv.length ? '' : '<p class="pp-nada">Nada</p>'}</section>` };
+      return { nueva: nuevaHTML(true), cuerpo: izq, sin: `<section class="pp-sin" data-dz="sinfecha" data-k="sin"><h3>Sin fecha${n ? ` <span>${n}</span>` : ''}</h3>${sv.map(ficha).join('')}${nv.map(fichaN).join('')}${sv.length || nv.length ? '' : '<p class="pp-nada">Nada</p>'}</section>` };
     }
-    if (pg) return `<div class="pp-pc pp-ep-tl"><div class="pp-tv"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
-    return `<div class="pp-pc">${nueva}<div class="pp-tfila">${filtro}${barra}</div><div class="pp-tv${der ? ' dos' : ''}"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
+    return `<div class="pp-pc pp-ep-tl"><div class="pp-tv"><div class="pp-tvi">${izq}</div>${der}</div></div>`;
   }
   const estX = () => I().estado;
   const estDe = r => estX() ? estX().de(r) : 'activo';
@@ -1089,42 +1048,32 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const segFila = () => `<div class="seg pp-tvs pp-pfn" role="group" aria-label="Clientes por fila">${[1, 2].map(n => `<button type="button" class="${st.fila === n ? 'on' : ''}" data-pp="fila" data-n="${n}" aria-pressed="${st.fila === n}" title="${n} por fila" aria-label="${n} por fila">${n}</button>`).join('')}</div>`;
 
   // ---------- the page ----------
-  // Over everything, the day's date and the four cards (portada.js, D-906). Until that file arrives, their place is already there, empty:
-  // nothing moves when they come. If it doesn't arrive, it says so and the rest of the page is as always
+  // The day's date over «Tu día», and in four columns the cards of portada.js: what matters today on top, and under it «Tu día», Avisos and Clientes, which
+  // scroll inside so that the page doesn't (D-964). Until that file arrives, their places are already there, empty: nothing moves when they come. If it
+  // doesn't arrive, it says so and Clientes is as always
   const DIAL = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const fechaDia = d => { const m = MESL[+d.slice(5, 7) - 1]; return `${DIAL[dow(d)]} ${+d.slice(8, 10)}, de ${m.charAt(0).toUpperCase() + m.slice(1)}`; };
   // The page waits for its async scripts to say it has loaded: if by then portada.js hasn't run to its end, it isn't coming. Its own error can
   // go by before anyone is listening (vigia.js, this file)
   const sinPortada = () => !EXT.portada && document.readyState === 'complete' && (window.MESA_CARGA || {}).portada !== 'ok';
-  function cabeza(R) {
-    const P4 = EXT.portada, mal = sinPortada();
-    return `<div class="pp-top"><h1 class="pp-dia">${fechaDia(R.hoy)}</h1>${mal ? '<p class="pt-mal" role="status">No se han cargado las tarjetas de arriba. Recarga la Mesa.</p>'
-      : `<div class="pt-fila"${P4 ? '' : ' aria-hidden="true"'}>${P4 ? P4.html(R) : '<div class="pt-t"></div>'.repeat(4)}</div>`}</div>`;
-  }
   // Clientes (D-946): a line per client, with its days under the ones of the head when there is one to a row and it has the width; «1 · 2»
   // is the most in a row, never squeezed. Its CSS says it (.pp-clientes is the container)
   const cabDias = hoy => `<span class="clf-cab" aria-hidden="true">${dias7(hoy).map((x, i) => `<span${i ? '' : ' class="hoy"'}>${DS[dow(x.d)]} <b>${+x.d.slice(8)}</b></span>`).join('')}</span>`;
   function clientesHTML(l) {
     if (soloEsp()) return espHTML(l);
     const c = M.campanasUI ? l.map(x => M.campanasUI.bloqueHTML(x.id, x.f.c.name)).join('') : '';
-    return `<div class="pp-pc">${l.length ? `<div class="clf-g">${l.map(bloque).join('')}</div>` : NADIE}${c ? `<div class="clf-cs">${c}</div>` : ''}</div>`;
+    return `<div class="pp-pc pt-baj" data-k="lista">${l.length ? `<div class="clf-g" style="--n1:${l.length};--n2:${Math.ceil(l.length / 2)}">${l.map(bloque).join('')}</div>` : NADIE}${c ? `<div class="clf-cs">${c}</div>` : ''}</div>`;
   }
   function pagina(R) {
-    const T = cliTodos(R), L = T.filter(x => pasaCF(x, st.cf)).sort(cfOrden);
-    const pl = st.plg;
-    const nTar = enLista().filter(k => !k.hecha).length, nAv = EXT.portada ? EXT.portada.avisosN(R) : 0;
-    const P = [
-      { k: 'tareas', t: 'Tareas', n: nTar, cls: 'pp-tareas', extra: () => `<span class="pp-phd">${hhHTML(R.hoy, st.tcli, 'pp')}</span>`, html: () => tareasHTML(R) },   // «Hechas hoy · N» (D-411)
-      { k: 'clientes', t: 'Clientes', n: R.filas.length, sinN: true, cls: 'pp-clientes' + (st.fila === 1 && !soloEsp() ? ' una' : ''), extra: () => (st.fila === 1 && L.length && !soloEsp() ? cabDias(R.hoy) : '') + segFila(), tras: () => (T.length ? cfBoton() : ''),
-        html: () => (T.length ? clientesHTML(L) : '<div class="pp-pc"><p class="pp-orden">Sin clientes</p></div>') },
-      { k: 'avisos', t: 'Avisos', n: nAv }
-    ];
-    const arriba = P.filter(x => pl[x.k]), izq = P.filter(x => !pl[x.k] && x.k !== 'avisos'), rail = !pl.avisos;
-    const cls = !rail ? ' sin-rail' : !izq.length ? ' solo-rail' : '';
-    return `<div class="pp-in${cls}">${cabeza(R)}`
-      + `<div class="pp-izq">${arriba.length ? `<div class="pp-tabs">${arriba.map(x => `<section class="pp-plg fold" data-panel="${x.k}">${x.k === 'tareas' ? cabTar(x.n, true) : cabPlg(x.k, x.t, x.n, true)}</section>`).join('')}</div>` : ''}`
-      + izq.map(x => { const h = x.html(); return `<section class="${x.cls} pp-plg" data-panel="${x.k}"><div class="pp-phr"><span class="pp-phl"><h2 class="pp-ph">${x.k === 'tareas' ? cabTar(x.n, false) : cabPlg(x.k, x.t, x.sinN ? 0 : x.n, false)}</h2>${x.tras ? x.tras() : ''}</span>${x.extra()}</div>${h}</section>`; }).join('') + `</div>`   // its body first: Tareas' may let go of a filter its head counts by (review of lot 3)
-      + (rail ? `<aside class="pp-rail"><div class="pp-avisos pp-plg" data-panel="avisos"><div class="pp-phr"><h2 class="pp-ph">${cabPlg('avisos', 'Avisos', 0, false)}</h2></div>${EXT.portada ? EXT.portada.avisos(R) : sinPortada() ? '<p class="pp-orden" role="status">No se han cargado los avisos. Recarga la Mesa.</p>' + (M.nube && M.nube.avisosHTML ? M.nube.avisosHTML() : '') : ''}</div></aside>` : '') + `</div>` + (EXT.portada ? EXT.portada.ventana(R) : '');   // the window of a card, over the page (portada.js, D-916)
+    const T = cliTodos(R), L = T.filter(x => pasaCF(x, st.cf)).sort(cfOrden), E = EXT.portada, t = E ? E.tarjetas(R) : {}, mal = !E && sinPortada();
+    const hueco = k => (mal ? '' : `<div class="pt-t" data-t="${k}" aria-hidden="true"></div>`), falta = (c, x, mas = '') => `<section class="pt-t ${c}">${mal ? `<p class="pp-orden" role="status">${x}</p>${mas}` : ''}</section>`;
+    const una = st.fila === 1 && !soloEsp(), av = E ? E.avisos(R) : '';
+    return `<div class="pp-in${mal ? ' mal' : ''}"><h1 class="pp-dia">${fechaDia(R.hoy)}</h1>${mal ? '<p class="pt-mal" role="status">No se han cargado las tarjetas de arriba. Recarga la Mesa.</p>' : ''}`
+      + (t.hoy || hueco('hoy')) + (t.dia || falta('pt-dia pp-tareas', 'No se ha cargado tu día. Recarga la Mesa.')) + (t.prog || hueco('prog'))
+      + (E ? `<section class="pt-t pp-avisos" data-panel="avisos"><h2 class="pp-ph">Avisos</h2>${av}</section>` : falta('pp-avisos', 'No se han cargado los avisos. Recarga la Mesa.', M.nube && M.nube.avisosHTML ? M.nube.avisosHTML() : ''))
+      + (t.esp || hueco('esp')) + (t.cob || hueco('cob'))
+      + `<section class="pt-t pp-clientes${una ? ' una' : ''}" data-panel="clientes"><div class="pp-phr"><span class="pp-phl"><h2 class="pp-ph">Clientes</h2>${T.length ? cfBoton() : ''}</span>${una && L.length ? cabDias(R.hoy) : ''}${segFila()}</div>${T.length ? clientesHTML(L) : '<div class="pp-pc pt-baj" data-k="lista"><p class="pp-orden">Sin clientes</p></div>'}</section></div>`
+      + (E ? E.ventana(R) : '');   // the window of a card, over the page (portada.js, D-916)
   }
 
   // ---------- drawing: from what was read (sync), and reading again (async) ----------
@@ -1155,7 +1104,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const clave = enPag ? (a.dataset.cmp && a.dataset.pp === 'campana' ? `[data-pp="campana"][data-cmp="${CSS.escape(a.dataset.cmp)}"]` : a.matches('.clf-b') ? `.clf[data-c="${CSS.escape(a.closest('.clf').dataset.c)}"] .clf-b` : a.dataset.pp ? `[data-pp="${a.dataset.pp}"]${a.dataset.id ? `[data-id="${CSS.escape(a.dataset.id)}"]` : ''}${a.dataset.k ? `[data-k="${CSS.escape(a.dataset.k)}"]` : ''}${a.dataset.c != null ? `[data-c="${CSS.escape(a.dataset.c)}"]` : ''}${a.dataset.v ? `[data-v="${CSS.escape(a.dataset.v)}"]` : ''}${a.dataset.r ? `[data-r="${CSS.escape(a.dataset.r)}"]` : ''}${a.dataset.n ? `[data-n="${CSS.escape(a.dataset.n)}"]` : ''}${a.dataset.p ? `[data-p="${CSS.escape(a.dataset.p)}"]` : ''}` : null) : null;
     const CA = [false, true].map(v => { const i = campoN(v); return { v, txt: i ? i.value : v ? st.nuevaV.txt || '' : '', sel: i && a === i ? [i.selectionStart, i.selectionEnd] : null }; });   // the page's and its window's (D-939)
     const venK = enPag && a.closest('.pt-ven'), venS = venK ? `.pt-ven[data-k="${venK.dataset.k}"] ` : '';   // in a window, its own: the same task may be in the Lista under it (D-938)
-    const y = page.scrollTop;
+    const y = page.scrollTop, BA = [...page.querySelectorAll('.pt-baj')].map(n => [n, n.scrollTop]);   // each list of the page, where it was (Safari moved them, PF-L1)
     morfar(page, html, cp && EXT.camp.vivo ? { vivo: EXT.camp.vivo } : ep && EXT.ficha.vivo ? { vivo: EXT.ficha.vivo } : undefined);   // in place: nothing runs its entrance again nor is drawn again (D-223); a sporadic page's name being written stays (D-377)
     if (M.controles && M.controles.mejorar) M.controles.mejorar(page);
     if (ep && EXT.ficha.tras) EXT.ficha.tras(page, ep);   // its calendar (calendario.js)
@@ -1166,7 +1115,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       clasesN(c.v);
     }
     if (clave) { const b = page.querySelector(venS + clave); if (b) { b.focus({ preventScroll: true }); const c = CA.find(x => x.sel && x.n === b); if (c) b.setSelectionRange(c.sel[0], c.sel[1]); } }
-    page.scrollTop = y;
+    page.scrollTop = y; for (const [n, t] of BA) if (n.isConnected && n.scrollTop !== t) n.scrollTop = t;
     ntabPoner();   // its ring, if it was reached with Tab (D-614)
     hhColocar();   // «Hechas hoy», under its count (D-411)
     pintarCard();
@@ -1244,10 +1193,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (!st.on) { st.nHechas = false; st.hh = null; }   // «Hechas», folded at each visit (D-385); «Hechas hoy», closed (D-411)
     const det = root.querySelector('.detail'); if (det && !det.hidden && X.closeDetail) X.closeDetail();
     if (CARD && CARD.tablero) cerrarCard();    // a session's sheet over the board (D-219)
-    // each visit starts the same (D-180): Clientes and Avisos open, the tasks out of Avisos, no figure chosen; Tareas as this tab
-    // left it, folded in a new tab (D-225)
-    const tg = ssGet(SS_TAREAS);
-    st.plg = { ...PLG0, tareas: tg === '0' ? false : tg === '1' ? true : PLG0.tareas }; st.avTareas = false; st.avf = ''; st.avn = false; st.hq = 'todo'; st.abiertos.clear();
+    // each visit starts the same (D-180): the tasks out of Avisos, no figure chosen, and «Tu día» on today
+    st.td = { ...TD0 }; st.avTareas = false; st.avf = ''; st.avn = false; st.hq = 'todo'; st.abiertos.clear();
     st.cf = cfLeer(ssGet(SS_CF));   // as this tab left it; a new one, the monthly ones at work
     st.esp = o.recarga ? ssGet(SS_ESP) || null : null; if (!st.esp) ssSet(SS_ESP, null);   // reloaded with a sporadic client's page open: back to it
     st.camp = null; st.campDe = null; st.campVc = null;   // a campaign open when it was reloaded (D-392): back to it, with where it came from, in Kevin's view (D-393)
@@ -1560,19 +1507,9 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     return true;
   }
   const menuAcu = (b, tecl) => [['hecho', 'Hecho', () => acuHecho(b.dataset.c, b.dataset.acu, tecl)]];
-  // Dragged in the Lista (D-412): the groups are where it goes. «Hoy» or «Mañana», that day, its hour kept; «Más adelante», the day
-  // chosen in the date's calendar (cancelled, nothing); «Sin fecha», no date nor hour. A note left in «Sin fecha» (D-761), dropped in
-  // any of them, that one too, is a task: the same record changes its kind and keeps its id, client, eye and photos, and nothing
-  // written is lost (D-413): its first line is the title, its other lines the details and its checkboxes the subtasks. A step of ⌘Z
-  // each. A task doesn't become a note any more (D-760). «Se ha pasado» isn't a place to drop; a session never goes to «Sin fecha»;
-  // its own group, nothing
-  const ZONAS = ['hoy', 'man', 'despues', 'sinfecha'];
-  const zonaDe = (r, hoy) => r.tipo === 'nota' ? 'nota' : !r.fecha ? 'sinfecha' : grupoT(r, hoy);
-  function zonaVale(id, dz) {
-    const r = TK.get(id); if (!puede() || !r || r._b || !ZONAS.includes(dz) || !/^(tarea|nota|sesion)$/.test(r.tipo) || (r.tipo === 'nota' && r.hecha)) return false;
-    if (r.tipo === 'sesion' && dz === 'sinfecha') return false;
-    return zonaDe(r, I().hoy()) !== dz;
-  }
+  // Dragged in the window of Tareas (D-940), to a day or to «Sin fecha» (no date nor hour). A note left in «Sin fecha» (D-761), dropped on a day, is a task:
+  // the same record changes its kind and keeps its id, client, eye and photos, and nothing written is lost (D-413): its first line is the title, its other
+  // lines the details and its checkboxes the subtasks. A step of ⌘Z each. A task doesn't become a note any more (D-760)
   const MARCA_L = /^(?:[-•]\s+|\d{1,3}[.)]\s+|\[[xX ]?\]\s+)/;   // a line's mark of the notes' writing (escritura.js)
   // a note's title: its first line written, without its mark; `mas`, whether there is more after it. The one it has as a task
   function tituloN(txt) {
@@ -1590,7 +1527,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (subs.length) x.subtareas = subs; else delete x.subtareas;
     return x;
   }
-  async function aplicarZona(id, dz, f) {
+  async function aplicarZona(id, f) {
     const r = TK.get(id); if (!r || r._b || !puede()) return null;
     let x = copia(r);
     if (x.tipo === 'nota') aTarea(x);
@@ -1601,21 +1538,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (M.web && M.web.tocado) M.web.tocado();   // one its sporadic client sees counts as a change not sent to its web
     return copia(x);
   }
-  async function soltarZona(id, dz, pt) {
-    if (!zonaVale(id, dz)) return null;
-    const r = TK.get(id), hoy = I().hoy();
-    if (dz !== 'despues') return aplicarZona(id, dz, dz === 'hoy' ? hoy : dz === 'man' ? addD(hoy, 1) : '');
-    const z = page && page.querySelector('.pp-tareas [data-dz="despues"]'), r0 = pt ? { left: pt.x, top: pt.y, height: 18 } : z ? z.getBoundingClientRect() : { left: I().anchura.barra() + I().anchura.util() / 2, top: 120, height: 18 };
-    pedirFecha(r0, { valor: r.fecha && r.fecha > addD(hoy, 1) ? r.fecha : '' }, v => { if (v) aplicarZona(id, dz, v); });
-    return true;
-  }
-  // the drag starts and ends (calendario.js draws it): the empty groups are drawn while it lasts; in its window (ven) nothing is drawn, and
-  // a drawing that comes meanwhile waits
-  function zonas(id, ven) {
-    const v = id ? { id, ven: !!ven } : null, suya = !!(ven || (st.arr && st.arr.ven)); if (!!st.arr === !!v) return; st.arr = v;
-    if (v && !suya) st.hh = null;              // a drag closes «Hechas hoy» (its Esc is the drag's)
-    if (st.on && !suya) pintar(); if (!v) retomar();
-  }
+  // the drag starts and ends (calendario.js draws it): a drawing that comes meanwhile waits
+  function zonas(id) { if (!!st.arr === !!id) return; st.arr = id ? { id } : null; if (!id) retomar(); }
   const ahoraISO = () => new Date(I().ahora()).toISOString();
   async function nuevaTarea(o = {}) {
     const txt = String(o.txt || '').trim(), tipo = o.tipo === 'nota' ? 'nota' : 'tarea';
@@ -2177,7 +2101,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (k === 'fecha') return cmdFecha(ctx, campo);
     if (k === 'tarea') return cmdTarea(ctx, campo);
     // from the field of Tareas, its date and its hour go with it, and «Reunión» too (D-587)
-    const N = campo === 'nueva' ? nuevaN(ven) : null, dia = N ? { fecha: N.fecha, hora: N.hora } : {};
+    const N = campo === 'nueva' ? verN(ven) : null, dia = N ? { fecha: N.fecha, hora: N.hora } : {};
     if ((k === 'sesion' || (k === 'reunion' && N)) && EXT.sesion && EXT.sesion.nueva) return EXT.sesion.nueva({ ctx, campo, ven, desde: campo !== 'nueva' && CARD ? TK.get(CARD.id) : null, ...dia, clase: k === 'reunion' ? 'reunion' : undefined });
   }
   // the mesa's own calendar (D-136), under the «/» that asked for it; closed without a day, nothing changes
@@ -2282,19 +2206,22 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const campoN = ven => { const c = cajaN(ven); return c && c.querySelector('[data-pp="nueva"]'); };
   const enVen = el => !!(el && el.closest && el.closest('.pt-v'));
   function vaciarNueva(ven, fotos) { const n = { ...nuevaVacia(), ...(fotos ? { fotos: nuevaN(ven).fotos } : {}) }; if (ven) st.nuevaV = n; else st.nueva = n; }   // fotos: they stay
+  // The day it takes when none was chosen (D-970): the one being looked at — in the card, «Tu día»'s; in the window, today or, in a week to come, its
+  // Monday —. «Sin fecha», chosen by hand (sinF), is none. verN: what is chosen, with that day
+  const baseN = ven => { const h = I().hoy(); return !ven ? (EXT.portada ? EXT.portada.baseDia() : h) : st.vista === 'semana' && st.tsem > 0 ? addD(lunes(h), 7 * st.tsem) : h; };
+  const verN = ven => { const N = nuevaN(ven); return N.fecha || N.sinF ? N : { ...N, fecha: baseN(ven) }; };
   const nuevaDicho = ven => { const N = nuevaN(ven); return N.de !== undefined ? N.de : N.cliente ? [N.cliente] : null; };   // what the bar's icon said: null, nothing yet; PERS; its clients ([], work without one)
-  const filtroN = ven => (ven ? deFiltro() : st.tcli === PERS ? PERS : st.tcli ? [st.tcli] : null);
   // whose it would be made now; null, it has to be asked (D-870). With a filter on, the filter's (D-872, D-942), unless something else was
   // said for this one under that same filter (D-957): what was said without it, or under another, waits while it is on
-  const nuevaDe = ven => { const f = filtroN(ven); return f && nuevaN(ven).df !== JSON.stringify(f) ? f : nuevaDicho(ven); };
-  function ponerNueva(q, ven) { const N = nuevaN(ven), f = filtroN(ven), pon = (k, value) => Object.defineProperty(N, k, { value, writable: true, configurable: true, enumerable: false }); pon('de', q); pon('df', f ? JSON.stringify(f) : ''); N.cliente = Array.isArray(q) ? q[0] || '' : ''; }
+  const nuevaDe = ven => { const f = deFiltro(); return f && nuevaN(ven).df !== JSON.stringify(f) ? f : nuevaDicho(ven); };
+  function ponerNueva(q, ven) { const N = nuevaN(ven), f = deFiltro(), pon = (k, value) => Object.defineProperty(N, k, { value, writable: true, configurable: true, enumerable: false }); pon('de', q); pon('df', f ? JSON.stringify(f) : ''); N.cliente = Array.isArray(q) ? q[0] || '' : ''; }
   const comoDe = q => (q === PERS ? { personal: true } : { clientes: q || [] });   // as nuevaTarea takes it
   // Its field (D-956): what is written and, under it (beside it in the window), one pill with all the rest — the day and its hour, its aviso and
   // whose — that opens the window where it is chosen (portada.js, `campo`). With nothing chosen or written, only its icon
   const diaN = d => { const h = I().hoy(), n = difD(h, d); return n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : n === -1 ? 'Ayer' : `${DS[dow(d)].replace(/^./, c => c.toUpperCase())} ${d.slice(0, 7) === h.slice(0, 7) ? +d.slice(8) : corto(d)}${Math.abs(n) > 300 ? ' ' + d.slice(0, 4) : ''}`; };
   const cuandoN = N => (N.hora ? I().madridISO(N.fecha, N.hora) : N.fecha), pasoN = N => !!(N.fecha && M.avisos.paso(cuandoN(N)));
   function pastillaN(ven) {                    // what the pill says: { h: its HTML, t: the same in words }
-    const N = nuevaN(ven), de = nuevaDe(ven), cl = Array.isArray(de) ? de.filter(cliOk) : [], v = (h, si) => `<span class="pp-nv${si ? '' : ' va'}">${h}</span>`;
+    const N = verN(ven), de = nuevaDe(ven), cl = Array.isArray(de) ? de.filter(cliOk) : [], v = (h, si) => `<span class="pp-nv${si ? '' : ' va'}">${h}</span>`;
     const dia = N.fecha ? diaN(N.fecha) + (N.hora ? ', ' + N.hora : '') : 'Sin fecha', l = pasoN(N) ? [] : avisoN(ven), av = l.length ? M.avisos.corto(l, cuandoN(N)) : 'Sin aviso';
     const q = de == null ? 'Para quién' : de === PERS ? 'Personal' : !cl.length ? 'Trabajo' : cl.length > 1 ? `${cl.length} clientes` : nombreC(cl[0]), todos = cl.length > 1 ? cl.map(nombreC).join(', ') : q;
     const foto = N.fotos.length ? `<span class="pp-tfo pp-npend"><img src="${fotosURL(N.fotos[0])}" alt="">${N.fotos.length > 1 ? `<b>${N.fotos.length}</b>` : ''}</span>` : '';
@@ -2302,7 +2229,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       t: [esc(dia), N.fecha ? esc(av) : '', de == null ? 'sin decir para quién' : todos, N.fotos.length ? (N.fotos.length > 1 ? `${N.fotos.length} fotos` : 'una foto') : ''].filter(Boolean).join('; ') };
   }
   // a filter on names the new one's owner in the field, while nothing else is said
-  const lemaN = ven => { const f = filtroN(ven), de = nuevaDe(ven); return !f || f !== PERS && !f.length || JSON.stringify(f) !== JSON.stringify(de) ? 'Escribe una tarea…' : f === PERS ? 'Nueva tarea personal' : 'Nueva tarea para ' + (cliDe(f[0]) || { name: '' }).name; };
+  const lemaN = ven => { const f = deFiltro(), de = nuevaDe(ven); return !f || f !== PERS && !f.length || JSON.stringify(f) !== JSON.stringify(de) ? 'Escribe una tarea…' : f === PERS ? 'Nueva tarea personal' : 'Nueva tarea para ' + (cliDe(f[0]) || { name: '' }).name; };
   function nuevaHTML(ven) {
     const p = pastillaN(ven);
     return `<div class="pp-nueva${ven ? ' v' : ''}" data-tid="nueva"><div class="pp-nl">${ICO.mas}<input type="text" class="pp-nin" data-pp="nueva" placeholder="${esc(lemaN(ven))}" aria-label="Escribe una tarea" autocomplete="off"><button type="button" class="pp-nic" data-pp="ntodo" data-k="ico" title="Fecha, aviso y para quién" aria-label="Fecha, aviso y para quién" aria-haspopup="dialog">${ICO.fecha}</button></div>`
@@ -2314,7 +2241,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   const abiertoN = ven => !!(EXT.portada && EXT.portada.campo && EXT.portada.campo.abierto(ven));
   function clasesN(ven) {
     const c = cajaN(ven), i = campoN(ven), N = nuevaN(ven); if (!i) return; const abi = abiertoN(ven);
-    c.classList.toggle('abi', abi); c.classList.toggle('con', !!(abi || (focoN && focoN.c === c) || i.value || N.fecha || nuevaDicho(ven) != null || Array.isArray(N.aviso) || N.fotos.length));
+    c.classList.toggle('abi', abi); c.classList.toggle('con', !!(abi || (focoN && focoN.c === c) || i.value || N.fecha || N.sinF || nuevaDicho(ven) != null || Array.isArray(N.aviso) || N.fotos.length));
     c.querySelectorAll('[data-pp="ntodo"]').forEach(b => b.setAttribute('aria-expanded', String(abi)));
   }
   function focoCampo(e) {
@@ -2459,8 +2386,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   }
   const decod = t => { const e = document.createElement('i'); e.innerHTML = t; return e.textContent; };
   function camposNueva(ven) {                  // its day, its hour or whose, just chosen
-    const N = nuevaN(ven); if (!N.fecha) N.hora = '';
-    if (!N.fecha || pasoN(N)) delete N.aviso;   // its aviso goes with its day, also a day gone past: never kept unseen (D-588, review of lot 5)
+    const N = nuevaN(ven), V = verN(ven); if (!N.fecha) N.hora = '';
+    if (!V.fecha || pasoN(V)) delete N.aviso;   // its aviso goes with its day, also a day gone past: never kept unseen (D-588, review of lot 5)
     pastillaPon(ven);
   }
   // a press outside is also the click on something: what it moves waits for that click, so what was pressed is still under the pointer
@@ -2500,7 +2427,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // the client chosen for a new task was deleted before saving it: it is made without them, and says so, as what Finanzas makes (D-888)
   const decirSin = (pide, r) => { const t = r && I().deQuien.sin(I().deQuien.lista(pide), r); if (t) I().toast(t, { ms: 6000, key: 'pp-sincli' }); };
   async function crearDesdeCampo0(q, ven) {
-    const inp = campoN(ven), txt = inp ? inp.value.trim() : '', N = nuevaN(ven), de = q !== undefined ? q : nuevaDe(ven);
+    const inp = campoN(ven), txt = inp ? inp.value.trim() : '', N = verN(ven), de = q !== undefined ? q : nuevaDe(ven);
     if (!txt) return;
     // nothing says whose it is: asked under the field (D-870). Closed without an answer, nothing is made and what is written stays
     if (de == null) { abrirDQ({ ancla: () => cajaN(ven), q: null, cara: 'pregunta', poner: x => crearDesdeCampo(x, ven), foco: () => campoN(ven) }); return; }
@@ -2513,17 +2440,16 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (inp && inp.value.trim() === txt) inp.value = '';   // what was typed meanwhile stays
     pintar();
     const n = campoN(ven); if (n) n.focus();
-    noSeVe(r, !ven);
+    if (!noSeVe(r, !ven) && !ven && EXT.portada) EXT.portada.creada(r);
   }
   let cerradaT = 0;
   const verCamp = id => { if (M.campanasUI && M.campanasUI.abrir) M.campanasUI.abrir(id, { t: 'pp' }); };
   // what a day of its window makes (D-584, D-585), whose its filter says (D-942)
   const diaCrear = () => { if (I().root().classList.contains('client')) return null; const f = deFiltro(); return { cliente: Array.isArray(f) ? f[0] || '' : '', personal: f === PERS, trabajo: !!f && f !== PERS && !f.length, donde: 'tareas', ve: true, hecha: r => noSeVe(r) }; };
-  // something just made that the filter hides (the window's, or the client's of the page, when it was said to be another's, D-957): said, with how
-  // to see it. Nothing goes away in silence
+  // something just made that the filter hides (the window's and the card's, the same): said, with how to see it. Nothing goes away in silence
   function noSeVe(r, pag) {
-    if (!r || (pag ? !st.tcli || conCli(r, st.tcli) : !EXT.portada || !EXT.portada.abierta('tareas') || pasaV(r))) return;
-    I().toast(`«${r.txt}» está creada, pero el filtro no la enseña.`, { action: 'Quitar filtros', ms: 6000, key: 'pp-novev', onAction: () => { if (pag) st.tcli = null; else st.tf = { q: [], t: [], noh: false }; pintar(); } });
+    if (!r || pasaV(r) || !(pag || (EXT.portada && EXT.portada.abierta('tareas')))) return false;
+    I().toast(`«${r.txt}» está creada, pero el filtro no la enseña.`, { action: 'Quitar filtros', ms: 6000, key: 'pp-novev', onAction: () => { st.tf = { q: [], t: [], noh: false }; pintar(); } }); return true;
   }
   // the window of Tareas, in a view (D-938): opened in it, or closed with «lista»
   function verTareas(v) {
@@ -2532,13 +2458,13 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const era = st.vista; st.vista = v; if (E.abierta('tareas')) { pintar(); if (era !== v) arribaV(); } else E.venAbrir('tareas', { vista: v });
   }
   const arribaV = () => { const b = page && page.querySelector('.pt-v[data-t="tareas"] .pt-vb'); if (b) b.scrollTop = 0; };   // other days: from the top
-  const deV0 = (el, id) => { const v = el.closest('.pt-v'); return v ? { de: `.pt-v[data-t="${v.dataset.t}"] [data-pp="tver"][data-id="${CSS.escape(id)}"]` } : undefined; };   // opened from the window, the focus goes back to it
+  const deV0 = (el, id) => { const v = el.closest('.pt-v'), f = el.closest('.pt-dia .pt-df'); return f ? { de: `.pt-dia .pt-df[data-k="${CSS.escape(f.dataset.k)}"] .pt-dt[data-id="${CSS.escape(id)}"]` } : v ? { de: `.pt-v[data-t="${v.dataset.t}"] [data-pp="tver"][data-id="${CSS.escape(id)}"]` } : undefined; };   // opened from the window or from «Tu día», the focus goes back to it
   function alClic(e) {
     const X = I(); if (!X || !X.root) return;
     const root = X.root(); if (!root || !root.contains(e.target)) return;
     if (DQ && DQ.pop.contains(e.target)) return;   // its own clicks (dqClic)
     if (DQ && e.detail > 0 && dqDoble()) { e.preventDefault(); e.stopPropagation(); return; }   // the second click of a double one on «Trabajo», when it went to its other side (D-870): nothing under it opens
-    if (M.calendario && M.calendario.movido && M.calendario.movido() && !e.target.closest('.pp-ck') && e.target.closest('.pp-fi, .pp-mt, .pp-sd, .pp-md, .pp-tareas .pp-tk, .pp-tareas [data-dz], .pp-tareas .pp-tv, .pp-sin, .pt-vb')) { e.preventDefault(); e.stopPropagation(); return; }   // the click that ends a move (D-373), also in the Lista (D-412); a checkbox's is never it (a move never starts on one)
+    if (M.calendario && M.calendario.movido && M.calendario.movido() && !e.target.closest('.pp-ck') && e.target.closest('.pp-fi, .pp-mt, .pp-sd, .pp-md, .pp-sin, .pt-vb')) { e.preventDefault(); e.stopPropagation(); return; }   // the click that ends a move (D-373); a checkbox's is never it (a move never starts on one)
     if (e.detail >= 2 && !CARD && Date.now() - cerradaT < DBL + 200) { e.preventDefault(); e.stopPropagation(); return; }   // the second click of the double click that closed a card: never on what was under it (D-209)
     if (st.on && e.target.closest('.tabs [data-act="client"]')) { if (e.target.closest('[data-act="client"]') && e.target.closest('[data-act="client"]').dataset.id === X.curClient) cerrar(); return; }   // another client: its tab opens it (and M.openClient closes the page)
     if (CARD && enCard(e.target)) { clicCard(e); return; }
@@ -2565,14 +2491,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (k === 'campana') { verCamp(a.dataset.cmp); return; }   // a monthly client's campaign, under its block (D-392)
     if (k.startsWith('pt-')) { if (EXT.portada) EXT.portada.clic(k, a, e); return; }   // the four cards (portada.js, D-906)
     if (k === 'mas') { st.abiertos.add(a.dataset.c); pintar(); return; }
-    if (k === 'plegar') { st.plg[a.dataset.p] = !st.plg[a.dataset.p]; if (a.dataset.p === 'tareas') ssSet(SS_TAREAS, st.plg.tareas ? '1' : '0'); pintar(); const b = page.querySelector(`[data-pp="plegar"][data-p="${a.dataset.p}"]`); if (b) b.focus({ preventScroll: true }); return; }
     if (k === 'fila') { st.fila = +a.dataset.n; lsSet(LS_FILA, String(st.fila)); pintar(); return; }
     if (k === 'tvista') { verTareas(a.dataset.v); return; }
     if (k === 'hhoy') { const de = a.dataset.c; st.hh = st.hh === de ? null : de; pintar(); const b = page.querySelector(`[data-pp="hhoy"][data-c="${CSS.escape(de)}"]`); if (b) b.focus({ preventScroll: true }); return; }   // D-411
     if (k === 'nhechas') { st.nHechas = !st.nHechas; pintar(); const b = page.querySelector('[data-pp="nhechas"]'); if (b) b.focus({ preventScroll: true }); return; }   // D-385
-    if (k === 'alcance') { st.alcance = a.dataset.r; lsSet(LS_ALC, st.alcance); pintar(); return; }
     if (k === 'tnav') { if (st.vista === 'semana') st.tsem += +a.dataset.d; else st.tmes += +a.dataset.d; pintar(); arribaV(); return; }
-    if (k === 'tcli') { st.tcli = a.dataset.c || null; pintar(); return; }
     if (k === 'esp') { abrirCard(a.dataset.id, { de: `.clf[data-id="${CSS.escape(a.dataset.id)}"] .clf-b, .tj-b[data-pp="esp"][data-id="${CSS.escape(a.dataset.id)}"]` }); return; }
     if (k === 'es-ent') { if (!ESQ.has(a.dataset.c)) entregaMarcar(a.dataset.id, a.dataset.c, a.dataset.e); return; }   // its card is still closing: a second click does nothing (D-787)
     if (k === 'es-cob') { if (!ESQ.has(a.dataset.c)) cobrar(a.dataset.id); return; }
@@ -2660,10 +2583,10 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       cambiar(id, x => { if (v > x.fecha) x.fin = { fecha: v }; else delete x.fin; return x; }).then(() => { pintar(); finCard(id, v > r.fecha ? null : '[data-pp="fin"]'); });
       return;
     }
-    if (t.matches('[data-pp="ttodas"]')) { st.ttodas = t.checked; pintar(); return; }
+    if (t.matches('[data-pp="pt-dent"]')) { if (EXT.portada) EXT.portada.marcaEnt(t); return; }   // a campaign's deliverable in «Tu día» (D-968)
     if (t.matches('[data-pp="ck"]')) {
-      const id = t.dataset.id;   // checked in its row: struck out a moment, then to «Hechas hoy» (with «Todas» it stays where it is) (D-411)
-      if (!t.checked) hhQueda(id); else if (t.closest('.pp-tg') && !(st.ttodas && !t.closest('.pp-ep'))) hhSale(id);
+      const id = t.dataset.id;   // checked in its row: struck out a moment, then to «Hechas hoy» or, in «Tu día», over the line (D-411, D-967)
+      if (!t.checked) hhQueda(id); else if (t.closest('.pp-tg, .pt-df')) hhSale(id);
       const enHH = t.closest('.pp-hhw'), de = enHH && st.hh;
       marcar(id, t.checked).then(() => { pintar(); if (de) hhFoco(de); }); return;
     }
@@ -2740,7 +2663,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // its id); a click opens them in a small window under it, each with its checkbox (unchecked, back to its group) and its text (its
   // card). Nothing done today, nothing
   function hhHTML(hoy, cli, de) {
-    const l = hechasHoy(hoy, cli).filter(k => de === 'pp' || k.tipo === 'tarea'); if (!l.length) { if (st.hh === de) st.hh = null; return ''; }   // its page: its tasks, as the iPhone's (its sessions are in its agenda)
+    const l = hechasHoy(hoy, cli).filter(k => k.tipo === 'tarea'); if (!l.length) { if (st.hh === de) st.hh = null; return ''; }   // its page: its tasks, as the iPhone's (its sessions are in its agenda)
     const ab = st.hh === de, n = l.length, X = I();
     const ico = k => k.tipo === 'sesion' ? `<span class="pp-tses" title="${esReunion(k) ? 'Reunión' : 'Sesión'}">${esReunion(k) ? ICO.reunion : ICO.sesion}</span>` : '';
     const fila = k => `<div class="pp-hhf" data-tid="${esc(k.id)}"><input type="checkbox" class="pp-ck" data-pp="ck" data-id="${esc(k.id)}" checked aria-label="Hecha"><span class="pp-hht" data-pp="tver" data-id="${esc(k.id)}" tabindex="0" role="button">${ico(k)}${esc(k.txt)}</span><span class="pp-hha">${cli ? '' : avatarN(clis(k).filter(cliOk))}</span><span class="pp-hhh">${esc(X.localTime(k.hecha))}</span></div>`;
@@ -2751,7 +2674,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   function hhFoco(de) {
     if (!page) return;
     const b = page.querySelector(`[data-pp="hhoy"][data-c="${CSS.escape(de)}"]`), w = b && b.closest('.pp-hhw');
-    const f = (w && w.querySelector('.pp-hh .pp-ck')) || b || (de === 'pp' ? page.querySelector('[data-pp="plegar"][data-p="tareas"]') : null);
+    const f = (w && w.querySelector('.pp-hh .pp-ck')) || b;
     if (f) f.focus({ preventScroll: true });
   }
   // its window is fixed under its count: a column that scrolls (a sporadic client's page) never cuts it; it follows the count
@@ -2775,7 +2698,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     let hecho = false;
     const els = [], fin = () => { if (hecho) return; hecho = true; SALE.delete(id); for (const el of els) { SALEN.delete(el); for (const a of el.getAnimations()) a.cancel(); el.style.overflow = ''; } if (ocupada()) pendiente = true; else pintar(); };   // a drag under way keeps its marks (review of lot 3)
     const r = TK.get(id), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto && !st.arr) els.push(...[...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"]`)].filter(el => !(st.ttodas && el.matches('.pp-tg') && !el.closest('.pp-ep'))));   // with «Todas» its row of the Lista stays (round 2)
+    if (st.on && page && r && hechaHoy(r, I().hoy()) && !quieto) els.push(...page.querySelectorAll(`.pp-tg[data-tid="${CSS.escape(id)}"]`));   // in «Tu día» nothing folds: it goes to its place
     if (!els.length) { fin(); return; }
     const cs = getComputedStyle(page), dm = cs.getPropertyValue('--d-m').trim(), ms = (/ms$/.test(dm) ? parseFloat(dm) : parseFloat(dm) * 1000) || 320, ease = cs.getPropertyValue('--ease-m').trim() || 'ease-out';
     for (const el of els) { SALEN.add(el); el.style.overflow = 'hidden'; el.animate([{ height: el.offsetHeight + 'px', opacity: 1 }, { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 }], { duration: ms, easing: ease, fill: 'forwards' }); }
@@ -3048,6 +2971,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     pieza, piezasPintar,   // a piece another tab wrote (varias ventanas, lot 2: D-549)
     quitarYa: () => Promise.all([...QUITAR.keys()].map(quitarAhora)),   // what was waiting to go from its web, now (lot 4, D-558)
     pintar, refrescar, cargarTK, estadoEsp, cestPoner, estadoPedir, menuEstados, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
+    TD0, verN, nuevaHTML, entregablesV, enLista, sueltas, tituloN, conTxt, esReunion, nombreC, saliendo: id => SALE.has(id), repasar: () => { if (ocupada()) pendiente = true; else pintar(); },   // «Tu día» (portada.js, D-966)
     nuevaN, nuevaDe, vaciarNueva, campoN, camposNueva, cajaN, ponerNueva, crearDesdeCampo, avisoN, ponAviso, pasoN, cuandoN, diaN, pastillaPon, clasesN, trasClic, cosasV, pasaV, deV, tipoV, tramoV, TRAB, verTareas, verCamp, eliminar,   // the window of Tareas (portada.js, D-938 to D-944) and its field (sesiones.js)
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
     get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },
@@ -3088,10 +3012,9 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     lista: async () => { await cargarTK(); return listaMovil(); },
     notasSueltas: async () => { await cargarTK(); return notasSueltas(); },   // D-761
     hechasHoy: async () => { await cargarTK(); return hechasHoyMovil(); },   // D-411
-    alcances: { opciones: ALC.map(a => ({ a, corto: RANGO[a][1], largo: RANGO[a][0] })), leer: alcLeer },   // the scopes of the Lista (D-625)
     notasMovil: async () => { await cargarTK(); return notasMovil(); },   // D-386
     partes: { l: PARTES.map(([k, t, titulo]) => ({ k, t, titulo })), de: fecha => parteDe(fecha || '', I().hoy()), fecha: k => fechaDe(k, I().hoy()), repartir: (l, hechas) => repartir(l, hechas, I().hoy()) },   // the iPhone's Tareas in three parts (D-762 to D-766)
-    arrastre: { zonas, vale: zonaVale, soltar: soltarZona, poner: (id, f) => aplicarZona(id, '', f) },   // dragging in the Lista (calendario.js, D-412); poner: on a day of its window, or without one (D-940)
+    arrastre: { zonas, poner: aplicarZona, vale: id => { const r = TK.get(id); return !!(puede() && r && !r._b && r.tipo === 'tarea'); } },   // dragging in the window of Tareas (calendario.js, D-940); poner: on a day, or without one; vale: whether it can go to «Sin fecha» (a session, never)
     esporadicos: async () => { await cargarTK(); return espsMovil(); },   // the iPhone's «Esporádicos» (D-386)
     esporadico: async id => { await cargarTK(); try { await I().cob.leer(); } catch (e) { /* its payments say they failed */ } return espMovil(id); },   // its page (D-386)
     entrega: { de: entregaDe, poner: entregar },   // the delivery of a session, for the iPhone (D-785)
@@ -3104,8 +3027,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     tarea: o => nuevaTarea(o), hecha: (id, v = true, fuera) => marcar(id, v, fuera), borrar, deshacer: () => deshacer(false), rehacer: () => deshacer(true),
     // the newest step, for the board's ⌘Z (D-373): only a move made in the calendar of that client (cli)
     mover, moverEnt, ultimo: (re, cli) => { const p = re ? H.r[H.r.length - 1] : H.u[H.u.length - 1]; return p && cli && p.cli === cli ? (re ? p.ut : p.n) || 0 : 0; },
-    estado: () => ({ ...st, vista: EXT.portada && EXT.portada.abierta('tareas') ? st.vista : 'lista', abiertos: [...st.abiertos], plg: { ...st.plg }, nueva: { ...st.nueva, de: nuevaDicho(), fotos: st.nueva.fotos.length } }),
-    set: o => { const { vista, ...r } = o || {}; if (r.plg) st.plg = r.plg; if (vista) verTareas(vista); Object.assign(st, r); pintar(); return refrescar(); },   // vista: «semana» or «mes» open its window there; «lista» closes it (D-938)
+    estado: () => ({ ...st, vista: EXT.portada && EXT.portada.abierta('tareas') ? st.vista : 'lista', abiertos: [...st.abiertos], td: { ...st.td }, nueva: { ...st.nueva, de: nuevaDicho(), fotos: st.nueva.fotos.length } }),
+    set: o => { const { vista, ...r } = o || {}; if (vista) verTareas(vista); Object.assign(st, r); pintar(); return refrescar(); },   // vista: «semana» or «mes» open its window there; «lista» closes it (D-938)
     _test: { rebajar, H: () => ({ u: H.u.length, r: H.r.length }), olvidar: () => { H.u = []; H.r = []; }, tk: id => copia(TK.get(id) || null) },   // tk: what the screen has, not read again
     _off: () => {
       clearInterval(tic); cerrarMenu(); cerrarDQ(false); quitarCard(); EV.forEach(([t, ty, f, o]) => t.removeEventListener(ty, f, o)); EV.length = 0;
@@ -3130,50 +3053,40 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp[hidden]{display:none}
 #mesa .pp svg{stroke-width:var(--i-trazo)}#mesa .pp svg :is(path,rect,circle,line){vector-effect:non-scaling-stroke}
 #mesa .pp :is(h2,h3,p){margin:0}#mesa .pp :is(h2,h3){text-wrap-style:balance}#mesa .pp p{text-wrap-style:pretty}
-#mesa .pp :is(.pp-av,.pp-mas,.pp-ck,.pp-fold,.pp-tc,.pp-tfo):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#mesa .pp :is(.pp-av,.pp-mas,.pp-ck,.pp-tfo):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .pp :is(.pp-ant,.pp-sig){font-size:0;position:relative}
 #mesa .pp :is(.pp-ant,.pp-sig)::before{content:'';position:absolute;inset:0;margin:auto;width:16px;height:16px;background:currentColor;-webkit-mask:var(--i-chev-l) center/100% no-repeat;mask:var(--i-chev-l) center/100% no-repeat}
 #mesa .pp .pp-sig::before{-webkit-mask-image:var(--i-chev-r);mask-image:var(--i-chev-r)}
 #mesa .pp .ibtn:active:not(:disabled),#mesa .pp :is(button.pp-av,.pp-mas,button.pp-tfo):active{transform:scale(.97)}   /* D-171: every button shrinks when pressed */
 #mesa .pp :is(button.pp-av,.pp-mas,button.pp-tfo){transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pp .ibtn:disabled{color:var(--faint);background:none;cursor:default}
-#mesa .pp-in{display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-areas:"top top" "izq rail";gap:16px;max-width:1480px;margin:0 auto}
-#mesa .pp-in.sin-rail{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "izq"}
-#mesa .pp-in.solo-rail{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "izq" "rail"}
-/* the day's date and the place of the four cards (D-906): here, and not in portada.js, so nothing moves when it arrives */
-#mesa .pp-top{grid-area:top;min-width:0}
-#mesa .pp-dia{margin:4px 4px 16px;font-size:33px;font-weight:800;line-height:1.08;letter-spacing:-.035em;color:var(--ink);text-wrap:balance}
-#mesa .pt-fila{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+/* the page in columns (D-964): from 1100 px four, in one screen — each list scrolls inside its card and, when the height leaves none of use, the page does —;
+   from 720, two, and under it one: each card as tall as what it has. Here, and not in portada.js, so nothing moves when it arrives (D-906) */
+#mesa .pp-in{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#mesa .pp-dia{margin:4px 4px 4px;font-size:28px;font-weight:800;line-height:1.08;letter-spacing:-.035em;color:var(--ink);text-wrap:balance}
 #mesa .pt-t{box-sizing:border-box;min-width:0;min-height:156px;border-radius:var(--r-lg);background:var(--panel);box-shadow:0 0 0 1px var(--pt-aro,var(--line2))}
 :root[data-theme="dark"] #mesa .pt-t{--pt-aro:transparent}
 #mesa .pt-mal{margin:0 4px;font-size:13.5px;color:var(--ink-2)}
+#mesa .pt-t>.pp-ph,#mesa .pp-phl>.pp-ph{font-size:16px;font-weight:800;line-height:1.3;letter-spacing:-.015em;color:var(--ink)}
+@media (min-width:720px){
+  #mesa .pp-in{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"dia dia" "hoy prog" "td av" "esp cob" "cli cli";gap:16px}#mesa .pp-in.mal{grid-template-areas:"dia dia" "mal mal" "td av" "cli cli"}
+  #mesa .pp-in>.pp-dia{grid-area:dia;font-size:33px}#mesa .pp-in>.pt-mal{grid-area:mal}#mesa .pp-in>[data-t="hoy"]{grid-area:hoy}#mesa .pp-in>[data-t="prog"]{grid-area:prog}#mesa .pp-in>[data-t="esp"]{grid-area:esp}#mesa .pp-in>[data-t="cob"]{grid-area:cob}#mesa .pp-in>.pt-dia{grid-area:td}#mesa .pp-in>.pp-avisos{grid-area:av}#mesa .pp-in>.pp-clientes{grid-area:cli}
+}
+@media (min-width:1100px){
+  #mesa .pp:not(.pp-ep-on,.pp-cmp-on){padding-bottom:20px}
+  #mesa .pp-in{min-height:var(--pt-alto,100%);grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto minmax(360px,1fr);grid-template-areas:"dia dia dia dia" "hoy prog esp cob" "td av cli cli"}
+  #mesa .pp-in.mal{grid-template-areas:"dia dia dia dia" "mal mal mal mal" "td av cli cli"}
+  #mesa .pp-in>:is(.pt-dia,.pp-avisos,.pp-clientes){contain:size;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #mesa .pt-baj{flex:1 1 0;min-height:96px;overflow:hidden auto;overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin;margin:0 -12px;padding:0 12px}
+  #mesa .pt-baj.cor{-webkit-mask-image:linear-gradient(transparent,#000 22px);mask-image:linear-gradient(transparent,#000 22px)}
+  /* a client's rows share the height there is, up to 142 px each; its campaigns, at the end */
+  #mesa .pp-clientes>.pt-baj{display:flex;flex-direction:column}#mesa .pp-clientes .clf-g{flex:1 0 auto;max-height:calc(var(--n1)*142px);grid-auto-rows:minmax(min-content,1fr)}#mesa .clf-cs{flex:none;margin-top:auto}
+}
+@media print{#mesa .pp-in{display:block;min-height:0}#mesa .pp-in>.pt-t{contain:none;overflow:visible;margin:0 0 14px;break-inside:avoid}#mesa .pp-in>:is(.pt-dia,.pp-avisos,.pp-clientes){break-inside:auto}#mesa .pt-baj{overflow:visible;min-height:0;-webkit-mask:none;mask:none}#mesa .pt-hu{display:none}}
 /* ‹ › and the dates of Semana and Mes, in Tareas */
-/* the columns and the folding panels (as the tray and the calendar, D-148) */
-#mesa .pp-izq{grid-area:izq;display:flex;flex-direction:column;gap:16px;min-width:0;align-self:start}
-#mesa .pp-rail{grid-area:rail;min-width:0;align-self:start}
 #mesa .pp-phr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 6px}
-#mesa .pp-fold{display:inline-flex;align-items:center;gap:6px;border:0;background:none;border-radius:var(--r-pill);padding:3px 10px 3px 4px;font:inherit;color:var(--ink);cursor:pointer;transition:background var(--d1) var(--ease)}
-#mesa .pp-fold::before{content:'';width:16px;height:16px;background:currentColor;-webkit-mask:var(--i-chev) center/100% no-repeat;mask:var(--i-chev) center/100% no-repeat;transition:transform var(--d-m) var(--ease-m)}
-#mesa .pp-plg.fold .pp-fold::before{transform:rotate(-90deg)}
-#mesa .pp-fold b{font-size:var(--cx-tit-fs);font-weight:var(--cx-tit-fw);letter-spacing:var(--cx-tit-ls)}
-#mesa .pp-fold span{font-size:13px;color:var(--mute)}
-#mesa .pp-fold:hover{background:var(--bg-2)}
-#mesa .pp-fold:active{transform:scale(.97)}
-/* that of Tareas (D-938): its triangle folds, its name opens its window; both where they were */
-#mesa .pp-fold2,#mesa .pp-fold2:is(:hover,:active){padding:0;gap:0;background:none;transform:none;cursor:default}#mesa .pp-fold2::before{display:none}
-#mesa :is(.pp-ftri,.pp-fnom){display:inline-flex;align-items:center;gap:6px;min-height:28px;margin:0;border:0;background:none;border-radius:var(--r-pill);font:inherit;color:inherit;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
-#mesa .pp-ftri{padding:0 2px 0 4px}#mesa .pp-ftri::before{content:'';width:16px;height:16px;background:currentColor;-webkit-mask:var(--i-chev) center/100% no-repeat;mask:var(--i-chev) center/100% no-repeat;transition:transform var(--d-m) var(--ease-m)}#mesa .pp-plg.fold .pp-ftri::before{transform:rotate(-90deg)}
-#mesa .pp-fnom{padding:0 10px 0 4px}#mesa :is(.pp-ftri,.pp-fnom):hover{background:var(--bg-2)}#mesa :is(.pp-ftri,.pp-fnom):active{transform:scale(.97)}#mesa .pp :is(.pp-ftri,.pp-fnom):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .pp-pc{animation:pp-dentro var(--d-m) var(--ease-m)}
 @keyframes pp-dentro{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-#mesa .pp-tabs{display:flex;align-items:flex-start;gap:4px;position:relative;margin-bottom:-6px}
-#mesa .pp-tabs::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line);pointer-events:none}
-#mesa .pp-tabs > .pp-plg{flex:0 1 auto;min-width:0;height:40px;padding:0;border:1px solid var(--line);border-bottom:0;border-radius:var(--r-md) var(--r-md) 0 0;background:var(--panel);display:flex;align-items:center}
-#mesa .pp-tabs > .pp-plg .pp-fold{height:39px;border-radius:var(--r-md) var(--r-md) 0 0;padding:0 14px 0 8px}
-#mesa .pp-tabs > .pp-plg .pp-fold:hover{background:var(--panel-2)}
-#mesa .pp-tabs > .pp-plg .pp-fold2,#mesa .pp-tabs > .pp-plg .pp-fold2:hover{padding:0;background:none}#mesa .pp-tabs .pp-fold2 .pp-ftri{height:39px;padding-left:8px;border-radius:var(--r-md) 0 0 0}#mesa .pp-tabs .pp-fold2 .pp-fnom{height:39px;padding-right:14px;border-radius:0 var(--r-md) 0 0}#mesa .pp-tabs .pp-fold2 button:hover{background:var(--panel-2)}
-#mesa .pp-clientes{background:var(--panel);border-radius:var(--r-lg);padding:8px 8px 8px}
-#mesa .pp-tareas{background:var(--panel);border-radius:var(--r-lg);padding:8px 10px 10px}   /* one tone with Avisos and Clientes (D-371) */
 #mesa .pp-gt{display:flex;align-items:baseline;gap:8px;font-size:13px;font-weight:800;color:var(--ink);padding:0 10px 6px;letter-spacing:-.02em}
 #mesa .pp-gt span{font-weight:400;color:var(--mute);letter-spacing:0}
 #mesa .pp-sub{font-size:12px;color:var(--mute);padding:8px 10px 2px}#mesa .pp-sub span{margin-left:4px}
@@ -3202,7 +3115,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa button.clf-c{cursor:pointer}#mesa button.clf-c:hover span,#mesa .clf-cr:hover{text-decoration:underline;text-underline-offset:3px}#mesa :is(button.clf-c,.clf-cr):active{opacity:.7}#mesa :is(button.clf-c,.clf-cr):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 #mesa .clf-f i{font-style:normal}#mesa .pt-bf.clf-f.act{color:var(--acc-ink-p)}#mesa .clf-cab{display:none}
 #mesa .clf-cs{border-top:1px solid var(--line)}
-@container (min-width:652px){#mesa .pp-clientes:not(.una) .clf-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:652px){#mesa .pp-clientes:not(.una) .clf-g{--n1:var(--n2)!important;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (min-width:640px){
   #mesa .una .clf{grid-template-columns:192px minmax(0,1fr) 108px;gap:18px;min-height:92px;box-sizing:border-box;padding-block:8px}
   #mesa .una .clf-m{grid-column:2;grid-row:1}#mesa .una .clf-c{grid-column:3;justify-self:end;max-width:none}
@@ -3251,28 +3164,12 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-nueva.v{display:flex;align-items:center}#mesa .pp-nueva.v .pp-nl{flex:1 1 160px;min-width:0}#mesa .pp-nueva.v .pp-nch{flex:0 1 auto;padding:0 5px 0 0}
 #mesa .pp .pp-nin:focus-visible{outline:0}
 #mesa .pp-nueva.pp-ntab:focus-within{outline:2px solid var(--focus);outline-offset:-1px}   /* reached with Tab: the Mesa's ring, until its first key (D-614) */
-#mesa .pp-tcl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-#mesa .pp-tc{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0;border:0;border-radius:var(--r-pill);background:none;font:inherit;cursor:pointer;transition:box-shadow var(--d1) var(--ease),background var(--d1) var(--ease)}
-#mesa .pp-tc.todos{padding:0 12px;font-size:12.5px;font-weight:400;color:var(--ink-2);background:var(--bg-3)}
-#mesa .pp-tc.todos:hover{color:var(--ink)}
-#mesa .pp-tc.pers{gap:6px;padding:0 13px 0 10px;font-size:12.5px;font-weight:400;color:var(--ink-2);background:var(--bg-3)}#mesa .pp-tc.pers svg{flex:none;width:14px;height:14px}#mesa .pp-tc.pers:hover{color:var(--ink)}#mesa .pp-tc.pers.on{background:var(--panel-2);color:var(--ink);font-weight:var(--w-on)}#mesa .pp-tc.pers span::after{content:attr(data-t);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:var(--w-on)}   /* «Personal» (D-872): its bold's place kept */
-#mesa .pp-tc.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--acc)}
-#mesa .pp-tc.todos.on{background:var(--panel-2);color:var(--ink);font-weight:var(--w-on)}
-#mesa .pp-tc:not(.on):hover .pp-ava{box-shadow:0 0 0 2px var(--line-strong)}
-#mesa .pp-tc:active{transform:scale(.97)}
-#mesa .pp-tfila{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:2px 0 10px}
-#mesa .pp-tsw{display:inline-flex;align-items:center;gap:14px}
-#mesa .pp-sw{min-height:32px}
-#mesa .pp-rg button{padding:0 10px}
 #mesa .pp-tv{display:block}
-#mesa .pp-tv.dos{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:10px;align-items:start}
 #mesa .pp-tk{display:flex;align-items:center;gap:10px;min-height:32px;padding:4px 10px;border-radius:var(--r-sm);font-size:13px}
-#mesa .pp-tk:hover{background:var(--bg-3)}#mesa .pp-tareas .pp-tk:hover,#mesa .pp-ep-tn .pp-tk:hover{background:var(--bg-2)}
+#mesa .pp-tk:hover{background:var(--bg-3)}#mesa .pp-ep-tn .pp-tk:hover{background:var(--bg-2)}
 #mesa .pp-tk.pp-tg{display:grid;grid-template-columns:42px 32px minmax(0,1fr);align-items:center;column-gap:10px;min-height:36px;padding:3px 10px}   /* a row of Avisos (D-371), whose it is under its text (D-877) */
 #mesa .pp-sinf .pp-tk.pp-tg{grid-template-columns:32px minmax(0,1fr)}#mesa .pp-sinf .pp-tfv{display:none}
 #mesa .pp-tk.pp-tg.con-ojo{grid-template-columns:42px 32px minmax(0,1fr) 28px}#mesa .pp-sinf .pp-tk.pp-tg.con-ojo{grid-template-columns:32px minmax(0,1fr) 28px}   /* its eye (D-378) */
-#mesa .pp-tqs{display:flex;align-items:center;gap:10px;min-width:0;margin-top:-2px}#mesa .pp-tqs .pp-pg{flex:none}   /* whose it is and its subtasks, one line (D-877) */
-#mesa .pp-tqn{display:flex;align-items:center;gap:5px;min-width:0;font-size:12px;line-height:1.35;color:var(--mute)}#mesa .pp-tqn svg{flex:none;width:12px;height:12px}#mesa .pp-tqn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mesa .pp-tn-ojo{width:28px;height:28px;color:var(--mute)}#mesa .pp-tk .pp-tn-ojo:hover{background:var(--bg-3)}#mesa .pp-tn-ojo[aria-pressed="true"]{color:var(--ink)}#mesa .pp-tn-ojo svg{width:16px;height:16px}
 #mesa .pp-pt .pp-tn-ojo{position:absolute;right:3px;bottom:3px;width:24px;height:24px;color:inherit;opacity:.55}#mesa .pp-pt .pp-tn-ojo[aria-pressed="true"]{opacity:.9}#mesa .pp-pt .pp-tn-ojo:hover{background:var(--postit-3)}#mesa .pp-pt:has(.pp-tn-ojo) .pp-ptx{padding-right:22px}
 #mesa .pp-tg .pp-tf{font-size:12.5px;line-height:1.25}#mesa .pp-tck{display:inline-flex;justify-content:center}
@@ -3318,14 +3215,6 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pt-v :is(.pp-sd,.pp-md,.pp-sin).pp-dropd{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc);transition:none}#mesa .pt-v .pp-dropd > :is(.pp-sh,h3){background:none}   /* where it lands (D-373, D-940) */
 /* dragging in the Lista (D-412): each group where it goes, as a day of Semana; the empty ones drawn while it lasts, a dashed place */
 #mesa .pp-tman{display:flex;flex-direction:column;gap:1px;margin-top:1px}
-#mesa .pp-tgr + .pp-dzs{margin-top:14px}
-#mesa .pp-dzv{height:36px;margin:2px 0 4px;border:1.5px dashed var(--line-strong);border-radius:var(--r-sm)}
-#mesa .pp-tareas [data-dz]:not(.pp-sinf),#mesa .pp-tareas .pp-sinf.pp-dropd{border-radius:var(--r-md)}
-#mesa .pp-tareas [data-dz].pp-dropd{background:var(--acc-soft);outline:2px solid var(--acc);outline-offset:-2px;box-shadow:none;transition:none}
-#mesa .pp-tareas [data-dz].pp-dropd .pp-dzv{border-color:transparent}#mesa .pp-tareas .pp-sinf.pp-dropd{border-color:transparent}
-#mesa.calmv .pp-tareas .pp-tk{pointer-events:none}
-#mesa .pp-tk.cghost{position:fixed;left:0;top:0;margin:0;flex:none;max-width:480px}#mesa.calmv .pp-tk.cghost{box-shadow:var(--shadow-drag)}
-#mesa .pp-tareas .pp-tk.cmoving{opacity:.35}#mesa .pp-tk.cghost{background:var(--panel-2);border-radius:var(--r-sm);cursor:grabbing}
 #mesa .pp-mesg{border-radius:12px;overflow:hidden;background:var(--line)}
 #mesa .pp-mcab,#mesa .pp-mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}#mesa .pp-mgrid{padding-top:1px}
 #mesa .pp-mcab span{padding:6px 8px;background:var(--panel);font-size:12.5px;line-height:1.3;color:var(--mute)}
@@ -3360,7 +3249,6 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-nhb:hover{background:var(--bg-2);color:var(--ink-2)}#mesa .pp-nhb span{font-weight:400}
 #mesa .pp-nhb svg{width:14px;height:14px;transform:rotate(-90deg);transition:transform var(--d-m) var(--ease-m)}#mesa .pp-nhb[aria-expanded="true"] svg{transform:none}
 /* «Hechas hoy · N» (D-411): its count beside «Lista · Semana · Mes», and what was done today in a small window under it */
-#mesa .pp-phd{display:inline-flex;align-items:center;gap:8px;min-width:0}
 #mesa .pp-hhw{position:relative;display:inline-flex}
 #mesa .pp-hhb{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 9px;border:0;border-radius:var(--r-pill);background:var(--bg-2);font:inherit;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),color var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pp-hhb:hover{background:var(--bg-3);color:var(--ink)}#mesa .pp-hhb:active{transform:scale(.97)}#mesa .pp-hhb[aria-expanded="true"]{background:var(--bg-3);color:var(--ink)}
@@ -3515,16 +3403,12 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-fpick{position:fixed;width:1px;overflow:hidden;overflow:clip;opacity:0;pointer-events:none;z-index:-1}
 /* a task's photo, big */
 #mesa .detail[data-dlg="pp-foto"] .card.dlg{max-width:min((100vw - var(--md-barra, 0px)) * .94,980px);width:auto;padding:12px 12px 10px}
-@media (prefers-reduced-motion:reduce){#mesa .pp-bw{transition:none}#mesa .pp-cml.vacio{transition:none}#mesa .pp-pc{animation:none}#mesa .pp-ov.entra .pp-card{animation-name:pp-ovin}#mesa .pp-ov.sale .pp-card{animation:none}#mesa .pp-dq,#mesa .pp-dq.arriba{transform:none;transition:opacity .12s linear}#mesa .pp-cmas:active{transform:none}#mesa .pp :is(.pp-fold,.ibtn,.pp-tc,button.pp-av,.pp-mas,button.pp-tfo):active,#mesa .brand.pp-logo:active svg{transform:none}}
-@media (max-width:1399px){#mesa .pt-t{min-height:172px}}
-@media (max-width:1099px){#mesa .pt-fila{grid-template-columns:repeat(2,minmax(0,1fr))}#mesa .pt-t{min-height:156px}}
-@media (max-width:719px){#mesa .pt-fila{grid-template-columns:minmax(0,1fr);gap:12px}#mesa .pp-dia{font-size:28px;margin-bottom:12px}}
+@media (prefers-reduced-motion:reduce){#mesa .pp-bw{transition:none}#mesa .pp-cml.vacio{transition:none}#mesa .pp-pc{animation:none}#mesa .pp-ov.entra .pp-card{animation-name:pp-ovin}#mesa .pp-ov.sale .pp-card{animation:none}#mesa .pp-dq,#mesa .pp-dq.arriba{transform:none;transition:opacity .12s linear}#mesa .pp-cmas:active{transform:none}#mesa .pp :is(.ibtn,button.pp-av,.pp-mas,button.pp-tfo):active,#mesa .brand.pp-logo:active svg{transform:none}}
+@media (min-width:1100px) and (max-width:1399px){#mesa .pp-in>:is([data-t="hoy"],[data-t="prog"],[data-t="esp"],[data-t="cob"]){min-height:172px}}
 @media (max-width:900px){#mesa .pp-sem{grid-template-columns:repeat(4,minmax(0,1fr));min-height:0}#mesa .pp-sd{min-height:110px}}
 @media (max-width:720px){
   #mesa .pp{padding:4px 12px 24px}
-  #mesa .pp-in{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "izq" "rail"}
-
-  #mesa .pp-tv.dos{grid-template-columns:minmax(0,1fr)}#mesa .pp-sinf{border-left:0;border-top:1px solid var(--line);padding:6px 0 0}#mesa .pp-tk.pp-tg{column-gap:8px}#mesa .pp-sinf .pp-tk.pp-tg{grid-template-columns:42px 32px minmax(0,1fr)}#mesa .pp-sinf .pp-tfv{display:block}#mesa .pp-sinf .pp-tk.pp-tg.con-ojo{grid-template-columns:42px 32px minmax(0,1fr) 28px}#mesa .pp-md{min-height:52px}#mesa .pp-mt{font-size:10.5px}
+  #mesa .pp-sinf{border-left:0;border-top:1px solid var(--line);padding:6px 0 0}#mesa .pp-tk.pp-tg{column-gap:8px}#mesa .pp-sinf .pp-tk.pp-tg{grid-template-columns:42px 32px minmax(0,1fr)}#mesa .pp-sinf .pp-tfv{display:block}#mesa .pp-sinf .pp-tk.pp-tg.con-ojo{grid-template-columns:42px 32px minmax(0,1fr) 28px}#mesa .pp-md{min-height:52px}#mesa .pp-mt{font-size:10.5px}
   #mesa .pp-ov.amplia .pp-card{padding:28px 16px 32px}#mesa .pp-ov.amplia .pp-card.nota > .pp-cn{padding:56px 20px 32px}#mesa .pp-card.amplia .pp-ch{padding-right:68px}#mesa .pp-card.amplia .pp-ch:has(.pp-tn-ojo){padding-right:104px}#mesa .pp-card.amplia .pp-ch > .pp-cbs{top:30px;right:8px}
   #mesa .pp-card.amplia:not(.nota){grid-template-columns:minmax(0,1fr)}#mesa .pp-card.amplia > .pp-cs{grid-column:1;margin:14px 0 0 29px}
 }

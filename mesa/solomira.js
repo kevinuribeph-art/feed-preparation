@@ -52,8 +52,8 @@
       cambiar: 'add del carpeta-borrar repe unpick left right cover caporig setcover fmt center newclient nc-atras editclient avpick avdel delfiller xfer-go editar perquitar aprobar reactivar addmode tvsel pickcover unlock-always prevlock prevhide prevrestore delclient cp-ir cp-todas cp-nueva cp-subir'
     }],
     ['data-pp', {
-      ver: 'logo pt-prog pt-esp pt-cob pt-hoy pt-retr pt-tar pt-vfil pt-vfqx pt-cfil pt-cfqx pt-ccr pt-vcer pt-vnav pt-vhoy pt-vhac pt-vcli pt-avf pt-avn mas plegar fila tvista alcance tnav trango tcli ttodas hhoy nhechas tver foto fnav ampliar cerrar esp sentrega cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
-      cambiar: 'pt-cobrar pt-rok pt-rdia pt-rdel pt-rtod pt-vcop pt-vapr esp-nuevo entrega es-ent es-cob cobro reprog ck tn-ojo nueva ntodo ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva ep-est cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
+      ver: 'logo pt-prog pt-esp pt-cob pt-hoy pt-retr pt-tar pt-vfil pt-vfqx pt-cfil pt-cfqx pt-ccr pt-vcer pt-vnav pt-vhoy pt-vhac pt-vcli pt-avf pt-avn pt-ddia pt-dsem pt-dcasa pt-dfil pt-dfqx mas fila tvista tnav trango hhoy nhechas tver foto fnav ampliar cerrar esp sentrega cliente abrir hs campana ep-volver ep-vc ep-vses ep-campana ep-mas cmp-volver cmp-vc cmp-cita cmp-reu cmp-vcita cmp-pub cmp-vpub cmp-tablero cmp-vistazo cmp-plg cmp-mes cmp-vermas cmp-dchip cmp-mas',
+      cambiar: 'pt-dent pt-cobrar pt-rok pt-rdia pt-rdel pt-rtod pt-vcop pt-vapr esp-nuevo entrega es-ent es-cob cobro reprog ck tn-ojo nueva ntodo ct cn cd lfecha lcli cst csck cmas csx ep-nom ep-nuevo ep-iva ep-est cmp-nom cmp-obj cmp-nuevo cmp-hito cmp-ent cmp-ehecho cmp-ojo cmp-ojob cmp-aest cmp-atxt cmp-acu cmp-cre cmp-leads cmp-anuncio cmp-cobro cmp-grupo fin fin-x fin-fecha',   // fin…: el fin de una tarea en su tarjeta (D-590)
       mixto: { 'ov': { clic: 'ver', intro: 'cambiar' }, 'cmp-tab': { clic: 'ver', doble: 'cambiar' }, 'cmp-ap': { clic: 'ver', doble: 'cambiar' } }
     }],
     ['data-hj', {
@@ -153,7 +153,7 @@
   // pestañas de la bandeja— no están): con el modo encendido no empieza ninguno.
   var ARRASTRA = '.titem[data-file], .tcarpeta[data-id], .cell.full[data-slot], .cell.past[data-prev], .pit[data-memo], .detail .card.post .strip .th[data-act="pick"], '
     + '.cal .chip[data-slot], .cal .chip[data-ses], .cal .chip[data-ent], .cal .chip[data-tk], .hv-card[data-h], '
-    + '.pp-hj-asa, .pp-pl-asa, button.pp-pl-tab[data-tab], .pp-tareas .pp-tk.pp-tg[data-tid], .pp-tareas .pp-tk.pp-tg[data-nid], .pp-fi, .pp-mt';
+    + '.pp-hj-asa, .pp-pl-asa, button.pp-pl-tab[data-tab], .pp-fi, .pp-mt';
   // Un clic derecho que cambia sin pasar por un menú
   var MENU_DIRECTO = '[data-pp="cmp-grupo"]';
   // Atajos que cambian: [combinación, selector que tiene que estar a la vista en #mesa (vacío = siempre)]. «mod» es ⌘ o Ctrl.

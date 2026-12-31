@@ -732,26 +732,20 @@
   // let go elsewhere, nothing.
   let mv = null, later = false, noClick = 0, scr = 0;
   const CAL_D = '#mesa .side > .cal .cday[data-day]', PP_D = '#mesa .pp-sd[data-day], #mesa .pp-md[data-day], #mesa .pt-v .pp-sin[data-dz]';   // of the window of Tareas (D-940): its days and its «Sin fecha»
-  const PP_Z = '#mesa .pp-tareas [data-dz]';
   // the day of a bar under the pointer (D-635): it lies over its days, it is in none of them; of its own days, the column at x
   const diaBarra = (b, x) => { const ds = (b.dataset.dias || '').split(','), g = b.parentElement; let mej = ds[0], dm = Infinity;
     for (const d of ds) { const c = g && g.querySelector(`:scope > [data-day="${cssq(d)}"]`); if (!c) continue; const r = c.getBoundingClientRect(), k = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (k < dm) { dm = k; mej = d; } }
     return mej; };
   // over its own row, nowhere: a press that moves a little never turns a note left in «Sin fecha» into a task there (D-761)
-  // (nor less than 16 px from where it was taken: the empty groups drawn then may push the row from under the pointer)
-  const enSuFila = (x, y, m) => { if (m && m.lista && Math.hypot(x - m.x, y - m.y) < 16) return true; const f = m && m.lista && m.on && I().root().querySelector(m.sel), r = f && f.getBoundingClientRect(); return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
-  const dayUnder = (x, y, m) => { if (enSuFila(x, y, m)) return null; const el = document.elementFromPoint(x, y); const d = el && el.closest ? el.closest(m && m.lista ? PP_Z : m && m.pp ? PP_D : CAL_D) : null;
-    return d && m && m.k === 'tk' && d.dataset.dz && !(m.desde && M.personal.arrastre.vale(m.id, d.dataset.dz)) ? null : d; };   // «Sin fecha» takes what comes from a day; a session, never (D-940)
+  const enSuFila = (x, y, m) => { const f = m && m.on && m.k === 'tk' && !m.desde && I().root().querySelector(m.sel), r = f && f.getBoundingClientRect(); return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const dayUnder = (x, y, m) => { if (enSuFila(x, y, m)) return null; const el = document.elementFromPoint(x, y); const d = el && el.closest ? el.closest(m && m.pp ? PP_D : CAL_D) : null;
+    return d && m && m.k === 'tk' && d.dataset.dz && !(m.desde && M.personal.arrastre.vale(m.id)) ? null : d; };   // «Sin fecha» takes what comes from a day; a session, never (D-940)
   function onDown(e) {
     if (e.button !== 0 || e.pointerType === 'touch' || mv) return;
     const X = I(), t = e.target && e.target.closest ? e.target : null; if (!t || !X || X.locked || X.root().classList.contains('client') || t.closest('.cal[data-vc]')) return;   // nothing moves in its «Vista cliente» (D-378)
-    const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .side > .cal .chip[data-tk], #mesa .pp-fi:is([data-tid], [data-nid]), #mesa .pp-mt[data-tid], #mesa .pp-tareas .pp-tv .pp-tk.pp-tg:is([data-tid], [data-nid])');
+    const ch = t.closest('#mesa .side > .cal .chip[data-slot], #mesa .side > .cal .chip[data-ses], #mesa .side > .cal .chip[data-ent], #mesa .side > .cal .chip[data-tk], #mesa .pp-fi:is([data-tid], [data-nid]), #mesa .pp-mt[data-tid]');
     if (!ch || ch.classList.contains('cx') || (t !== ch && t.closest('input, button, a') !== ch.closest('input, button, a'))) return;   // its checkbox or its photo: their own click
     const dia = ch.closest('[data-day]'), b = { el: ch, x: e.clientX, y: e.clientY, on: false, over: null, desde: ch.dataset.dias ? diaBarra(ch, e.clientX) : dia && dia.dataset.day, esp: espSec(ch.closest('.cal')) };   // esp: in a sporadic client's page (D-377); a bar, by the day under the pointer (D-635)
-    if (ch.matches('.pp-tk')) {                // a row of the Lista (D-412), or a note left in its «Sin fecha» (D-761)
-      const id = ch.dataset.tid || ch.dataset.nid; if (!M.personal || !M.personal.arrastre || !id) return;
-      mv = { ...b, k: 'lista', pp: true, lista: true, id, sel: `.pp-tareas .pp-tv .pp-tk[data-${ch.dataset.tid ? 'tid' : 'nid'}="${cssq(id)}"]` }; return;
-    }
     if (!b.desde && !ch.closest('.pp-sin')) return;   // of a day, or of «Sin fecha» of the window of Tareas (D-940)
     if (ch.dataset.slot) { const s = X.S && X.S.slots.find(x => x.id === ch.dataset.slot); mv = { ...b, k: 'slot', id: ch.dataset.slot, sel: `.side > .cal .chip[data-slot="${cssq(ch.dataset.slot)}"]`, pub: !!s && X.estadoDe(s) === 'publicado' }; }   // a published one never lands (D-103)
     else if (!M.personal || !M.personal.mover) return;
@@ -767,18 +761,8 @@
     const r = mv.el.getBoundingClientRect(), g = mv.el.cloneNode(true);
     mv.dx = mv.x - r.left; mv.dy = mv.y - r.top; mv.on = true;
     g.classList.remove('calhi'); g.classList.add('cghost'); g.removeAttribute('data-tid'); g.removeAttribute('data-nid'); g.style.width = r.width + 'px';
-    if (mv.lista) {                            // a row of «Sin fecha» keeps its columns out of its column, and what it hides there
-      const cs = getComputedStyle(mv.el); if (cs.display === 'grid') { const t = cs.gridTemplateColumns.split(' '); t[t.length - 1] = 'minmax(0,1fr)'; g.style.gridTemplateColumns = t.join(' '); }   // its text's track fits the copy (480 px at most, round 2)
-      [...mv.el.children].forEach((c, i) => { if (g.children[i] && getComputedStyle(c).display === 'none') g.children[i].style.display = 'none'; });
-    }
     root.append(g); mv.ghost = g;
-    if (mv.lista) {                            // the empty groups drawn: the row, as drawn again, stays under the pointer (the page scrolls by what they pushed it)
-      mv.dx = Math.min(mv.dx, 440);            // its copy is 480 px at most (personal.js): never far from the pointer
-      const y0 = mv.el.getBoundingClientRect().top, pg = mv.el.closest('.pp');
-      M.personal.arrastre.zonas(mv.id); mv.el = root.querySelector(mv.sel) || mv.el;
-      if (pg && mv.el.isConnected) { const s0 = pg.scrollTop; pg.scrollTop += mv.el.getBoundingClientRect().top - y0; mv.dS = pg.scrollTop - s0; mv.pg = pg; }
-    }
-    else if (mv.k === 'tk') M.personal.arrastre.zonas(mv.id, true);   // a drawing that comes meanwhile waits
+    if (mv.k === 'tk') M.personal.arrastre.zonas(mv.id);   // a drawing that comes meanwhile waits
     mv.el.classList.add('cmoving'); root.classList.add('calmv');
     if (mv.el.dataset.dias) root.querySelectorAll(mv.sel).forEach(x => x.classList.add('cmoving'));   // a bar: all its pieces (D-635)
     const sel = getSelection(), ae = document.activeElement;   // the text the press itself began to select goes (D-412)
@@ -791,7 +775,6 @@
     if (mv.over) mv.over.classList.remove('cover', 'cno', 'pp-dropd');
     mv.over = day; if (!day) return;
     // a post, only where it lands: never the past, nor a day outside its board or of its previous cycle (it would be refused)
-    if (mv.lista) { if (M.personal.arrastre.vale(mv.id, day.dataset.dz)) day.classList.add('pp-dropd'); return; }   // its own group, «Se ha pasado» or a session to «Sin fecha»: not marked (D-412)
     const no = mv.k === 'slot' && (mv.pub || day.dataset.day < I().hoy() || day.classList.contains('off') || day.classList.contains('prevc'));
     day.classList.add(no ? 'cno' : SOLTAR(mv));
   }
@@ -818,13 +801,8 @@
     m.ghost.remove(); m.el.classList.remove('cmoving'); I().root().classList.remove('calmv');
     if (m.el.dataset.dias) I().root().querySelectorAll(m.sel).forEach(x => x.classList.remove('cmoving'));
     noClick = Date.now();
-    if (m.lista) {                             // the empty groups go; then what it does, where it was let go (D-412)
-      const dz = day && day.dataset.dz, pt = e ? { x: e.clientX, y: e.clientY } : null;
-      const y1 = m.pg ? m.pg.scrollTop : 0;    // taken before the empty groups go (the browser clamps it when they do, round 2)
-      M.personal.arrastre.zonas(null); const el = I().root().querySelector(m.sel); if (el) el.classList.remove('cmoving');
-      if (m.dS && m.pg) m.pg.scrollTop = y1 - m.dS;   // back to where it was, without the empty groups
-      if (dz) M.personal.arrastre.soltar(m.id, dz, pt);
-    } else { if (m.k === 'tk') M.personal.arrastre.zonas(null); if (day) soltar(m, day.dataset.day, day); }
+    if (m.k === 'tk') M.personal.arrastre.zonas(null);
+    if (day) soltar(m, day.dataset.day, day);
     if (later) { later = false; render(); }
   }
   async function soltar(m, day, el) {

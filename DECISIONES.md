@@ -824,6 +824,12 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-993 · 31/12 · La copia de cada noche, con launchd: apunta a la carpeta base del repo, se pone tras fusionar y con el OK de Kevin, y si falla avisa
 - D-994 · 31/12 · Una copia a medias, o sin una de sus carpetas, cuenta como fallo; la entera deja su marca en el repositorio (`buena-<etiqueta>`); el SSD sin conectar solo se dice
 - D-995 · 31/12 · `.env` y `.claude/` van dentro de la copia cifrada, y en ningún otro sitio; la llave de la caja, no
+- D-1002 · 31/12 · El motor de cambios, `mesa/cambios.js` (`window.NubeCambios`): qué cambió en un registro y cómo se suma lo de varios aparatos; puro y sin red; nadie lo llama todavía
+- D-1003 · 31/12 · La forma de un cambio: la ruta (claves, ids y valores sueltos, nunca posiciones), lo que había (`de`) y lo que queda (`a`), en JSON
+- D-1004 · 31/12 · Un cambio entra si lo que vio sigue ahí; si ya está hecho, no hace nada; si hay otra cosa, es un choque con los dos valores y no se pisa nada
+- D-1005 · 31/12 · Lo que cambia solo nunca pregunta: de una hora gana la más nueva; los nombres numerados, el orden por fecha del feed y lo que sale de un diseño, el último que llega
+- D-1006 · 31/12 · Qué va entero y qué campo a campo: el estado, el caption, un encuadre, las fotos con sus diapositivas y su diseño, el dinero de un cobro y cuándo es una tarea, enteros; lo demás, campo a campo
+- D-1007 · 31/12 · Las listas, por id: cada elemento entra, sale y se mueve por su lado; dos que entran en el mismo sitio quedan por orden de id; lo movido no acaba en dos sitios; una carpeta dentro de una borrada vuelve a la raíz
 
 ## Sustituidas
 

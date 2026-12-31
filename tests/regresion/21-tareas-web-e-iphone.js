@@ -11,6 +11,7 @@
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
       const a = await M.personal.tarea({ txt: 'Llamar al estudio XC1', fecha: '2026-11-10', cliente: CLIENTE });
+      await espera(5);   // never in the same millisecond: their order here is that of their creation
       const b = await M.personal.tarea({ txt: 'Pedir presupuesto XC1', fecha: '2026-11-10' });
       const sf = await M.personal.tarea({ txt: 'Mirar focos XC1' });
       const ay = await M.personal.tarea({ txt: 'Hecha ayer XC1', fecha: '2026-11-09' });
@@ -18,8 +19,8 @@
       await taAbrir(); ok(!xcCont('.pp') && !tdFila(ay.id), 'sale «Hechas hoy», o la de ayer');
       const ord = () => qa('.pt-dia .pt-df').map(e => e.dataset.tid), o0 = ord();
       tdFila(b.id).querySelector('.pp-ck').click(); await espera(350); ok(tdFila(b.id).classList.contains('hecha'), 'no se tacha'); igual(ord(), o0, 'salta de sitio al marcarla');
-      await hasta(() => ord()[0] === b.id, 2600, 'la hecha no sube con lo hecho');
-      ppTecla('z', { metaKey: true }); await hasta(() => !tdFila(b.id).classList.contains('hecha'), 3000, '⌘Z no la devuelve'); ppTecla('z', { metaKey: true, shiftKey: true }); await hasta(() => tdFila(b.id).classList.contains('hecha'), 3000, '⇧⌘Z');
+      ok(o0.indexOf(b.id) > o0.indexOf(a.id), 'de salida, la que se marca tiene que ir detrás'); await hasta(() => ord()[0] === b.id, 2600, 'la hecha no sube con lo hecho');
+      ppTecla('z', { metaKey: true }); await hasta(() => !tdFila(b.id).classList.contains('hecha'), 3000, '⌘Z no la devuelve'); ppTecla('z', { metaKey: true, shiftKey: true }); await hasta(() => tdFila(b.id).classList.contains('hecha'), 3000, '⇧⌘Z'); await hasta(() => !M.personal._p.saliendo(b.id), 3000, 'sigue yéndose');
       await M.personal.hecha(a.id); await M.personal.hecha(sf.id); await M.personal.render();
       ok((await tdIr(ay.id)).matches('.hecha'), 'la de ayer, en su día'); ok((await tdIr(sf.id)).matches('.hecha'), '«Sin fecha»: hecha, no se queda tachada');
       await tdVe(''); igual(qa('.pt-dia .pt-df.hecha').length, 2, 'las dos de hoy'); M.personal._p.st.tf = { q: [], t: [], noh: true }; await M.personal.render(); igual(qa('.pt-dia .pt-df').length, 0, 'sin las hechas'); M.personal._p.st.tf = { q: [], t: [], noh: false };

@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["S74344KBDK.studio.uribevisuals.app"],
+        "components": [{ "/": "/movil.html", "#": "pub/*", "comment": "Una publicación" }]
+      }
+    ]
+  }
+}

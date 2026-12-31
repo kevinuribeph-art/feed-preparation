@@ -520,7 +520,7 @@
     const rg = x.tipo === 'tarea' && x.k ? rangoT(x.k) : '';   // a task of several days (D-591): its days, as the Lista, without its time
     if (x.cat === 'pasado') return `<span class="pp-cu rojo${rg ? ' pp-cur' : ''}">${esc(rg || corto(x.dia))}${!rg && (x.tipo === 'sesion' || x.tipo === 'tarea') && x.hora ? `<br>${esc(x.hora)}` : ''}</span>`;
     if (x.cat === 'hoy' || x.cat === 'man') return `<span class="pp-cu">${x.tipo === 'post' || x.tipo === 'sesion' || x.tipo === 'tarea' ? esc(x.hora || '') : ''}</span>`;
-    return `<span class="pp-cu">${esc(corto(x.dia))}</span>`;
+    return `<span class="pp-cu">${esc(corto(x.dia))}${x.marca && x.hora ? `<br>${esc(x.hora)}` : ''}</span>`;   // with a card pressed, what is of today or tomorrow says its time too (D-909)
   }
   function mini(x) {                           // the post's photo (its thumbnail) with its type over it; a single photo has none
     if (x.tipo !== 'post') return `<span class="pp-afoto vacia">${x.tipo === 'tarea' ? ICO.fecha : x.tipo === 'sesion' ? (esReunion(x.k) ? ICO.reunion : ICO.sesion) : ICO.historias}</span>`;
@@ -1087,7 +1087,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     let n = null; try { n = await C.parche(id, { cobrada: hoy, efectivo: false }); } catch (e) { /* said below */ }
     const ver = () => { if (!st.on) return; if (ocupada()) pendiente = true; else pintar(); };
     if (!n) { X.toast('No se pudo guardar el cobro.'); ver(); return false; }
-    ver(); X.toast(`Factura de ${quien} cobrada.`, { action: 'Deshacer', ms: 6000, key: 'pp-esc', onAction: async () => {
+    ver(); X.toast(`Factura de ${quien} cobrada.`, { action: 'Deshacer', ms: 6000, key: 'pp-esc-' + id, onAction: async () => {
       const y = C.get(id); if (!y || y.borrado || y.cobrada !== hoy || y.efectivo) return;   // changed since: nothing over it
       try { await C.parche(id, { cobrada: '', efectivo: false }); } catch (e) { X.toast('No se pudo deshacer el cobro.'); } ver(); } });
     return true;
@@ -1218,7 +1218,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   function piezasPintar() {
     if (!st.on || !page || !D) return;
     const X = I(), quiero = D.CL.map(c => c.foto).filter(Boolean);
-    for (const x of calcular(D).items) if (x.tipo === 'post' && x.s.photos && x.s.photos[0]) quiero.push(x.s.photos[0]);
+    const r0 = calcular(D);
+    for (const x of [...r0.items, ...(filtrados(r0) || { l: [] }).l]) if (x.tipo === 'post' && x.s.photos && x.s.photos[0]) quiero.push(x.s.photos[0]);
     const falta = [...new Set(quiero)].filter(id => !(M.files[id] && M.files[id].thumbUrl));
     const ya = () => { if (!st.on || !page) return; if (ocupada()) pendiente = true; else pintar(); };
     if (falta.length) X.loadThumbs(falta).catch(() => {}).then(ya); else ya();
@@ -2991,7 +2992,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     ojoTN, verTN, espCli,   // D-378
     espDatos, espDesde,   // a sporadic client's page, from one place (D-386)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
-    ve, desde, cobrar, irA, desplegar, corto,   // the four cards (portada.js)
+    ve, desde, marcaDe, cobrar, irA, desplegar, corto,   // the four cards (portada.js)
     salirDQ, EXT, TK, I, esc, ICO, st, tarjetaHTML, tarjetaCSS, porUrgencia, avatar, avatarN, cliDe, clis, ponerDe, esPersonal, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, PERS, diaHora, tramo, tramoCli, ultDia, enTramo, marcaT, grupoT, moverInicio, finOk, finNuevo, finHTML, rangoT, conFin, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
     entregar, entregaMarcar, senVale, senDe, senAjusta, senPuede, SEN_ANTES, espGrupos, espFicha, espCabHTML, espCajasHTML, espVoz, espQueda, espQuieta: id => ESQ.has(id), tarjetaVoz,   // the delivery of a session (D-782) and the sporadic clients' cards (D-786)
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,

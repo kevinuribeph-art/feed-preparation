@@ -73,7 +73,7 @@
     pl = (n, uno, dos) => `${n} ${n === 1 ? uno : dos}`, nombre = id => (P().cliDe(id) || { name: '' }).name || '';
   const DE = [['todo', 'Todo'], ['trab', 'Trabajo'], ['pers', 'Personal']], INI = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
   // `abre`: qué hace al pulsarla, en cualquier sitio de la tarjeta; su título es el botón de verdad (el teclado y VoiceOver)
-  const tarjeta = (k, t, der, cuerpo, { abre = '', on = null, ayuda = '' } = {}) => `<section class="pt-t${abre ? ' abre' : ''}${on ? ' on' : ''}" data-t="${k}"${abre ? ` data-pp="${abre}"` : ''}><div class="pt-h"><h2>${abre ? `<button type="button" class="pt-abre" data-pp="${abre}" data-k="b"${on == null ? '' : ` aria-pressed="${on}"`} title="${ayuda}">${t}</button>` : t}</h2>${der || ''}</div>${cuerpo}</section>`;
+  const tarjeta = (k, t, der, cuerpo, { abre = '', on = null, ayuda = '' } = {}) => `<section class="pt-t${abre ? ' abre' : ''}${on ? ' on' : ''}" data-t="${k}"${abre ? ` data-pp="${abre}"` : ''}><div class="pt-h"><h2${abre ? '' : ' tabindex="-1"'}>${abre ? `<button type="button" class="pt-abre" data-pp="${abre}" data-k="b"${on == null ? '' : ` aria-pressed="${on}"`} title="${ayuda}">${t}</button>` : t}</h2>${der || ''}</div>${cuerpo}</section>`;
   const cifra = (n, t, z) => `<p class="pt-c"><b class="pt-n">${n}</b><span>${t}</span>${z ? `<span class="pt-z">${z}</span>` : ''}</p>`;
 
   function hoyHTML(R) {
@@ -91,7 +91,7 @@
     const p = P(), d = datos(R), l = cuentas.salen(d), n = cuentas.faltan(d).length, ok = l.filter(x => x.k === 'ok').length, on = p.st.filtro === 'prog', ORD = { no: 0, es: 1, ok: 2 }, QUE = { no: 'sin programar', es: 'espera al cliente', ok: 'programado' };
     const dias = Array.from({ length: 7 }, (_, i) => p.addD(R.hoy, i)).map(dia => `<span>${l.filter(x => x.dia === dia).sort((a, b) => ORD[a.k] - ORD[b.k]).map(x => `<i class="${x.k}" title="${esc(queEs(x.x))} · ${QUE[x.k]}"></i>`).join('')}<small>${INI[p.dow(dia)]}</small></span>`).join('');
     return tarjeta('prog', 'Falta programar', '<span class="pt-r">Próximos 7 días</span>', `<div class="pt-2">${l.length ? cifra(n, `de ${l.length}`) : cifra('Nada', 'por programar')}<span class="pt-w" aria-hidden="true">${dias}</span></div>`
-      + `<p class="pt-d"><b>${pl(ok, 'programada', 'programadas')}</b></p>`, n || on ? { abre: 'pt-prog', on, ayuda: on ? 'Ver todos los avisos' : 'Ver en Avisos lo que falta' } : {});
+      + `<p class="pt-d"><b>${pl(ok, 'programada', 'programadas')}</b></p>`, n || on ? { abre: 'pt-prog', on, ayuda: on && !p.st.plg.avisos ? 'Ver todos los avisos' : 'Ver en Avisos lo que falta' } : {});
   }
 
   function espHTML(R) {
@@ -99,7 +99,7 @@
     const txt = c => `${nombre(c.id)}${c.dias == null ? '' : c.dias ? `, ${pl(c.dias, 'día', 'días')}` : ', hoy'}`;
     return tarjeta('esp', 'Esperando al cliente', '', (l.length ? cifra(l.length, 'sin visto bueno') : cifra('Nada', 'por aprobar'))
       + `<div class="pt-q">${cl.map((c, i) => `<span data-c="${esc(c.id)}" title="${esc(txt(c))}">${p.avatar(c.id, 'xs')}${i < caben ? `<span>${esc(txt(c))}</span>` : `<span class="pt-voz">${esc(txt(c))}</span>`}</span>`).join('')}</div>`,
-    l.length || on ? { abre: 'pt-esp', on, ayuda: on ? 'Ver todos los avisos' : 'Ver en Avisos lo que espera' } : {});
+    l.length || on ? { abre: 'pt-esp', on, ayuda: on && !p.st.plg.avisos ? 'Ver todos los avisos' : 'Ver en Avisos lo que espera' } : {});
   }
 
   // Los cobros se leen aparte: hasta que llegan, la tarjeta sin cifras; si no se pueden leer, lo dice, y nunca «Nada por cobrar»
@@ -121,9 +121,11 @@
   const html = R => hoyHTML(R) + progHTML(R) + espHTML(R) + cobHTML(R);
 
   // ---------- lo que se ve en Avisos con una tarjeta pulsada ----------
+  // Cada fila, con la marca de siempre (lo de hoy y lo de mañana sin programar, D-190, D-222 y D-300): `cosas` solo la da en su grupo
   function avisos(f, R) {
-    if (f === 'prog') return { cat: 'falta', t: 'Falta programar', nada: 'Nada por programar', l: cuentas.faltan(datos(R)).map(x => ({ ...x, cat: 'falta', mano: false, aMano: !!x.reel })) };
-    if (f === 'esp') { const d = datos(R); return { cat: 'espera', t: 'Esperando al cliente', nada: 'Nada por aprobar', l: cuentas.esperan(d).map(x => ({ ...x, cat: 'espera', mano: false, pronto: true, lleva: d.espera(x) || 0 })) }; }
+    const m = P().marcaDe;
+    if (f === 'prog') return { cat: 'falta', t: 'Falta programar', nada: 'Nada por programar', l: cuentas.faltan(datos(R)).map(x => ({ ...x, marca: m(x), cat: 'falta', mano: false, aMano: !!x.reel })) };
+    if (f === 'esp') { const d = datos(R); return { cat: 'espera', t: 'Esperando al cliente', nada: 'Nada por aprobar', l: cuentas.esperan(d).map(x => ({ ...x, marca: m(x), cat: 'espera', mano: false, pronto: true, lleva: d.espera(x) || 0 })) }; }
     return null;
   }
 
@@ -178,8 +180,8 @@
 
   // ---------- los clics ----------
   const enPag = sel => P().page && P().page.querySelector(sel);
-  function filtrar(k) {                        // la tarjeta manda en Avisos: otra vez, lo quita
-    const p = P(), on = p.st.filtro !== k; p.st.filtro = on ? k : null; if (on) p.desplegar('avisos');
+  function filtrar(k) {                        // la tarjeta manda en Avisos: otra vez, lo quita; con Avisos plegado, lo abre
+    const p = P(), on = p.st.filtro !== k || !!p.st.plg.avisos; p.st.filtro = on ? k : null; if (on) p.desplegar('avisos');
     p.pintar(); p.refrescar();                 // las fotos de lo que sale más tarde, que aún no se han leído
     if (on) p.irA(enPag('.pp-rail'));
   }
@@ -188,14 +190,17 @@
     if (l.some(x => x.k)) { p.desplegar('tareas'); p.st.vista = 'lista'; p.st.tcli = p.st.hq === 'pers' ? p.PERS : null; } else { p.desplegar('avisos'); p.st.filtro = null; }
     p.pintar(); p.irA(enPag(l.some(x => x.k) ? '.pp-tareas [data-tg="pasado"]' : '.pp-grupo[data-cat="pasado"]'));
   }
-  // Al cobrar una, la siguiente ocupa su sitio: un doble clic, o la tecla Intro sin soltar, no la cobran
+  // Al cobrar una, la siguiente ocupa su sitio: un doble clic, o la tecla Intro sin soltar, no la cobran; si era la última, tampoco abre
+  // Ingresos encima del «Deshacer». Con el teclado, el foco va al título de la tarjeta, nunca al círculo de la siguiente
   let tCobro = -1e9;
+  const seguida = e => (e && e.detail > 1) || performance.now() - tCobro < 500;
+  const alTitulo = () => { const a = D.activeElement, t = enPag('.pt-t[data-t="cob"] h2'); if (t && (!a || a === D.body)) (t.querySelector('button') || t).focus({ preventScroll: true }); };
   function clic(k, el, e) {
     const p = P();
     if (k === 'pt-prog') filtrar('prog');
     else if (k === 'pt-esp') filtrar('esp');
-    else if (k === 'pt-cob') { if (I().finanzas) I().finanzas.ir('ingresos'); }
-    else if (k === 'pt-cobrar') { const t = performance.now(), seguida = (e && e.detail > 1) || t - tCobro < 500; tCobro = t; if (!seguida) p.cobrar(el.dataset.id); }
+    else if (k === 'pt-cob') { if (I().finanzas && !seguida(e)) I().finanzas.ir('ingresos'); }
+    else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); }
     else if (k === 'pt-retr') verRetrasadas();
     else if (k === 'pt-hoy') {
       if (G) return cerrar(true);
@@ -246,6 +251,10 @@
 #mesa .pt-o{position:relative;flex:none;display:grid;place-items:center;width:19px;height:19px;margin:0;padding:0;border:1.6px solid var(--mute);border-radius:50%;background:none;color:transparent;cursor:pointer;transition:border-color var(--d1) var(--ease),color var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-o::before{content:'';position:absolute;inset:-8px}#mesa .pt-o svg{width:12px;height:12px;stroke-width:3}#mesa .pt-o:hover{border-color:var(--ok);color:var(--ok)}
 #mesa .pt-t .pt-no{margin:14px 0 0;font-size:13.5px;line-height:1.4;color:var(--ink-2)}
+/* Avisos con una tarjeta pulsada: lo de hoy y lo de mañana sin programar lleva la marca de sus grupos (personal.js; D-190, D-222, D-300) */
+#mesa .pp-grupo:is([data-cat="falta"],[data-cat="espera"]) .pp-av.sinprog{box-shadow:inset 3px 0 0 var(--chg)}#mesa .pp-grupo:is([data-cat="falta"],[data-cat="espera"]) .pp-av.sinprog .pp-cu{color:var(--chg)}
+#mesa .pp-grupo:is([data-cat="falta"],[data-cat="espera"]) .pp-av.pp-avhoy{background:var(--chg-soft)}#mesa .pp-grupo:is([data-cat="falta"],[data-cat="espera"]) button.pp-av.pp-avhoy:hover{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}
+#mesa .pp-grupo:is([data-cat="falta"],[data-cat="espera"]) .pp-av.pp-avhoy :is(.pp-est,.pp-mano){color:var(--chg)}
 /* estrecha: el número baja, lo de la derecha se va debajo y del tercer cliente queda la foto; nada se corta */
 @container (max-width:300px){#mesa .pt-n{font-size:32px}#mesa .pt-w{gap:4px}#mesa .pt-pil{padding:3px 8px;font-size:11.5px}#mesa .pt-t .pt-b{margin:10px 0 8px}#mesa .pt-f{gap:8px;font-size:13.5px}#mesa .pt-fn{gap:5px}#mesa .pt-fn small{font-size:12px}
 #mesa .pt-q>span:nth-child(n+3)>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

@@ -205,6 +205,36 @@
     pil().click(); await espera(80); await M.personal.render(); igual([M.personal.estado().vista, ids().includes('tkjt46tar001')], ['lista', true], 'la Lista en lo que se ha pasado'); const g = q('.pp-tareas [data-tg="pasado"]').getBoundingClientRect(); ok(g.top >= 0 && g.top < W.innerHeight - 60, 'queda fuera de la vista: ' + g.top); ok(M.personal.estado().plg.tareas === false, 'Tareas sigue plegada');
     M.personal._p.st.hq = 'pers'; M.personal._p.pintar(); pil().click(); await espera(80); await M.personal.render(); igual(ids(), ['tkjt46tar001'], 'solo lo personal'); await sinTareas(); await im1Abre(); igual(im1Hoy().pil, '1 retrasada', 'queda el entregable'); pil().click(); await espera(80); ok(ppGrupo('pasado') && /De ayer/.test(ppGrupo('pasado').textContent) && !q('.pp-tareas'), 'el entregable, en Avisos');
   }));
+
+  // ---- lo que encontró la revisión en frío ----
+  const im1Aviso = () => qa('.toast').filter(t => /cobrada/.test(t.textContent));
+  prueba('JT61', 'Cobrar dos facturas seguidas deja los dos «Deshacer», y cada uno devuelve la suya; ninguno se queda a la vista en la «Vista cliente», que dice el nombre de otro (D-911)', IM1_CON(async () => {
+    await hfCli2(); await tablero([pub(1)]); await im1Cobros(); await im1Abre(); im1Circ().click(); await hasta(() => im1Circ().dataset.id === 'jt-f', 3000, 'la primera'); await espera(520); im1Circ().click(); await hasta(() => im1Circ().dataset.id === 'jt-c' && im1Aviso().length === 2, 3000, 'la segunda, con los dos avisos');
+    const de = nombre => [...im1Aviso().find(t => t.textContent.includes(`Factura de ${nombre} `)).querySelectorAll('button')].find(b => /Deshacer/.test(b.textContent)); de(NOMBRE).click(); await hasta(() => !CB().get('jt-d').cobrada, 3000, 'deshacer la primera'); igual([CB().get('jt-f').cobrada, im1Circ().dataset.id, im1Aviso().length], ['2026-11-10', 'jt-d', 1], 'la otra sigue cobrada');
+    paginaCerrada(); await hasta(() => q('.clientToggle'), 4000, 'el tablero'); igual(im1Aviso().length, 1, 'al salir del inicio, aún se puede deshacer'); q('.clientToggle').click(); try { await espera(40); igual([q('#mesa').classList.contains('client'), im1Aviso().length], [true, 0], 'en la «Vista cliente»'); } finally { q('.clientToggle').click(); }
+  }));
+
+  prueba('JT62', 'Con «Falta programar» o «Esperando al cliente» pulsada, lo de hoy y lo de mañana sin programar sigue marcado como en sus grupos, y dice su hora; lo de más tarde, sin marca (D-909, D-190, D-222, D-300)', IM1_CON(async () => {
+    await im1Sale(); await im1Abre(); const fila = id => q(`.pp-av[data-slot="${id}"]`), mira = id => { const a = fila(id), c = W.getComputedStyle(a), cu = W.getComputedStyle(a.querySelector('.pp-cu')); return [c.backgroundColor, c.boxShadow, cu.color, W.getComputedStyle(a.querySelector('.pp-est')).color, a.classList.contains('sinprog'), a.classList.contains('pp-avhoy')]; };
+    ok(fila('r2') && fila('r3'), 'sin filtro no salen'); const antes = [mira('r2'), mira('r3')]; igual(antes.map(x => x.slice(4)), [[true, true], [true, false]], 'sus marcas de siempre'); ptT('prog').click(); await espera(260); igual([mira('r2'), mira('r3')], antes, 'con la tarjeta pulsada');
+    igual([im1SinNb(fila('r2').querySelector('.pp-cu')), fila('r7').classList.contains('sinprog'), /\d:\d/.test(fila('r7').querySelector('.pp-cu').textContent)], ['10 nov18:00', false, false], 'su hora, y lo de más tarde'); const r7 = W.getComputedStyle(fila('r7')); ok(r7.boxShadow === 'none' && r7.backgroundColor !== antes[0][0], 'lo de más tarde, marcado');
+    await porAprobar(['r2'], 'jt62'); await M.personal.render(); ptT('esp').click(); await espera(260); ok(fila('r2'), 'no sale en «Esperando al cliente»'); igual(mira('r2').filter((x, i) => i !== 3), antes[0].filter((x, i) => i !== 3), 'la que espera y sale hoy');
+  }));
+
+  prueba('JT63', 'Un doble clic en el círculo de la última factura no abre Ingresos encima de su «Deshacer»; luego la tarjeta se abre como siempre (D-911, D-912)', FN_CON(async () => {
+    await im1Mod(); relojEn(IM1_HOY); try {
+      await hfCli2(); await tablero([pub(1)]); await M.cobros.cargar([{ id: 'jt-z', cliente: CLIENTE, periodo: '2026-10', importe: 380, factura: 'Z', emitida: '2026-10-26', vence: '2026-11-05' }]); await im1Abre(); await fnDi({ que: 'sabe', cosas: ['ingresos'] }); await espera(40); fnFalsa().oido.length = 0;
+      const b = im1Circ(), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, clic = detail => D.elementFromPoint(x, y).dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, view: W, detail, clientX: x, clientY: y }));
+      clic(1); await hasta(() => !im1Circ(), 3000, 'cobrarla'); ok(D.elementFromPoint(x, y).closest('.pt-t.abre[data-t="cob"]'), 'el segundo clic no cae en la tarjeta'); clic(2); clic(0); await espera(60); igual([fnFalsa().oido, im1Aviso().length], [[], 1], 'el doble clic'); await espera(520); clic(2); await espera(30); igual(fnFalsa().oido, [], 'un doble clic lento'); clic(1); await espera(40); igual(fnFalsa().oido, [{ mesa: 1, que: 'ir', parte: 'ingresos' }], 'un clic después');
+    } finally { await im1Limpio(); }
+  }));
+
+  prueba('JT64', 'Con el filtro puesto y Avisos plegado, pulsar la tarjeta lo abre sin quitar el filtro; lo que otra ventana guarda y solo se ve con el filtro trae su foto; y al cobrar con el teclado, el foco va al título, nunca al círculo de la siguiente (D-909, D-911)', IM1_CON(async () => {
+    await im1Sale(); await im1Cobros(); await im1Abre(); ptT('prog').click(); await espera(40); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: true } }); await M.personal.render(); igual([!!q('.pp-rail .pp-avisos'), ptT('prog').querySelector('.pt-abre').title], [false, 'Ver en Avisos lo que falta'], 'plegado');
+    ptT('prog').click(); await espera(60); igual([!!q('.pp-rail .pp-avisos'), M.personal.estado().filtro, ptT('prog').querySelector('.pt-abre').title], [true, 'prog', 'Ver todos los avisos'], 'al pulsarla plegado'); ptT('prog').click(); await espera(40); igual(M.personal.estado().filtro, null, 'y otra vez, lo quita');
+    const X = M._in, de = X.loadThumbs, pide = [], T = M.personal._p, da = T.EXT.portada.avisos; try { X.loadThumbs = async l => { pide.push(...l); }; ptT('esp').click(); await espera(40); pide.length = 0; T.EXT.portada.avisos = (f, R) => { const F = da(f, R); F.l = [...F.l, { ...F.l[0], tipo: 'post', s: { ...pub(9, 'Foto', 28), id: 'r9', photos: ['foto-jt64'] } }]; return F; }; T.piezasPintar(); await espera(40); ok(pide.includes('foto-jt64'), 'no pide la foto de lo que solo sale con el filtro: ' + json(pide)); } finally { X.loadThumbs = de; T.EXT.portada.avisos = da; }
+    await M.personal.render(); const o = im1Circ(), id = o.dataset.id; o.focus(); o.click(); await hasta(() => im1Circ() && im1Circ().dataset.id !== id && D.activeElement !== D.body, 3000, 'cobrar con el teclado'); const a = D.activeElement; igual([a.tagName, !!a.closest('.pt-t[data-t="cob"]'), im1SinNb(a)], ['H2', true, 'Por cobrar'], 'el foco');
+  }));
   // ---- /inicio-mesa · lote 1 ----
 
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

@@ -7762,7 +7762,7 @@ ${TK_FUENTES}
         if (MOVM && !MOVM.quieto() && cabJ(mesActivo) >= 0) MOVM.anclar(cabJ(mesActivo));   // in the middle of a gesture the active month stays, and the feed on its point (pieza 6, D-327)
         root.classList.toggle('client', e.target.checked); menuCerrar(); { const g = root.querySelector('.feed .grid'); if (g) g.tabIndex = e.target.checked ? -1 : 0; }   // the feed's menu: not in the vista cliente (D-282)
         cabRender(); cabPedir();   // the months' header: without «sin crear» nor «N de M con foto» in the vista cliente (D-323)
-        if (e.target.checked) root.querySelectorAll('.toast').forEach(t => { if (t.querySelector('button[data-toast="ver"]')) t.remove(); });   // the review's notice, not in front of the client (D-572)
+        if (e.target.checked) root.querySelectorAll('.toast').forEach(t => { if (t.querySelector('button[data-toast="ver"]') || /^pp-esc/.test(t.dataset.msg || '')) t.remove(); });   // the review's notice (D-572) and an invoice's, with another client's name (D-911), not in front of the client
         // the calendar drawn again at once: without the notice on opening (D-160), «N vencidas» of its header must be there as
         // soon as the view is left, and never in it
         if (M.calendario && M.calendario.render) M.calendario.render();

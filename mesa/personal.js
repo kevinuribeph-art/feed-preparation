@@ -3082,7 +3082,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   /* a client's rows share the height there is, up to 142 px each; its campaigns, at the end */
   #mesa .pp-clientes>.pt-baj{display:flex;flex-direction:column}#mesa .pp-clientes .clf-g{flex:1 0 auto;max-height:calc(var(--n1)*142px);grid-auto-rows:minmax(min-content,1fr)}#mesa .clf-cs{flex:none;margin-top:auto}
 }
-@media print{#mesa .pp-in{display:block;min-height:0}#mesa .pp-in>.pt-t{contain:none;overflow:visible;margin:0 0 14px;break-inside:avoid}#mesa .pp-in>:is(.pt-dia,.pp-avisos,.pp-clientes){break-inside:auto}#mesa .pt-baj{overflow:visible;min-height:0;-webkit-mask:none;mask:none}#mesa .pt-hu{display:none}}
+/* on paper, whole: neither the window's height nor a card's cuts it (lesson: a paper that came out cut) */
+@media print{#mesa.pp-on{position:static;display:block}#mesa .pp{overflow:visible}#mesa .pp-in{min-height:0;grid-template-rows:none}#mesa .pp-in>.pt-t{break-inside:avoid}#mesa .pp-in>:is(.pt-dia,.pp-avisos,.pp-clientes){contain:none;overflow:visible;break-inside:auto}#mesa .pt-baj{flex:none;min-height:0;overflow:visible;-webkit-mask-image:none!important;mask-image:none!important}#mesa .pt-hu{display:none}#mesa :is(.pt-df,.pp-av,.clf){break-inside:avoid}}
 /* ‹ › and the dates of Semana and Mes, in Tareas */
 #mesa .pp-phr{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 6px}
 #mesa .pp-pc{animation:pp-dentro var(--d-m) var(--ease-m)}

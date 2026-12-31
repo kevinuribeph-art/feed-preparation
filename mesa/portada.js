@@ -1037,7 +1037,7 @@
 #mesa .pt-tira button{display:grid;justify-items:center;align-content:center;min-width:0;min-height:38px;margin:0;padding:3px 0;border:0;border-radius:10px;background:none;font:inherit;line-height:1.2;color:var(--mute);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-tira small{font-size:11px}#mesa .pt-tira b{font-size:14px;font-weight:600;color:var(--ink)}#mesa .pt-tira .ant b{color:var(--mute)}#mesa .pt-tira .hoy b{color:var(--acc-ink)}
 #mesa .pt-tira .pt-dsf{color:var(--ink)}#mesa .pt-dsf svg{width:27px;height:27px;stroke-width:1.7}#mesa .pt-dir svg{width:14px;height:14px}#mesa .pt-dir:first-child svg{rotate:180deg}
-#mesa .pt-tira button:hover{background:var(--bg-2);--mute:var(--mute-p)}#mesa .pt-tira [aria-pressed="true"],#mesa .pt-tira [aria-pressed="true"]:hover{background:var(--bg-3);--mute:var(--mute-p);--acc-ink:var(--acc-ink-p)}
+#mesa .pt-tira button:hover{background:var(--bg-2);--mute:var(--mute-p)}#mesa .pt-tira [aria-pressed="true"],#mesa .pt-tira [aria-pressed="true"]:hover{background:var(--bg-3);--mute:var(--ink-2);--acc-ink:color-mix(in srgb,var(--acc-ink-p) 92%,var(--ink))}
 #mesa .pt-vre.pt-dre{width:100%;height:36px;margin:2px 0 4px;padding:0 10px 0 12px;border-radius:10px}#mesa .pt-dre svg{margin-left:auto}
 #mesa :is(.pt-dti,.pt-dho,.pt-tira button):active{transform:scale(.96)}#mesa :is(.pt-dti,.pt-dho,.pt-tira button):focus-visible{outline:2px solid var(--focus);outline-offset:1px}#mesa .pt-dt:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:4px}
 #mesa .pt-df{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:43px;padding:5px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.35;color:var(--ink);cursor:pointer}
@@ -1202,7 +1202,7 @@
 /* la de tareas (D-938): la semana o el mes, y «Sin fecha» a la izquierda */
 #mesa .pt-v[data-t="tareas"]{max-height:840px}
 #mesa .pt-vht{gap:8px 16px}#mesa .pt-vs2{flex:none;padding:3px;background:var(--bg-2)}#mesa .pt-vs2 button{min-height:26px;padding:0 13px;font-size:13.5px}#mesa .pt-vs2 button.on{font-weight:600;background:var(--bg-3)}
-#mesa .pt-bf{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;height:30px;margin-left:-6px;border-radius:15px;color:var(--ink2,var(--ink-2))}#mesa .pt-bf.act{background:var(--acc-soft);color:var(--acc-ink)}
+#mesa .pt-bf{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;height:30px;margin-left:-6px;border-radius:15px;color:var(--ink2,var(--ink-2))}#mesa .pt-bf.act{background:var(--acc-soft);color:var(--acc-ink-p)}
 #mesa :is(.pt-bfb,.pt-bfx){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;margin:0;padding:0 7px;border:0;border-radius:15px;background:none;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;color:inherit;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-bfb svg{flex:none;width:16px;height:16px}#mesa .pt-bf.act .pt-bfb{min-width:0;padding:0 3px 0 9px}#mesa .pt-bfb span{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}#mesa .pt-bfx{flex:none;min-width:26px;padding:0}#mesa .pt-bfx svg{width:13px;height:13px}
 #mesa .pt-bf:not(.act) .pt-bfb:is(:hover,[aria-expanded="true"]){background:var(--bg-3);color:var(--ink)}#mesa .pt-bf.act :is(.pt-bfb,.pt-bfx):hover{background:color-mix(in srgb,var(--acc) 16%,transparent)}
@@ -1324,7 +1324,7 @@
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo };
+    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo, lista: { minuto } };
     window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar

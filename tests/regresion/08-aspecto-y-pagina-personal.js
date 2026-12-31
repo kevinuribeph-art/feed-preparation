@@ -951,7 +951,7 @@
     W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));   // the posts' calendar reads its sessions again (D-219)
   }
   const ppCifras = () => ({ ...M.personal._p.calcular(M.personal._p.D).cifras });   // lo que cuenta cada grupo de Avisos; al día a propósito (D-907: las cinco cifras ya no están en la página)
-  const ptT = t => q(`.pp-top .pt-t[data-t="${t}"]`), ptN = t => ptT(t).querySelector('.pt-n').textContent;
+  const ptT = t => q(`.pp-in > .pt-t[data-t="${t}"]`), ptN = t => ptT(t).querySelector('.pt-n').textContent;
   const ppGrupo = c => q(`.pp-grupo[data-cat="${c}"]`);
   const ppLineas = c => { const g = ppGrupo(c); return g ? [...g.querySelectorAll('.pp-av')].map(a => a.dataset.slot || a.dataset.tid || a.dataset.pp) : []; };
   const ppNube = async () => { const b = q('[data-pp="pt-avn"]'); if (b && b.getAttribute('aria-expanded') !== 'true') { b.click(); await espera(60); } return q('.pp-grupo[data-cat="nube"]'); };   // la línea de la nube, desplegada (D-935)

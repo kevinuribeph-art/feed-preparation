@@ -397,7 +397,7 @@
       for (const x of dias) if (x.l.length) {
         const n = { ya: 0, no: 0, es: 0, ok: 0, si: 0 }; for (const o of x.l) n[!faltaPub(o) ? (o.e === 'publicado' ? 'si' : 'ok') : o.ya ? 'ya' : o.e === 'aprobar' ? 'es' : 'no']++;   // as «Programado» counts them (portada.js)
         x.k = n.ya || n.no ? 'falta' : n.es ? 'espera' : 'ok';
-        const t = [[n.ya, 'sin publicar', 'sin publicar'], [n.no, 'sin programar', 'sin programar'], [n.es, 'espera al cliente', 'esperan al cliente'], [n.ok, 'programada', 'programadas'], [n.si, 'publicada', 'publicadas']].filter(y => y[0]).map(y => (x.l.length === 1 ? y[1] : `${y[0]} ${y[0] === 1 ? y[1] : y[2]}`));
+        const t = [[n.ya, 'sin publicar', 'sin publicar'], [n.no, 'sin programar', 'sin programar'], [n.es, 'espera al cliente', 'esperan al cliente'], [n.ok, 'programada', 'programadas'], [n.si, 'publicada', 'publicadas']].filter(y => y[0]).map((y, i, l) => (l.length === 1 ? y[x.l.length === 1 ? 1 : 2] : `${y[0]} ${y[0] === 1 ? y[1] : y[2]}`));
         x.txt = cuantos(x.l.length, 'publicación', 'publicaciones') + ', ' + (t.length > 1 ? t.slice(0, -1).join(', ') + ' y ' + t[t.length - 1] : t[0]);
       }
       const s = l.find(o => !o.ya && o.e !== 'publicado'); if (s) sig = `${TIPO_K[s.k].toLowerCase()}, ${diaCerca(s.dia, hoy)}${s.hora ? nb(' ' + s.hora) : ''}`;
@@ -3184,7 +3184,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .clf .pp-ava{width:40px;height:40px}
 #mesa .clf-b:focus-visible{outline:none}#mesa .clf:has(.clf-b:focus-visible){outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--r-md)}
 #mesa button.clf-c{cursor:pointer}#mesa button.clf-c:hover span,#mesa .clf-cr:hover{text-decoration:underline;text-underline-offset:3px}#mesa :is(button.clf-c,.clf-cr):active{opacity:.7}#mesa :is(button.clf-c,.clf-cr):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
-#mesa .clf-cab{display:none}
+#mesa .clf-f i{font-style:normal}#mesa .clf-cab{display:none}
 #mesa .clf-cs{border-top:1px solid var(--line)}
 @container (min-width:652px){#mesa .pp-clientes:not(.una) .clf-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (min-width:640px){

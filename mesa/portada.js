@@ -1,4 +1,4 @@
-// portada.js · 1.8 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
+// portada.js · 1.9 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
 // y Avisos (encargo «Inicio de la Mesa», D-906 a D-944), «Tu día» (D-964 a D-974) y el menú del + de la barra (D-976 a D-980). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
 // desde el primer dibujo y aquí se pinta lo de dentro. Si no llega, el resto de la página sale igual (vigia.js, personal.js `cabeza`).
 //
@@ -6,7 +6,7 @@
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.8', M = window.MESA, D = document;
+  const VERSION = '1.9', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
@@ -24,6 +24,7 @@
   };
   const pideCambios = (d, x) => x.tipo === 'post' && x.cat !== 'pasado' && (x.e === 'noaprobado' || (x.e === 'aprobar' && d.pide(x)));
   const cuentas = {
+    historias, pide: pideCambios,   // y las usa el buscador (buscador.js, D-983)
     // lo que sale de hoy a `dias` - 1 días más y aún no está programado. Una «En revisión» no: espera al cliente. Un día de historias de un
     // cliente es una sola cosa, si le falta alguna
     faltan: (d, dias = 7) => d.items.filter(x => (x.tipo === 'historias' || (x.tipo === 'post' && x.e !== 'programado' && x.e !== 'aprobar')) && x.cat !== 'pasado' && enDias(x.dia, d, dias)),
@@ -1448,7 +1449,7 @@
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo, lista: { minuto }, mas: { abrir: masAbrir, cerrar: masCerrar, abierto: () => !!(B && B.ab), crear } };
+    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo, lista: { minuto }, mas: { abrir: masAbrir, cerrar: masCerrar, abierto: () => !!(B && B.ab), crear }, tapa, volver };
     window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
     I().teclaEncima = mTecla; window.addEventListener('resize', () => masCerrar());   // la barra o la ventana cambian de ancho: su sitio ya no es ese
     if (I().finanzas) I().finanzas.digo();   // su + ya está (D-976)
@@ -1456,7 +1457,7 @@
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar
     repintar();
   }
-  M.portada = { version: VERSION, _r: cuentas, _falta: falta, datos: () => datos(P().calcular(P().D)) };
+  M.portada = { version: VERSION, _r: cuentas, _falta: falta, datos: () => datos(P().calcular(P().D)), deLectura: datos };
   (function esperar() { if (M.personal && M.personal._p && I() && I().cob && I().anchura) montar(); else setTimeout(esperar, 60); })();
   (window.MESA_CARGA = window.MESA_CARGA || {}).portada = 'ok';   // D-115
 })();

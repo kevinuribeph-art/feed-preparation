@@ -1206,6 +1206,13 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     refrescar();
     return true;
   }
+  // the page itself, from wherever the Mesa is (a board, a campaign's or a sporadic client's page): the brand, and the + of the bar (D-979). false: it can't open
+  function alInicio() {
+    if (!st.on) return abrir();
+    if (st.camp) { if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar(); st.camp = null; st.campDe = null; st.campVc = null; ssSet(SS_CAMP, null); }
+    if (st.esp) salirEsp(false); else pintar();
+    page.scrollTop = 0; return true;
+  }
   function cerrar() {
     const X = I(), root = X && X.root && X.root();
     if (!st.on) return;
@@ -2483,7 +2490,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const a = e.target.closest('[data-pp]'); if (!a) return;
     const k = a.dataset.pp;
     if (k === 'tn-ojo' && st.on && page.contains(a)) { verTN(a.dataset.id); return; }   // a sporadic client's task or note (D-378)
-    if (k === 'logo') { if (!root.classList.contains('client')) { if (st.on) { if (st.camp) { if (EXT.camp && EXT.camp.cerrar) EXT.camp.cerrar(); st.camp = null; st.campDe = null; st.campVc = null; ssSet(SS_CAMP, null); } if (st.esp) salirEsp(false); else if (!st.esp) pintar(); page.scrollTop = 0; } else abrir(); } return; }
+    if (k === 'logo') { if (!root.classList.contains('client')) alInicio(); return; }
     if (k.startsWith('cmp-') && st.on && page.contains(a) && st.camp && EXT.camp && EXT.camp.clic) { EXT.camp.clic(k, a, e); return; }   // a campaign's page (campanas.js, D-392)
     if (k.startsWith('ep-') && st.on && page.contains(a) && st.esp && EXT.ficha && EXT.ficha.pagClic) { EXT.ficha.pagClic(k, a, e); return; }   // its page (sesiones.js)
     if (!st.on || (!page.contains(a) && k !== 'fnav')) return;
@@ -2962,7 +2969,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     cerrada: () => { cerradaT = Date.now(); },   // a window just opened or closed: the second click of a double one does nothing (portada.js)
     espWeb: () => (st.on && st.esp && espCli(st.esp) ? st.esp : null),   // the sporadic client whose page is open: what its web sends (D-378)
     ve, desde, marcaDe, cobrar, corto,   // the four cards (portada.js)
-    salirDQ, EXT, TK, I, esc, ICO, st, filaHTML, filaVoz, tarjetaCSS, cliTodos, pasaCF, cfPon, cfN, cfLeer, CF0, porUrgencia, avatar, avatarN, cliDe, clis, ponerDe, esPersonal, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, PERS, diaHora, tramo, tramoCli, ultDia, enTramo, marcaT, grupoT, moverInicio, finOk, finNuevo, finHTML, rangoT, conFin, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
+    salirDQ, alInicio, EXT, TK, I, esc, ICO, st, filaHTML, filaVoz, tarjetaCSS, cliTodos, pasaCF, cfPon, cfN, cfLeer, CF0, porUrgencia, avatar, avatarN, cliDe, clis, ponerDe, esPersonal, conCli, cliOk, esps, sesiones, tareas, notas, notasHechas, hechasHTML, hhHTML, sigueHoy, vivos, PERS, diaHora, tramo, tramoCli, ultDia, enTramo, marcaT, grupoT, moverInicio, finOk, finNuevo, finHTML, rangoT, conFin, fechaLarga, addD, dow, difD, acuHecho, acuerdoCuando, MESL,
     entregar, entregaMarcar, senVale, senDe, senAjusta, senPuede, SEN_ANTES, espGrupos, espFicha, espCabHTML, espCajasHTML, espVoz, espQueda, espQuieta: id => ESQ.has(id),   // the delivery of a session (D-782) and the sporadic clients' cards (D-786)
     hacer, cambiar, enmendar, escribir, deshacer, copia, hondo, nuevoId, ahoraISO, puede, borrar, marcar, rebajar, esImagen, verFoto, remapH, guardarCard, ampliar, colocarAmplia,
     hacerCamp, abrirCamp, salirCamp, vcPoner, prep, calcular, paso_, estadoDe, tipoTxt, esCarrusel, get D() { return D; }, get H() { return H; },   // a campaign's page (D-392)

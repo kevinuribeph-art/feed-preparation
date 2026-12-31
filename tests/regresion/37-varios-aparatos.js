@@ -7,7 +7,7 @@
     igual([mods[i], mods[i + 1]], [['cambios.js', false], ['nube.js', false]], 'no va sin async justo delante de nube.js');
     ok(!/cambios\.js/.test(await tx('movil.html')), 'movil.html lo carga');
     const vg = await tx('vigia.js'); for (const l of ['CORRE', 'LLEGA']) ok(/\|cambios\|/.test(vg.split('\n').find(x => x.includes('var ' + l + ' ')) || ''), `vigia.js no lo lleva en ${l}`);
-    igual([(W.MESA_CARGA || {}).cambios, Object.isFrozen(W.NubeCambios), ['diferencia', 'aplicar', 'fusionar'].map(k => typeof W.NubeCambios[k]).join()], ['ok', true, 'function,function,function'], 'no llega entero');
+    igual([(W.MESA_CARGA || {}).cambios, Object.isFrozen(W.NubeCambios), ['diferencia', 'aplicar', 'fusionar', 'insistir'].map(k => typeof W.NubeCambios[k]).join()], ['ok', true, 'function,function,function,function'], 'no llega entero');
   });
   prueba('JT224', 'Un mes de verdad de la Mesa, como sube a la nube: lo que se cambia sale campo a campo, puesto encima da lo mismo, y lo que otro aparato cambió a la vez se queda (D-1003, D-1004)', async () => {
     const N = W.NubeCambios, igualN = W.NubeNucleo.igual, sube = async () => { await M.flush(); return (await W.NubeNucleo.serializar(await M._in.idbGet('boards', M.board().key))).valor; };

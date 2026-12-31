@@ -828,8 +828,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1003 · 31/12 · La forma de un cambio: la ruta (claves, ids y valores sueltos, nunca posiciones), lo que había (`de`) y lo que queda (`a`), en JSON
 - D-1004 · 31/12 · Un cambio entra si lo que vio sigue ahí; si ya está hecho, no hace nada; si hay otra cosa, es un choque con los dos valores y no se pisa nada
 - D-1005 · 31/12 · Lo que cambia solo nunca pregunta: de una hora gana la más nueva; los nombres numerados, el orden por fecha del feed y lo que sale de un diseño, el último que llega
-- D-1006 · 31/12 · Qué va entero y qué campo a campo: el estado, el caption, un encuadre, un elemento de una diapositiva, el dinero de un cobro y cuándo es una tarea, enteros; lo demás, campo a campo
-- D-1007 · 31/12 · Las listas, por id: cada elemento entra, sale y se mueve por su lado; dos que entran en el mismo sitio quedan por orden de id; lo movido no acaba en dos sitios
+- D-1006 · 31/12 · Qué va entero y qué campo a campo: el estado, el caption, un encuadre, las fotos con sus diapositivas y su diseño, el dinero de un cobro y cuándo es una tarea, enteros; lo demás, campo a campo
+- D-1007 · 31/12 · Las listas, por id: cada elemento entra, sale y se mueve por su lado; dos que entran en el mismo sitio quedan por orden de id; lo movido no acaba en dos sitios; una carpeta dentro de una borrada vuelve a la raíz
 
 ## Sustituidas
 

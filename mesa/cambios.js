@@ -6,6 +6,7 @@
 //   NubeCambios.diferencia(base, valor, almacen)          → [cambio, …]
 //   NubeCambios.aplicar(valor, cambios)                   → { valor, choques }
 //   NubeCambios.fusionar(base, local, remoto, almacen)    → { valor, choques }: lo remoto con lo de aquí encima
+//   NubeCambios.insistir(choque)                          → [cambio, …]: «me quedo la mía», para uno de los de `fusionar`
 //
 // Un cambio es JSON: { r, de, a } y, si hace falta, algo más.
 //   r    la ruta: una clave, {id} (el elemento con ese id de una lista) o {v} (ese valor en una lista de sueltos). [] es el registro
@@ -13,12 +14,14 @@
 //   a    lo que queda; si no está, se quita
 //   f    'sello' (una marca de hora: gana la más nueva) o 'sola' (la Mesa la recalcula: entra la última). Ninguna de las dos pregunta
 //   op   'orden' (de y a: los ids, en su orden) · 'grupo' (los campos k, que solo tienen sentido juntos) · 'hay' (una lista o un mapa
-//        vacío: que esté o que no)
+//        recién hecho: que esté o que no)
 //   tras, ante   al meter en una lista: el de delante y el de detrás
 //   m    cuántos de los que lo llevan, contando hacia arriba, son una lista o un mapa: si no están, es como si estuvieran vacíos
 //   x    lo que no cuenta al comparar (lo que la Mesa recalcula dentro)
+//   si   solo vale mientras su objeto siga en ese momento (su `v`) · p   el campo con el que un elemento cuelga de otro de su lista
 // Un cambio entra si lo que vio sigue ahí; si ya está hecho, no hace nada; si hay otra cosa, es un choque y no se aplica: el cambio,
-// con `hay` (lo que hay; si no está, nada) y, si ya no existe lo que lo llevaba, `falta`: cuántos pasos de su ruta siguen ahí.
+// con `hay` (lo que hay; si no está, nada) y, si ya no existe lo que lo llevaba, `falta`: cuántos pasos de su ruta siguen ahí. Lo que
+// se le enseña a alguien sale de `fusionar`: ahí lo que ya no está viene entero, no solo el campo.
 (function (G) {
   'use strict';
   const VERSION = '1.0';
@@ -31,16 +34,13 @@
   //   sueltas  una lista de ids sueltos: cada uno entra y sale por su lado
   //   sola     la recalcula la Mesa: nunca pregunta (en una lista por id, su orden)
   //   sello    gana la más nueva (en un registro o una pieza, la de su `at`)
-  const ELS = { 'els[]': 'pieza', velo: 'pieza' };
-  const con = (pre, o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [pre + '.' + k, v]));
+  //   mientras lo que se sabe de una espera (`v`: cuál): sus horas valen mientras sea la misma; si es otra, entera, la última
   const REGLAS = {
     boards: {
-      slots: 'sola', 'slots[].name': 'sola', 'slots[].notionName': 'sola', 'slots[].hold': 'sola', 'slots[].esperaCliente': 'sola', esperaDesde: 'sola', pasos: 'sola',
+      slots: 'sola', 'slots[].name': 'sola', 'slots[].notionName': 'sola', 'slots[].hold': 'sola', 'slots[].esperaCliente': 'mientras', esperaDesde: 'sola', pasos: 'sola',
       'slots[].estado': 'pieza', 'slots[].caption': 'pieza', 'slots[].uploaded': 'pieza', 'slots[].video': 'pieza', 'slots[].ubicacion': 'pieza', 'slots[].guias': 'pieza',
-      'slots[].design': 'pieza', 'slots[].design.out': 'sola', 'slots[].design.sig': 'sola', 'slots[].design.sigs': 'sola', 'slots[].design.acc': 'sola', 'slots[].design.avisos': 'sola', 'slots[].design.avisosPor': 'sola', 'slots[].design.known': 'sola',
-      'slots[].libre': 'mapa', 'slots[].libre.slides': 'mapa', ...con('slots[].libre.slides.*', ELS),
-      historias: 'sola', 'historias[].name': 'sola', 'historias[].postDate': 'sola', 'historias[].zernio': 'pieza',
-      'historias[].libre': 'mapa', 'historias[].libre.slides': 'mapa', ...con('historias[].libre.slides.*', ELS),
+      'slots[].design.out': 'sola', 'slots[].design.sig': 'sola', 'slots[].design.sigs': 'sola', 'slots[].design.acc': 'sola', 'slots[].design.avisos': 'sola', 'slots[].design.avisosPor': 'sola', 'slots[].design.known': 'sola',
+      historias: 'sola', 'historias[].name': 'sola', 'historias[].zernio': 'pieza',
       crops: 'mapa', 'crops.*': 'pieza',
       prev: 'sola', 'prev[].name': 'sola', 'prev[].type': 'sola', 'prev[].date': 'sola', 'prev[].src': 'sola', 'prev[].base': 'sola', 'prev[].fmt': 'sola',
       tray: 'sueltas'
@@ -55,22 +55,31 @@
     enviados: { '': 'sello' },   // lo último que se envió de cada publicación: manda el último envío, entero
     avisos: { '': 'mapa', auto: 'mapa', tipos: 'mapa', 'tipos.*': 'pieza' }
   };
-  // Campos sueltos de un registro que solo tienen sentido juntos: si cambia uno, viajan todos
+  // Campos que solo tienen sentido juntos: si cambia uno, viajan todos. Por el sitio que los lleva ('', el registro)
+  const ESTADO = ['estado', 'motivo'];
   const GRUPOS = {
-    cobros: [['base', 'importe', 'iva']],                                       // el dinero de un cobro cuadra o no cuadra
-    acuerdos: [['base', 'desde', 'importe', 'iva', 'meses', 'pago']],
-    tareas: [['cliente', 'clientes', 'personal'], ['fecha', 'fin', 'hora']]     // de quién es · cuándo es
+    boards: {
+      'slots[]': [['photos', 'libre', 'design']],                               // las diapositivas de una publicación van por la foto que las dibuja
+      'historias[]': [['photos', 'libre'], ['date', 'postDate'], ['cancelada', 'porPost']]   // cuándo es, y a qué día de su publicación corresponde
+    },
+    clients: { '': [ESTADO] },
+    cobros: { '': [['base', 'importe', 'iva']] },                               // el dinero de un cobro cuadra o no cuadra
+    acuerdos: { '': [['base', 'desde', 'importe', 'iva', 'meses', 'pago']] },
+    tareas: { '': [['cliente', 'clientes', 'personal'], ['fecha', 'fin', 'hora'], ESTADO] }   // de quién es · cuándo es
   };
+  // Las listas en las que un elemento cuelga de otro por su id: el campo que lo dice (una carpeta dentro de otra)
+  const CUELGAN = { bandejas: { 'carpetas[]': 'parent' } };
   // las rutas de `REGLAS` que no cuentan al comparar, vistas desde una de ellas: {'slots[]': ['name', …]}
   const MUDAS = {};
   function mudas(alm, ruta) {
     const c = MUDAS[alm] || (MUDAS[alm] = {});
     if (c[ruta]) return c[ruta];
     const t = REGLAS[alm] || {}, pre = ruta ? ruta + '.' : '';
-    return (c[ruta] = Object.keys(t).filter(k => k && k !== ruta && k.startsWith(pre) && (t[k] === 'sola' || t[k] === 'sello')).map(k => k.slice(pre.length)));
+    return (c[ruta] = Object.keys(t).filter(k => k && k !== ruta && k.startsWith(pre) && (t[k] === 'sola' || t[k] === 'sello' || t[k] === 'mientras')).map(k => k.slice(pre.length)));
   }
 
   // ---------- los valores ----------
+  const de_ = (o, k) => tiene(o, k) ? o[k] : undefined;
   const tiene = (o, k) => Object.prototype.hasOwnProperty.call(o, k) && o[k] !== undefined;
   const esObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const esRef = x => esObj(x) && typeof x.__blob === 'string';
@@ -146,7 +155,7 @@
     // un valor entero que cambia: con lo que no cuenta dentro, si lo hay
     const entero = (r, p, de, a, mas) => {
       const x = (llano(de) || Array.isArray(de)) ? mudas(almacen, p) : [];
-      return c(r, de, a, x.length ? { x, ...mas } : mas);
+      return c(r, de, a, x.length ? { x: x.slice(), ...mas } : mas);
     };
     if (B === undefined && V === undefined) return out;
     const muerto = v => !!v && v.borrado === true;                       // una lápida: el registro borrado que se queda para decirlo
@@ -158,19 +167,25 @@
     return quita.concat(out);
 
     function objeto(r, p, b, v, m) {
-      const G0 = p === '' ? GRUPOS[almacen] || [] : [], enGrupo = new Set();
+      const G0 = (GRUPOS[almacen] || {})[p] || [], enGrupo = new Set();
       for (const k of G0) {
         k.forEach(q => enGrupo.add(q));
-        if (k.every(q => igual(b[q], v[q]))) continue;
-        const de = {}, a = {}; for (const q of k) { if (tiene(b, q)) de[q] = copia(b[q]); if (tiene(v, q)) a[q] = copia(v[q]); }
-        out.push({ r, op: 'grupo', k: k.slice(), de, a, ...(m ? { m } : {}) });
+        if (k.every(q => igual(de_(b, q), de_(v, q)))) continue;
+        const x = mudas(almacen, p).filter(z => k.includes(z.split('.')[0])), de = {}, a = {}; for (const q of k) { if (tiene(b, q)) de[q] = copia(b[q]); if (tiene(v, q)) a[q] = copia(v[q]); }
+        out.push({ r, op: 'grupo', k: k.slice(), de, a, ...(m ? { m } : {}), ...(x.length ? { x } : {}) });
       }
-      for (const k of new Set([...claves(b), ...claves(v)])) if (!enGrupo.has(k)) campo(r, p, k, b[k], v[k], m);
+      for (const k of new Set([...claves(b), ...claves(v)])) if (!enGrupo.has(k)) campo(r, p, k, de_(b, k), de_(v, k), m);
     }
     function campo(r, p, k, b, v, m) {
       if (igual(b, v)) return;
       const pre = p ? p + '.' : '', q = tiene(T, pre + k) ? pre + k : tiene(T, pre + '*') ? pre + '*' : pre + k, t = T[q], ruta = r.concat(k), mas = m ? { m } : null;
       if (t === 'sello' || (!t && (esMarca(k, b) || esMarca(k, v)) && !llano(b) && !llano(v) && !Array.isArray(b) && !Array.isArray(v))) { out.push(c(ruta, b, v, { f: 'sello', ...mas })); return; }
+      if (t === 'mientras' && llano(v) && (b === undefined || (llano(b) && igual(b.v, v.v)))) {
+        if (b === undefined) out.push({ r: ruta, op: 'hay', a: { v: v.v }, ...mas });
+        for (const h of new Set([...claves(b || {}), ...claves(v)])) if (h !== 'v' && !igual(de_(b || {}, h), v[h])) out.push(c(ruta.concat(h), de_(b || {}, h), v[h], { f: 'sello', si: v.v }));
+        return;
+      }
+      if (t === 'mientras') { out.push(c(ruta, b, v, { f: 'sola', ...mas })); return; }
       const cl = clase(b, v, t === 'sueltas');
       if (cl) { lista(ruta, q, b, v, cl, t === 'sola', m); return; }
       if (t === 'sola') { out.push(c(ruta, b, v, { f: 'sola', ...mas })); return; }
@@ -187,8 +202,8 @@
     }
     function sinMudas(v, q) { const x = mudas(almacen, q); return x.length || claves(v).some(k => esMarca(k, v[k])) ? limpio(v, tramos(x)) : v; }
     function lista(ruta, q, b, v, t, sola, m) {
-      const lb = b || [], lv = v || [], enB = new Map(lb.map(e => [txt(suId(e, t)), e])), enV = new Map(lv.map(e => [txt(suId(e, t)), e])), p = q + '[]';
-      for (const e of lb) if (!enV.has(txt(suId(e, t)))) quita.push(entero(ruta.concat(paso(e, t)), p, e, undefined, { m: m + 1 }));
+      const lb = b || [], lv = v || [], enB = new Map(lb.map(e => [txt(suId(e, t)), e])), enV = new Map(lv.map(e => [txt(suId(e, t)), e])), p = q + '[]', cu = (CUELGAN[almacen] || {})[p];
+      for (const e of lb) if (!enV.has(txt(suId(e, t)))) quita.push(entero(ruta.concat(paso(e, t)), p, e, undefined, { m: m + 1, ...(cu && !lv.some(z => z[cu] === e.id) ? { p: cu } : {}) }));
       const de = lb.filter(e => enV.has(txt(suId(e, t)))).map(e => suId(e, t)), a = lv.filter(e => enB.has(txt(suId(e, t)))).map(e => suId(e, t));
       if (!igual(de.map(txt), a.map(txt))) out.push({ r: ruta, op: 'orden', de, a, ...(sola ? { f: 'sola' } : {}), ...(m ? { m } : {}) });
       let ante = null; const antes = new Map();
@@ -196,12 +211,13 @@
       lv.forEach((e, i) => {
         const k = txt(suId(e, t)); if (enB.has(k)) return;
         const x = t === 'id' ? mudas(almacen, p) : [];
-        out.push(c(ruta.concat(paso(e, t)), undefined, e, { tras: i ? suId(lv[i - 1], t) : null, ante: antes.get(k), m: m + 1, ...(x.length ? { x } : {}) }));
+        out.push(c(ruta.concat(paso(e, t)), undefined, e, { tras: i ? suId(lv[i - 1], t) : null, ante: antes.get(k), m: m + 1, ...(x.length ? { x: x.slice() } : {}), ...(cu && e[cu] != null && enV.has(txt(e[cu])) ? { p: cu } : {}) }));
       });
       if (t === 'id') for (const e of lv) {
         const o = enB.get(txt(e.id)); if (!o || igual(o, e)) continue;
         const r = ruta.concat(paso(e, t));
-        if (T[p] === 'pieza') out.push(entero(r, p, o, e)); else objeto(r, p, o, e, 0);
+        const n = out.length; objeto(r, p, o, e, 0);
+        if (cu && e[cu] != null && enV.has(txt(e[cu]))) for (const z of out.slice(n)) if (z.r.length === r.length + 1 && z.r[r.length] === cu) z.p = cu;
       }
       if (v === undefined) out.push({ r: ruta, op: 'hay', de: [] });
     }
@@ -213,17 +229,39 @@
     const k = txt(s.v); for (let i = 0; i < l.length; i++) { const e = l[i]; if (e === k || (typeof e === 'number' && txt(e) === k)) return i; } return -1;
   }
   function aplicar(valor, cambios) {
-    const raiz = { v: valor === undefined ? null : copia(valor) }, choques = [], movido = new Set();
+    const raiz = { v: valor === undefined ? null : copia(valor) }, choques = [], movido = new Set(), cuelgan = [];
     for (const c of cambios || []) {
-      const h = uno(raiz, c, movido); if (!h || hueco(c)) continue;
+      const h = uno(raiz, c, movido); if (!h && c.p) cuelgan.push(c); if (!h || hueco(c)) continue;
       const { r, ...resto } = copia(c), o = { r, ...resto };
       if (h.hay !== undefined) o.hay = copia(h.hay); if (h.falta !== undefined) o.falta = h.falta;
       choques.push(o);
     }
+    if (cuelgan.length) descuelga(raiz.v, cuelgan, choques);
     return { valor: raiz.v, choques };
   }
+  // Lo que cuelga de algo que otro ha quitado vuelve al principio, a la vista. Y si uno mete A en B y otro B en A, el segundo pregunta
+  function descuelga(v, cambios, choques) {
+    const L = cambios.map(c => { const i = c.r.findIndex(esObj); return { c, i, id: c.r[i].id, l: en(v, c.r.slice(0, i)) }; }).filter(x => Array.isArray(x.l));
+    const esta = (l, z) => z == null ? undefined : l.find(e => llano(e) && txt(e.id) === txt(z));
+    // de `yo` hacia arriba: el que cuelga de él, si subiendo se vuelve a él
+    const vuelve = (l, p, yo, desde) => { const vistos = new Set(); let e = esta(l, desde); while (e && !vistos.has(e)) { if (esta(l, e[p]) === yo) return e; vistos.add(e); e = esta(l, e[p]); } };
+    for (const { c, l, id } of L) for (const e of l) if (llano(e) && e[c.p] != null && (txt(e[c.p]) === txt(id) || txt(e.id) === txt(id)) && !esta(l, e[c.p])) e[c.p] = null;
+    const fuera = [];
+    for (let otra = true; otra;) {
+      otra = false;
+      for (const x of L) {
+        const { c, l, i } = x, yo = esta(l, x.id); if (!yo || fuera.includes(x) || !(esta(l, yo[c.p]) === yo || vuelve(l, c.p, yo, yo[c.p]))) continue;
+        yo[c.p] = c.r.length > i + 1 && esta(l, c.de) ? c.de : null; fuera.push(x); otra = true;
+      }
+    }
+    for (const { c, l, i, id } of fuera) if (c.r.length > i + 1) {
+      const yo = esta(l, id), e = vuelve(l, c.p, yo, c.a), o = { ...copia(c), hay: yo[c.p] };
+      if (e) o.otra = { r: [...copia(c.r.slice(0, i)), { id: e.id }, c.p], de: e[c.p], a: null };
+      choques.push(o);
+    }
+  }
   // uno que no dice nada nuevo (una hora, algo vacío, lo que la Mesa recalcula) no merece una pregunta
-  const hueco = c => !c.op && (nada(c.de) ? nada(c.a) : c.a !== undefined && mismo(c.de, c.a, c.x));
+  const hueco = c => c.op === 'grupo' ? mismo(c.de, c.a, c.x) : !c.op && (nada(c.de) ? nada(c.a) : c.a !== undefined && mismo(c.de, c.a, c.x));
   // Uno: nada si ha entrado, ya estaba o no hay de qué preguntar; si choca, { hay, falta }
   function uno(raiz, c, movido) {
     const r = c.r || [], callado = c.f === 'sello' || c.f === 'sola', V = raiz.v;
@@ -251,11 +289,12 @@
       if (sig === undefined || sig === null || typeof sig !== 'object') return quieto ? null : { falta: i };
       p = sig;
     }
+    if ('si' in c && (!llano(p) || !igual(p.v, c.si))) return null;       // de una espera que ya pasó
     if (c.op === 'grupo') {
       if (!llano(p)) return { falta: r.length };
       const parte = {}; for (const k of c.k) if (tiene(p, k)) parte[k] = p[k];
       if (igual(parte, c.a)) return null;
-      if (!igual(parte, c.de)) return { hay: parte };
+      if (!mismo(parte, c.de, c.x)) return mismo(parte, c.a, c.x) ? null : { hay: parte };
       for (const k of c.k) if (tiene(c.a, k)) pon(p, k, copia(c.a[k])); else delete p[k];
       return null;
     }
@@ -305,7 +344,7 @@
   }
   function ordena(p, s, l, c) {
     const id = e => txt(llano(e) ? e.id : e), hay = new Set(l.map(id)), son = new Set(c.a.map(txt)), esta = l.map(id).filter(k => son.has(k));
-    const quiere = c.a.map(txt).filter(k => hay.has(k)), vio = c.de.map(txt).filter(k => hay.has(k));
+    const quiere = c.a.map(txt).filter(k => hay.has(k)), vio = c.de.map(txt).filter(k => hay.has(k) && son.has(k));
     if (igual(esta, quiere)) return null;
     if (c.f !== 'sola' && !igual(esta, vio)) return { hay: l.map(e => llano(e) ? e.id : e) };
     const cabeza = [], cola = new Map(); let u = cabeza;                 // lo que él no conoce sigue detrás del que lo llevaba
@@ -320,13 +359,32 @@
     const out = [], vistos = new Set();
     for (const c of choques) {
       if (c.falta === undefined || !c.r.length) { out.push(c); continue; }
-      const r = c.r.slice(0, c.falta + 1), k = JSON.stringify(c.falta ? r : []);
+      const o = { r: c.falta || !muertoOSin(c, remoto) ? c.r.slice(0, c.falta + 1) : [] }, k = JSON.stringify(o.r), de = en(base, o.r), a = en(local, o.r);
       if (vistos.has(k)) continue; vistos.add(k);
-      const o = c.falta || !muertoOSin(c, remoto) ? { r } : { r: [] }, de = en(base, o.r), a = en(local, o.r);
       if (de !== undefined) o.de = copia(de); if (a !== undefined) o.a = copia(a); if (c.hay !== undefined) o.hay = c.hay;
-      o.falta = c.falta; out.push(o);
+      o.falta = c.falta;
+      const s = o.r[o.r.length - 1];
+      if (esObj(s) && a !== undefined) {                                 // su sitio, por si vuelve a entrar
+        const l = en(local, o.r.slice(0, -1)), i = puesto(l, s), q = e => e === undefined ? null : suId(e, 'id' in s ? 'id' : 'v');
+        o.tras = q(l[i - 1]); o.ante = q(l[i + 1]); o.m = 1;
+        const cu = (CUELGAN[almacen] || {})[o.r.reduce((t, z) => esObj(z) ? t + '[]' : t ? t + '.' + z : z, '')]; if (cu && llano(a) && a[cu] != null) o.p = cu;
+      }
+      out.push(o);
     }
     return { valor, choques: out };
+  }
+  // «Me quedo la mía», para un choque de `fusionar`: los cambios que la ponen encima de lo que había al preguntar. Si mientras tanto
+  // ha vuelto a cambiar, chocan otra vez
+  function insistir(choque) {
+    const { hay, falta, otra, ...c } = copia(choque);
+    if (otra) return [otra, c];
+    if (falta !== undefined) {
+      if (hay === undefined) { if (c.a === undefined) return []; delete c.de; return [c]; }
+      return [{ ...c, de: hay }];                                        // un registro borrado, que ha dejado su lápida
+    }
+    if ('tras' in c && hay === undefined) return [c];
+    delete c.tras; delete c.ante; delete c.de; if (hay !== undefined) c.de = hay;
+    return [c];
   }
   const muertoOSin = (c, remoto) => remoto === undefined || remoto === null || remoto.borrado === true;
   function en(v, r) {
@@ -335,6 +393,6 @@
     return x;
   }
 
-  G.NubeCambios = Object.freeze({ version: VERSION, diferencia, aplicar, fusionar, reglas: REGLAS });
+  G.NubeCambios = Object.freeze({ version: VERSION, diferencia, aplicar, fusionar, insistir, reglas: REGLAS, grupos: GRUPOS });
   (G.MESA_CARGA = G.MESA_CARGA || {}).cambios = 'ok';   // D-115
 })(typeof window !== 'undefined' ? window : globalThis);

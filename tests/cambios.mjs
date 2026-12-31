@@ -37,6 +37,7 @@ const viaja = c => JSON.parse(JSON.stringify(c));                 // un cambio e
 const de = (base, x, alm) => viaja(N.diferencia(helar(clon(base)), helar(clon(x)), alm));
 const pon = (v, cs) => { const q = N.aplicar(helar(clon(v)), helar(viaja(cs))); return { valor: clon(q.valor), choques: clon(q.choques) }; };
 const junta = (b, l, r, alm) => { const q = N.fusionar(helar(clon(b)), helar(clon(l)), helar(clon(r)), alm); return { valor: clon(q.valor), choques: clon(q.choques) }; };
+const llega = (v, r) => r.reduce((x, p) => x === undefined || x === null ? undefined : typeof p === 'object' ? (Array.isArray(x) ? x.find(e => 'id' in p ? e && e.id === p.id : e === p.v) : undefined) : x[p], v);
 const con = (x, fn) => { const y = clon(x); const z = fn(y); return z === undefined ? y : z; };
 const registros = Object.entries(VEC).flatMap(([alm, a]) => a.registros.map((v, i) => ({ alm, i, v }))), parejas = Object.entries(VEC).flatMap(([alm, a]) => (a.parejas || []).map(([x, y], i) => ({ alm, i, x, y })));
 
@@ -162,7 +163,7 @@ prueba('CB4', 'dos aparatos cambian lo mismo: un solo choque, con los dos valore
     for (const [r, ch, pri, seg, fch] of [[d.ab, d.ab.choques, d.A, d.B, d.fab], [d.ba, d.ba.choques, d.B, d.A, d.fba]]) {
       ok(ch.length === 1 && fch.length === 1, que + ': un solo choque', ch);
       ok(es(lee(r.valor), lee(pri)), que + ': se queda lo primero que llegó', lee(r.valor));
-      const c = ch[0] || {}, mio = c.op === 'grupo' || c.op === 'orden' ? c.a : c.a; ok(es(mio, lee(seg)) && es(c.hay, lee(pri)), que + ': el choque lleva los dos valores', c);
+      const c = ch[0] || {}, suyo = x => c.op === 'grupo' && x ? (Object.keys(x).length === 1 && c.k.length !== 3 || 'photos' in x ? Object.values(x)[0] : x) : x; ok(es(suyo(c.a), lee(seg)) && es(suyo(c.hay), lee(pri)), que + ': el choque lleva los dos valores', c);
       const mia = { ...c }; delete mia.hay; if (c.hay === undefined) delete mia.de; else mia.de = c.hay;   // «me quedo con la mía»
       delete mia.tras; const q = pon(r.valor, [mia]); ok(!q.choques.length && es(lee(q.valor), lee(seg)), que + ': y con él se puede poner lo otro', q.choques);
     }
@@ -237,11 +238,90 @@ prueba('CB7', 'dos aparatos al azar: lo del primero queda intacto, lo del segund
     const fuera = new Set(ab.choques.map(c => canon([c.r, c.op || '', c.k || '']))), otraB = pon(ab.valor, cb.filter(c => !silencio(c) && !fuera.has(canon([c.r, c.op || '', c.k || '']))));
     ok(!otraB.choques.length && es(otraB.valor, ab.valor), que + ': lo del segundo está o se dice', { cb, ch: ab.choques, otra: otraB.choques });
     ok(!!ab.choques.length === !!ba.choques.length, que + ': pregunta en los dos órdenes o en ninguno', { ca, cb, ab: ab.choques, ba: ba.choques });
+    // lo que chocó sale en `fusionar`, sin callarse ninguno, y «me quedo la mía» lo pone, uno a uno, sin volver a chocar
+    const f = junta(v, B, a1, alm), ruta = c => c.r.map(canon), cubre = (o, c) => ruta(o).every((x, z) => x === ruta(c)[z]);
+    ok(ab.choques.every(c => f.choques.some(o => cubre(o, c))) && es(f.valor, ab.valor), que + ': fusionar calla un choque', { ab: ab.choques, f: f.choques });
+    let y = f.valor; for (const o of f.choques) {
+      const q = pon(y, N.insistir(o)); y = q.valor; const mio = llega(y, o.r);
+      const bien = o.op === 'grupo' ? o.k.every(z => es(mio && mio[z], o.a[z])) : o.op === 'orden' ? es((mio || []).map(e => (e && e.id) || e).filter(e => o.a.includes(e)), o.a.filter(e => (mio || []).some(z => ((z && z.id) || z) === e))) : es(mio, o.a);
+      ok(!q.choques.length && bien, que + ': «me quedo la mía» no la pone', { o, con: N.insistir(o), ch: q.choques });
+    }
     if (ab.choques.length) { choca++; continue; } sinChoque++;
     const callados = ca.some(c => c.f === 'sola') && cb.some(c => c.f === 'sola'), igual = es(ab.valor, ba.valor); if (igual) mismoOrden++;
     if (!callados && !(ca.some(lista) && cb.some(lista))) ok(igual, que + ': sin choque, lo mismo en los dos órdenes', { ca, cb });
   }
   return `${n} parejas · ${choca} preguntan · ${mismoOrden} de ${sinChoque} sin choque, iguales en los dos órdenes`;
+});
+
+prueba('CB11', 'lo que encontró la revisión en frío: nada escondido, nada a medias, y «me quedo la mía» siempre entra', () => {
+  // dos cosas borradas a la vez, las dos cambiadas aquí: dos preguntas
+  const T = { id: 't3', txt: 'x', sesion: { apartados: [{ id: 'o', texto: 'a' }] }, subtareas: [{ id: 's1', txt: 'y' }] };
+  let d = dos('tareas', T, t => { delete t.sesion; delete t.subtareas; }, t => { t.sesion.apartados[0].texto = 'B'; t.subtareas[0].hecha = true; });
+  ok(d.fab.length === 2 && d.fab.some(c => c.a.apartados && c.a.apartados[0].texto === 'B') && d.fab.some(c => Array.isArray(c.a) ? c.a[0].hecha : c.a.hecha), 'dos cosas borradas a la vez salen las dos', d.fab);
+  // una carpeta dentro de otra que se borra: vuelve a la raíz, a la vista, y en los dos órdenes igual
+  const casa = v => v.carpetas.filter(c => c.parent !== null && !v.carpetas.some(x => x.id === c.parent)).length;
+  d = dos('bandejas', BAN, b => { b.carpetas.splice(1, 1); }, b => { b.carpetas.push({ id: 'kS', name: 'Noche', parent: 'k1', files: ['f1'] }); });
+  for (const q of [d.ab, d.ba]) ok(!q.choques.length && !casa(q.valor) && q.valor.carpetas.some(c => c.id === 'kS' && c.parent === null && c.files[0] === 'f1'), 'una carpeta nueva dentro de una borrada, a la raíz', q);
+  d = dos('bandejas', BAN, b => { b.carpetas.splice(1, 1); }, b => { b.carpetas[2].parent = 'k1'; });
+  for (const q of [d.ab, d.ba]) ok(!casa(q.valor) && q.valor.carpetas.some(c => c.id === 'k2' && c.parent === null), 'una carpeta metida en una borrada, a la raíz', q);
+  // A en B y B en A: ni un círculo ni en silencio
+  const gira = v => v.carpetas.some(c => { let e = c, n = 0; while (e && n < 9) { e = v.carpetas.find(x => x.id === e.parent); n++; } return n >= 9; });
+  d = dos('bandejas', BAN, b => { b.carpetas[1].parent = 'k2'; }, b => { b.carpetas[2].parent = 'k1'; });
+  for (const q of [d.ab, d.ba]) {
+    ok(q.choques.length === 1 && !gira(q.valor), 'una carpeta dentro de la otra y al revés: pregunta y no hay círculo', q);
+    const m = pon(q.valor, N.insistir(q.choques[0])); ok(!m.choques.length && !gira(m.valor) && !casa(m.valor) && es(m.valor.carpetas.find(c => c.id === q.choques[0].r[1].id).parent, q.choques[0].a), 'y «la mía» la mete, sacando la otra', m);
+  }
+  const gira2 = con(BAN, b => { b.carpetas[2].parent = 'k1'; }), dado = con(gira2, b => { b.carpetas[2].parent = null; b.carpetas[1].parent = 'k2'; });
+  ok(es(pon(gira2, de(gira2, dado, 'bandejas')), { valor: dado, choques: [] }), 'darles la vuelta en un solo aparato no pregunta');
+  // carpetas al azar, como las mueve la Mesa: nunca una huérfana ni un círculo, en ningún orden, y «la mía» tampoco los hace
+  const CAR = { client: 'c', tray: [], carpetas: [1, 2, 3, 4, 5].map(n => ({ id: 'c' + n, name: 'C' + n, parent: n > 3 ? 'c' + (n - 3) : null, files: [] })) };
+  const baja = (l, id) => { const x = new Set([id]); for (let n = -1; n !== x.size;) { n = x.size; for (const c of l) if (x.has(c.parent)) x.add(c.id); } return x; };
+  const juega = r => b => { for (let n = 1 + Math.floor(r() * 3); n > 0; n--) { const l = b.carpetas, c = l.length && cual(l, r); if (!c || r() < 0.2) l.push({ id: nueva(r), name: 'N', parent: c ? c.id : null, files: [] }); else if (r() < 0.3) { const x = baja(l, c.id); b.carpetas = l.filter(e => !x.has(e.id)); } else { const x = baja(l, c.id), d = cual([null, ...l.filter(e => !x.has(e.id)).map(e => e.id)], r); c.parent = d; } } };
+  let giros = 0; for (let k = 0; k < 1500 * VUELTAS; k++) {
+    const r = azar(77000 + k); d = dos('bandejas', CAR, juega(r), juega(r)); if (d.ab.choques.some(c => c.otra)) giros++;
+    ok(![d.ab, d.ba].some(q => casa(q.valor) || gira(q.valor)), 'carpetas al azar ' + k + ': ni huérfanas ni círculos', [d.A, d.B, d.ab, d.ba]);
+    let z = d.ab.valor; for (const c of d.fab) z = pon(z, N.insistir(c)).valor; ok(!casa(z) && !gira(z), 'carpetas al azar ' + k + ': «la mía» tampoco', { A: d.A, B: d.B, f: d.fab, z });
+  }
+  ok(giros > 5, 'el azar llega a hacer círculos', giros);
+  // el día de una historia y el de su publicación, juntos: `alinearH` hace la cuenta con los dos
+  const H = con(MES, b => { Object.assign(b.historias[0], { slotId: 'r1', date: '2027-01-03T12:00:00.000+01:00', postDate: '2027-01-03T12:00:00.000+01:00' }); }), va = n => b => { const f = `2027-01-${n}T12:00:00.000+01:00`; S(b, 'r1').date = f; Object.assign(b.historias[0], { date: f, postDate: f }); };
+  d = dos('boards', H, va('05'), va('10'));
+  for (const q of [d.ab, d.ba]) ok(q.valor.historias[0].date === q.valor.historias[0].postDate && S(q.valor, 'r1').date === q.valor.historias[0].postDate && q.choques.length === 2, 'la historia y su publicación, en el mismo día las dos', q);
+  // la espera de un cliente: lo enviado de uno y lo recordado del otro se suman; si cambió la espera, lo de la vieja no vuelve
+  const E = con(MES, b => { S(b, 'r1').esperaCliente = { v: 'aprobar', desde: '2027-01-01T08:00:00.000Z' }; }), h = n => `2027-01-02T0${n}:00:00.000Z`, esp = v => S(v, 'r1').esperaCliente;
+  d = dos('boards', E, b => { esp(b).recordado = h(1); }, b => { esp(b).enviada = h(2); });
+  for (const q of [d.ab, d.ba]) ok(!q.choques.length && esp(q.valor).recordado === h(1) && esp(q.valor).enviada === h(2), 'recordado en uno y enviada en el otro: los dos', q);
+  d = dos('boards', E, b => { S(b, 'r1').esperaCliente = { v: 'cambios', desde: h(3) }; }, b => { esp(b).recordado = h(1); });
+  for (const q of [d.ab, d.ba]) ok(!q.choques.length && es(esp(q.valor), { v: 'cambios', desde: h(3) }), 'lo recordado de una espera que ya pasó no vale para la nueva', q);
+  d = dos('boards', MES, b => { S(b, 'r1').esperaCliente = { v: 'aprobar', desde: h(1), enviada: h(2) }; }, b => { S(b, 'r1').esperaCliente = { v: 'aprobar', desde: h(1), recordado: h(3) }; });
+  for (const q of [d.ab, d.ba]) ok(!q.choques.length && esp(q.valor).enviada === h(2) && esp(q.valor).recordado === h(3), 'la misma espera, nacida en los dos', q);
+  // las fotos de una publicación y sus diapositivas: o las de uno o las del otro, y las dos enteras en la pregunta
+  const comp = t => ({ bg: '#fff', velo: null, els: [{ id: 'e1', t: 'texto', txt: t }] }), L = con(MES, b => { Object.assign(S(b, 'r1'), { photos: ['k1', 'f2'], libre: { v: 1, slides: { k1: comp('de antes') } } }); });
+  d = dos('boards', L, b => { S(b, 'r1').photos.push('f3'); }, b => { S(b, 'r1').photos[0] = 'k2'; S(b, 'r1').libre.slides = { k2: comp('retocada') }; });
+  for (const q of [d.ab, d.ba]) { const s = S(q.valor, 'r1'), c = q.choques[0]; ok(q.choques.length === 1 && Object.keys(s.libre.slides).every(z => s.photos.includes(z)) && [c.a, c.hay].every(z => Object.keys(z.libre.slides).every(y => z.photos.includes(y))), 'cada diapositiva con su foto, en lo que queda y en lo que se pregunta', q); }
+  d = dos('boards', L, b => { S(b, 'r1').photos.push('f3'); }, b => { S(b, 'r1').note = 'B'; S(b, 'r1').fmt = 'v45'; });
+  for (const q of [d.ab, d.ba]) ok(!q.choques.length && S(q.valor, 'r1').photos.length === 3 && S(q.valor, 'r1').note === 'B', 'una foto en uno y la nota en el otro: sin preguntar', q);
+  // lo que sale de un diseño no pregunta, pero nunca se queda con la foto de otro
+  const Z = con(MES, b => { S(b, 'r1').design = { kit: 'u', slides: [{ t: 'a' }], out: ['o1'], sig: 's1', at: 1 }; });
+  d = dos('boards', Z, b => { S(b, 'r1').design.slides[0].t = 'A'; S(b, 'r1').design.out = ['oA']; S(b, 'r1').photos = ['oA']; }, b => { S(b, 'r1').design.sig = 's2'; S(b, 'r1').design.out = ['oB']; });
+  for (const q of [d.ab, d.ba]) { const s = S(q.valor, 'r1'); ok(!q.choques.length && s.design.slides[0].t === 'A' && s.photos[0] === 'oA' && s.design.out[0] === 'oA', 'el diseño de uno, con lo que salió de él', q); }
+  // cancelada a mano en uno y por su publicación en el otro: no revive sola
+  const X = con(MES, b => { b.historias[0].slotId = 'r1'; }); d = dos('boards', X, b => { b.historias[0].cancelada = true; }, b => { b.historias[0].cancelada = true; b.historias[0].porPost = true; });
+  for (const q of [d.ab, d.ba]) ok(q.choques.length === 1, 'cancelada por dos motivos: pregunta', q);
+  // el estado de un cliente y su motivo
+  d = dos('clients', { id: 'c1', name: 'C' }, c => { Object.assign(c, { estado: 'pausa', estadoAt: h(1) }); }, c => { Object.assign(c, { estado: 'cancelado', motivo: 'Cerró', estadoAt: h(2) }); });
+  for (const q of [d.ab, d.ba]) ok(q.choques.length === 1 && (q.valor.estado === 'cancelado') === ('motivo' in q.valor), 'el motivo, con su estado', q);
+  // «me quedo la mía», caso a caso
+  const mia = (alm, base, fa, fb, lee) => { const A = con(base, fa), B = con(base, fb), f = junta(base, B, A, alm); let y = f.valor; for (const c of f.choques) { const q = pon(y, N.insistir(c)); ok(!q.choques.length, 'la mía vuelve a chocar', { c, q: q.choques }); y = q.valor; } ok(f.choques.length > 0 && es(lee(y), lee(B)), 'la mía no queda', { y: lee(y), B: lee(B) }); return y; };
+  let y = mia('boards', MES, b => { b.slots.pop(); }, b => { S(b, 'r1').note = 'B'; }, v => S(v, 'r1')); ok(y.slots.length === 3 && y.slots[2].id === 'r1', 'y vuelve a su sitio', y.slots.map(s => s.id));
+  mia('bandejas', BAN, b => { b.carpetas.splice(1, 1); }, b => { b.carpetas[1].files.push('fb'); }, v => v.carpetas.find(c => c.id === 'k1'));
+  mia('boards', MES, b => { b.slots.push(hueco('rn', 8, { note: 'A' })); }, b => { b.slots.push(hueco('rn', 8, { note: 'B' })); }, v => S(v, 'rn'));
+  mia('boards', MES, b => { S(b, 'r1').note = 'A'; }, b => { b.slots.pop(); }, v => v.slots.length);
+  mia('cobros', COB, () => ({ id: 'co1', cliente: 'c', borrado: true, at: h(1) }), c => { c.concepto = 'B'; }, v => v.concepto);
+  mia('tareas', T, t => { delete t.sesion; delete t.subtareas; }, t => { t.sesion.apartados[0].texto = 'B'; t.subtareas[0].hecha = true; }, v => [v.sesion, v.subtareas]);
+  { const A = con(MES, b => { S(b, 'r1').note = 'A'; }), f = junta(MES, con(MES, b => { S(b, 'r1').note = 'B'; }), A, 'boards'), despues = con(f.valor, b => { S(b, 'r1').note = 'C'; }), q = pon(despues, N.insistir(f.choques[0])); ok(q.choques.length === 1 && q.choques[0].hay === 'C' && S(q.valor, 'r1').note === 'C', 'si vuelve a cambiar mientras contesta, pregunta otra vez', q); }
+  // lo que se recibe es de quien lo recibe: tocarlo no cambia el motor
+  const c1 = N.diferencia(MES, con(MES, b => { b.slots.pop(); }), 'boards'), antes = canon(c1); for (const c of c1) if (c.x) c.x.push('note'); ok(canon(de(MES, con(MES, b => { b.slots.pop(); }), 'boards')) === antes, 'las listas del motor no salen fuera');
 });
 
 // ── tres aparatos y un servidor, sin turno (el protocolo, en `.claude/rediseno/varios-aparatos/notas/lote-2.md`) ──
@@ -327,6 +407,7 @@ prueba('CB10', 'las reglas: cada almacén de la Mesa tiene vectores y cada regla
   const vistas = {}; const anda = (alm, v, r) => { (vistas[alm] = vistas[alm] || new Set()).add(r); if (Array.isArray(v)) v.forEach(e => anda(alm, e, r + '[]')); else if (v && typeof v === 'object' && !ref(v)) for (const k of Object.keys(v)) anda(alm, v[k], r ? r + '.' + k : k); };
   for (const { alm, v } of registros) anda(alm, v, ''); for (const { alm, x, y } of parejas) { anda(alm, x, ''); anda(alm, y, ''); }
   const muertas = []; for (const [alm, o] of Object.entries(clon(N.reglas))) for (const p of Object.keys(o)) { const re = new RegExp('^' + p.replace(/[.[\]]/g, '\\$&').replace(/\*/g, '[^.[\\]]+') + '$'); if (![...(vistas[alm] || [])].some(q => re.test(q))) muertas.push(alm + ' · ' + p); }
+  for (const [alm, o] of Object.entries(clon(N.grupos))) for (const [p, gs] of Object.entries(o)) for (const k of gs.flat()) if (!(vistas[alm] || new Set()).has((p ? p + '.' : '') + k)) muertas.push(alm + ' · ' + p + ' · ' + k);
   ok(!muertas.length, 'ninguna regla sin nada a lo que aplicarse', muertas);
   // y las marcas de hora: todo lo que se llama «…At» en los vectores es una hora (si un día es otra cosa, no puede ganar «la más nueva» sin mirarlo)
   const raras = []; for (const { alm, v } of registros) (function mira(x, r) { if (Array.isArray(x)) x.forEach(e => mira(e, r + '[]')); else if (x && typeof x === 'object') for (const k of Object.keys(x)) { if (/^at$|[a-z]At$/.test(k) && x[k] !== null && x[k] !== '' && !(typeof x[k] === 'number' || !Number.isNaN(Date.parse(x[k])))) raras.push(alm + r + '.' + k); mira(x[k], r + '.' + k); } })(v, '');

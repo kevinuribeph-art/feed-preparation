@@ -148,7 +148,7 @@ Aquí, el mapa y las reglas.
 - El núcleo de la nube (`nube.js`: turno, versiones, páginas, cola, reescanear y reconciliar; las fotos, `subirTodo`, `comprobar`
   y «traer»), sin red, con un servidor, un almacén y un reloj simulados: `node tests/nube-simulada.mjs`. Antes de cada PR que toque `nube.js`, entera en verde.
 - El motor de cambios (`cambios.js`, D-1002 a D-1007), sin red, con registros de los 17 almacenes: `node tests/cambios.mjs` (unos 12 s; `VUELTAS=4`, cuatro
-  veces más azar). Antes de cada PR que toque `cambios.js` o la forma en que la Mesa guarda algo, entera en verde; un campo que la Mesa cambie sola, con su regla en `REGLAS`.
+  veces más azar). Antes de cada PR que toque `cambios.js` o la forma en que la Mesa guarda algo, entera en verde; un campo que la Mesa cambie sola, con su regla en `REGLAS`; los que solo tienen sentido juntos, en `GRUPOS`.
 - El aviso de los códigos de entrada de `portal/supa.js` y sus archivos (subir solo con el 409, bajar), también sin red: `node tests/portal-supa.mjs`.
 - El correo de bienvenida y su envío (`tools/correo.mjs`), sin red (SMTP simulado en 127.0.0.1): `node tests/correo.mjs`; la orden
   `alta`, en `tests/portal-aislamiento.mjs` contra pruebas. Antes de cada PR que toque `tools/correo.mjs` o `alta`, las dos en verde.

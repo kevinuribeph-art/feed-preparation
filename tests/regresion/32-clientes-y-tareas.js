@@ -177,7 +177,7 @@
         await taAbrir({ plg: { tareas: false, clientes: false, avisos: av } }); const que = `a ${w} px${av ? ', «Avisos» plegado' : ''}: `;
         const f = juSuelta(n), rf = f.getBoundingClientRect(), rt = f.querySelector('.pp-tt').getBoundingClientRect(), ri = f.querySelector('[title="Nota"]').getBoundingClientRect(), caja = q('.pp-tareas').getBoundingClientRect();
         ok(rt.right <= rf.right + .5 && rf.right <= caja.right + .5 && ri.right <= rt.left + .5 && rt.height > 20 && rt.height < 72, que + 'la nota se sale, pisa su icono o pasa de tres líneas: ' + json([rt.right, rf.right, caja.right, ri.right, rt.left]));
-        const cab = q('.pp-clientes .pp-phr'), hs = [...cab.querySelectorAll('.pp-fold, .pp-tcv, .pp-cest .mx-sel, .pp-ing, .pp-pfn')].map(x => x.getBoundingClientRect()).filter(r => r.width), rc = q('.pp-clientes').getBoundingClientRect();
+        const cab = q('.pp-clientes .pp-phr'), hs = [...cab.querySelectorAll('.pp-fold, .pp-tcv, .pp-cest .mx-sel, .pp-pfn')].map(x => x.getBoundingClientRect()).filter(r => r.width), rc = q('.pp-clientes').getBoundingClientRect();
         ok(hs.length >= 4 && hs.every(r => r.right <= rc.right + .5 && r.left >= rc.left - .5), que + 'la cabecera de Clientes se sale: ' + json(hs.map(r => [r.left, r.right]))); hs.forEach((a, i) => hs.slice(i + 1).forEach(b => ok(a.right <= b.left + .5 || b.right <= a.left + .5 || a.bottom <= b.top + .5 || b.bottom <= a.top + .5, que + 'dos cosas de la cabecera de Clientes se montan')));
         ok(D.documentElement.scrollWidth <= D.documentElement.clientWidth + 1, que + 'la página se desliza de lado');
       }
@@ -364,7 +364,6 @@
       igual(cols, [2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1], 'cuántas por fila');
       ok(!q('.pp-clientes :is(.pp-bcab,.pp-dot,.pp-cuentas,.pp-tira)'), 'queda algo del bloque de antes');
       fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); await taAbrir({ cvista: 'mensuales', fila: 2, plg: { tareas: true, clientes: false, avisos: false } }); const S1 = `.tj[data-c="${CLIENTE}"]`, antes = json(jwTarjeta(q(S1)));
-      q('.pp-periodo [data-modo="mes"], .pp-periodo [data-m="mes"], .pp-periodo [data-pp="modo"]:not(.on)').click(); await espera(150); igual(json(jwTarjeta(q(S1))), antes, '«Mes» cambia la tarjeta'); q('.pp-periodo [data-pp="modo"]:not(.on)').click(); await espera(100);
       const c = q(S1 + ' .pp-cob'); c.click(); await hasta(() => dialogo() || q('.cpmenu, .cb-dlg, [role="dialog"]:not([hidden])'), 3000, 'sus cobros'); M._in.closeDetail(); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(150);
       if (!M.personal.abierta()) await paginaAbierta(); const b = q(S1 + ' .tj-b'), r = b.getBoundingClientRect(); b.dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + 20, clientY: r.top + 20, view: W })); await espera(80); ok(qa('.pp-menu button, .cpmenu [role="menuitem"]').some(x => /Editar cliente/.test(x.textContent)), 'el clic derecho no da su menú'); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(80);
       q(S1 + ' .tj-b').click(); await hasta(() => !M.personal.abierta() && M.board() && M.board().key === `${CLIENTE}-${MES}`, 5000, 'su mes');

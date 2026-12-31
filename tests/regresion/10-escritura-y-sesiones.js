@@ -922,28 +922,23 @@
       await porAprobar(['r1', 'r2', 'r3'], 'as4'); M.setEstado(['r1', 'r3'], 'aprobado'); M.setEstado('r1', 'programado'); await M.flush();
       relojEn('2026-11-10T10:00:00+01:00');
       await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: true, avisos: false } }); await M.personal.render();
-      igual(qa('.pp-cifra').map(b => b.dataset.k + ':' + b.querySelector('span').textContent), ['pasado:Se ha pasado', 'hoy:Hoy', 'man:Mañana', 'espera:Esperando al cliente', 'falta:Falta programar'], 'las cinco cifras');
+      igual(qa('.pp-top .pt-t h2').map(b => b.textContent), ['Hoy', 'Falta programar', 'Esperando al cliente', 'Por cobrar'], 'las cuatro tarjetas');   // al día a propósito (D-906)
       igual([ppCifras().hoy, ppCifras().man], [1, 2], 'las cifras de hoy y de mañana');
       const tit = () => q('.pp-grupo[data-cat="hoy"] .pp-gt') && q('.pp-grupo[data-cat="hoy"] .pp-gt').textContent.trim(), sub = () => q('.pp-grupo[data-cat="hoy"] .pp-sub') && q('.pp-grupo[data-cat="hoy"] .pp-sub').textContent.trim();
       igual([tit(), sub(), ppLineas('hoy')], ['Hoy 1', 'Mañana 2', ['r1', 'r2', 'r3']], '«Hoy N» y «Mañana N» debajo');
       ok(q('.pp-av[data-slot="r2"]').classList.contains('sinprog') && q('.pp-av[data-slot="r3"]').classList.contains('sinprog') && !q('.pp-av[data-slot="r1"]').classList.contains('sinprog'), 'la marca de lo no programado (D-190) no sigue en mañana');
-      // the figures filter: today only, tomorrow only
-      await ppClic('.pp-cifra[data-k="hoy"]'); igual([tit(), sub(), ppLineas('hoy')], ['Hoy 1', null, ['r1']], 'el filtro «Hoy» no deja solo lo de hoy');
-      await ppClic('.pp-cifra[data-k="man"]'); igual([tit(), sub(), ppLineas('hoy')], ['Mañana 2', null, ['r2', 'r3']], 'el filtro «Mañana» no deja solo lo de mañana');
-      await ppClic('.pp-cifra[data-k="man"]'); igual(ppLineas('hoy'), ['r1', 'r2', 'r3'], 'quitar el filtro');
       // nothing today, something tomorrow
       relojEn('2026-11-09T10:00:00+01:00'); await M.personal.render();
       igual([tit(), q('.pp-grupo[data-cat="hoy"] .pp-nada') && q('.pp-grupo[data-cat="hoy"] .pp-nada').textContent, sub(), ppLineas('hoy')], ['Hoy', 'Nada para hoy', 'Mañana 1', ['r1']], 'sin nada hoy: «Hoy», «Nada para hoy» y «Mañana N»');
-      ok(q('.pp-cifra[data-k="hoy"]').disabled && !q('.pp-cifra[data-k="man"]').disabled, 'una cifra en 0 se pulsa o una con algo no');
       ok(q('.pp-grupo[data-cat="hoy"] .pp-sub').getBoundingClientRect().top - q('.pp-grupo[data-cat="hoy"] .pp-nada').getBoundingClientRect().top >= 38, '«Nada para hoy» y «Mañana» van pegados');
       // nothing in either: no group
       relojEn('2026-11-05T10:00:00+01:00'); await M.personal.render(); ok(!q('.pp-grupo[data-cat="hoy"]'), 'sin nada hoy ni mañana sale el grupo');
-      // 720 px: the five fit without overlapping
+      // 720 px: the four fit without overlapping
       relojEn('2026-11-10T10:00:00+01:00'); await M.personal.render();
       fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await espera(300); await M.personal.render();
-      const rs = qa('.pp-cifra').map(b => b.getBoundingClientRect()), caja = q('.pp-cifras').getBoundingClientRect();
-      ok(rs.every((a, i) => rs.every((b, j) => i === j || a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5)), 'a 720 px las cifras se solapan: ' + json(rs.map(r => [r.left, r.right, r.top, r.bottom])));
-      ok(rs.every(r => r.left >= caja.left - 0.5 && r.right <= caja.right + 0.5) && qa('.pp-cifra span').every(x => x.scrollWidth <= x.clientWidth + 1), 'a 720 px una cifra se sale o se corta');
+      const rs = qa('.pp-top .pt-t').map(b => b.getBoundingClientRect()), caja = q('.pt-fila').getBoundingClientRect(); igual(rs.length, 4, 'las tarjetas');
+      ok(rs.every((a, i) => rs.every((b, j) => i === j || a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5)), 'a 720 px las tarjetas se solapan: ' + json(rs.map(r => [r.left, r.right, r.top, r.bottom])));
+      ok(rs.every(r => r.left >= caja.left - 0.5 && r.right <= caja.right + 0.5) && qa('.pp-top .pt-t').every(x => x.scrollWidth <= x.clientWidth + 1), 'a 720 px una tarjeta se sale o se corta');
     } finally { fr.style.width = w0; paginaCerrada(); relojVuelve(); }
   });
 

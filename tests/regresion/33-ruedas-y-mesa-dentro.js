@@ -258,7 +258,7 @@
     [0, 560, '<div class="pbody"></div>', 'gridTemplateAreas', '"cab" "izq" "col"'], [0, 560, '<div class="dl-ops"></div>', 'columnGap', '8px'],
     [0, 719, '<div class="igcard"></div>', 'flexDirection', 'column'],
     [0, 720, '<div class="brand"><span></span></div>', 'display', 'none'], [0, 720, '<div class="vcp-panel"></div>', 'paddingBottom', '16px'], [0, 720, '<div class="cmp-cab"></div>', 'flexWrap', 'wrap'],
-    [0, 720, '<div class="pp-top"></div>', 'flexDirection', 'column'], [0, 720, '<div class="pp-ml-cab"></div>', 'display', 'none'], [0, 720, '<div class="main"><section class="hv"></section></div>', 'flexBasis', '0%'],
+    [0, 719, '<div class="pt-fila"></div>', 'rowGap', '12px'], [1100, 1399, '<div class="pt-t"></div>', 'minHeight', '172px'], [0, 720, '<div class="pp-ml-cab"></div>', 'display', 'none'], [0, 720, '<div class="main"><section class="hv"></section></div>', 'flexBasis', '0%'],
     [721, 820, '<div class="calhead kvh"></div>', 'columnGap', '6px'],
     [0, 760, '<button class="nubest" data-k="mal"><b class="nubest-t"></b></button>', 'display', 'none'],
     [0, 900, '<div class="dz-mid"></div>', 'paddingTop', '10px'], [0, 900, '<div class="lb-scroll"></div>', 'paddingTop', '10px'], [901, MD_TODO, '<div class="lb-it"><i class="lb-ord"></i></div>', 'display', 'none'],

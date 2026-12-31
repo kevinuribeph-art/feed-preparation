@@ -59,6 +59,7 @@
     '33-ruedas-y-mesa-dentro.js',               // las ruedas del iPhone y Finanzas dentro de la Mesa
     '34-sin-frontera-a.js',                     // tareas y cobros desde las dos apps, primera parte
     '35-sin-frontera-b.js',                     // segunda parte, lo que no se pierde, el calendario en Safari y copiar el caption
+    '36-inicio-mesa.js',                        // la fecha y las cuatro tarjetas de arriba del inicio
     '99-pasar.js',                              // el botón, `?auto` y `?solo=`: siempre el último
   ];
   // ---- /índice ----

@@ -1008,7 +1008,7 @@
       await hasta(() => M.cobrosUI && M.personal, 8000, 'cobros.js'); await M._test.cobBorrarTodo();
       await CB().acuGuardar(CLIENTE, { pago: 'mensual', importe: 450, dia: 5, plazo: 15, desde: '2026-05', meses: 6, renueva: true, renegociar: '2026-11-30', termina: '2027-01' });
       await paginaAbierta(); await M.personal.render(); await espera(60);
-      const g = await hasta(() => ppGrupo('acuerdos'), 3000, 'el grupo «Acuerdos»');
+      const g = await hasta(() => ppGrupo('calma'), 3000, 'el grupo «Sin prisa»');   // al día a propósito (D-933)
       ok(/acaba en ene 2027/.test(g.textContent) && !/se renueva/.test(g.textContent), 'el aviso: ' + g.textContent);
     } finally { relojVuelve(); }
   });

@@ -1281,7 +1281,7 @@
     await paginaAbierta();
     try {
       const g = await hasta(() => ppGrupo('pasado'), 3000, '«Se ha pasado»');
-      ok(/Fotos de septiembre/.test(g.textContent) && /Sin entregar/.test(g.textContent), 'la entrega pasada no sale: ' + g.textContent);
+      ok(/Fotos de septiembre/.test(g.textContent) && /6 días tarde, sin entregar/.test(g.textContent), 'la entrega pasada no sale: ' + g.textContent);
       const blq = q(`.pp-bw[data-c="${CLIENTE}"]`); ok(blq && /1 de 1 entregada/.test(blq.textContent) && !/publicaci/.test(blq.textContent), 'la tarjeta del cliente: ' + (blq && blq.textContent));
       ok(!blq.querySelector('[data-key]'), 'su bloque abre un tablero');   // su página (D-312)
       const ab = g.querySelector('[data-pp="entrega"]'); ok(!ab.dataset.key, 'la entrega pasada abre un tablero'); ab.click();

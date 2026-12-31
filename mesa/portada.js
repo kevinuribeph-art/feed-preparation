@@ -6,7 +6,7 @@
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.4', M = window.MESA, D = document;
+  const VERSION = '1.5', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
@@ -177,12 +177,12 @@
   // elige en el momento; pulsar una opción, Intro, Esc o un clic fuera, lo cierran con lo que se ve en el centro.
   //   { de, ancla: () => el botón, nombre, opciones, valor, alMover(v), alCerrar() }
   // Uno con más cosas dentro (D-942): { de, ancla, nombre, clase, izq (se alinea por la izquierda), armar(pop) → dónde va el foco, poner(): lo de
-  // ahora, tras cada dibujo de la página, tecla(e) → si era suya, alCerrar() }. Ese no se cierra al pulsar dentro, y el tabulador da la vuelta
+  // ahora, tras cada dibujo de la página, tecla(e) → si era suya, alCerrar(), borde() → de quién es esa izquierda, si no la de su botón }. Ese no se cierra al pulsar dentro, y el tabulador da la vuelta
   let G = null;
   function colocar() {
     if (!G) return; const n = G.o.ancla(), A = I().anchura; if (!n) return cerrar();
-    const r = n.getBoundingClientRect(), w = G.pop.offsetWidth, h = G.pop.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8, sobre = r.bottom + 6 + h > vh - m && r.top - 6 - h >= m;
-    G.pop.style.left = Math.round(Math.max(A.barra() + m, Math.min(G.o.izq ? r.left : r.right - w, vw - m - w))) + 'px';
+    const r = n.getBoundingClientRect(), iz = ((G.o.borde && G.o.borde()) || n).getBoundingClientRect().left, w = G.pop.offsetWidth, h = G.pop.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8, sobre = r.bottom + 6 + h > vh - m && r.top - 6 - h >= m;
+    G.pop.style.left = Math.round(Math.max(A.barra() + m, Math.min(G.o.izq ? iz : r.right - w, vw - m - w))) + 'px';
     G.pop.style.top = Math.round(sobre ? r.top - 6 - h : r.bottom + 6) + 'px'; G.pop.classList.toggle('arriba', sobre);
   }
   const elige = v => { if (!G || v == null || v === G.v) return; G.v = v; G.o.alMover(v); };
@@ -498,7 +498,7 @@
     let c = null, l = lee();
     const marca = () => { if (!c) return; const m = o.marcas(); [...c.el.children].forEach((f, i) => { const x = l[i], si = m.length ? m.includes(x.v) : !i, em = f.querySelector('em'); f.classList.toggle('on', si); f.setAttribute('aria-selected', String(si)); if (x.n != null) { em.textContent = x.n; f.setAttribute('aria-label', `${x.txt}, ${x.n}`); } }); };
     c = RC.columna({ nombre: o.nombre, opciones: l, valor: l[0] && l[0].v, alMover: marca, quieto: () => P().pocoMov() });
-    c.el.classList.add('pt-rv'); c.el.setAttribute('aria-multiselectable', 'true');
+    c.el.classList.add('pt-rv'); c.el.setAttribute('aria-multiselectable', String(!o.una)); if (o.una) c.el.classList.add('una');
     const poner = () => { const n = lee(), igual = n.length === l.length && n.every((x, i) => x.v === l[i].v && x.txt === l[i].txt); l = n; if (!igual) c.poner(l, c.visto()); marca(); };
     const toca = i => { if (l[i]) { o.alTocar(l[i].v); poner(); } };
     c.el.addEventListener('click', e => { if (e.detail > 1) e.stopImmediatePropagation(); }, true);
@@ -509,7 +509,48 @@
       else if (k === 'Enter' || k === ' ') { if (!e.repeat) { const v = c.valor(); toca(l.findIndex(x => x.v === v)); } } else return false;
       return true;
     };
-    return { el: c.el, armar: () => { c.colocar(l[0] && l[0].v); marca(); }, poner, tecla, medir: c.medir };
+    return { el: c.el, armar: () => { c.colocar((l.find(x => o.marcas().includes(x.v)) || l[0] || {}).v); marca(); }, poner, tecla, medir: c.medir };
+  }
+
+  // ---------- el filtro de Clientes (D-950) ----------
+  // Cinco ruedas: qué marca cada una y qué cumple cada cliente lo dice personal.js (cliTodos, pasaCF). La cifra de una opción es cuántos saldrían con
+  // solo ella en su rueda y las demás como están
+  const botonCli = () => enPag('[data-pp="pt-cfil"]');
+  function cliFiltroAbrir() {
+    const p = P(), E = I().estado, W = {}; let T = [], caja = null;
+    const lee = () => { T = p.cliTodos(p.calcular(p.D)); }, cuantos = f => T.filter(x => p.pasaCF(x, { ...p.st.cf, ...f })).length;
+    const mes = () => { const l = [...new Set(T.map(x => x.f.crea).filter(Boolean))]; return l.length > 1 ? 'Sin crear' : 'Sin ' + (l[0] || p.MESL[+I().hoy().slice(5, 7) % 12]); };   // con ciclos distintos, no todos esperan el mismo
+    const RU = [
+      ['t', 'Tipo', () => [['', 'Todos'], ['men', 'Mensuales'], ['esp', 'Esporádicos']]],
+      ['e', 'Estado', () => [['', 'Todos'], ...(E ? E.filtro.map(k => [k, E.plural(k)]) : [])]],
+      ['u', 'Qué necesita', () => [['', 'Todos'], ['hoy', 'Hoy'], ['pronto', 'Pronto'], ['espera', 'Esperando'], ['aldia', 'Al día']]],
+      ['c', 'Que tenga', () => [['', 'Todos'], ['cob', 'Por cobrar'], ['sin', mes()], ['camp', 'Campaña']]],
+      ['o', 'Orden', () => [['', 'Lo que urge'], ['nom', 'Nombre'], ['pes', 'Pestañas']]]
+    ];
+    const pie = () => { caja.querySelector('.pt-fn2').textContent = pl(cuantos({}), 'cliente', 'clientes'); caja.querySelector('.pt-fqu').disabled = !p.cfN(p.st.cf); };
+    abrir({
+      de: 'cli', ancla: botonCli, borde: () => { const s = enPag('.pp-clientes'); return s && s.querySelector('.pp-phr'); }, nombre: 'Filtrar los clientes', clase: 'pt-cfi', izq: true, alCerrar: () => p.pintar(),
+      armar(pop) {
+        caja = pop; lee();
+        pop.innerHTML = `<div class="pt-cfg">${RU.map(([k, t]) => `<div><h3>${t}</h3><div class="pt-frr" data-r="${k}"></div></div>`).join('')}</div><div class="pt-fpi"><button type="button" class="pt-fqu">Quitar filtros</button><span class="pt-fn2" role="status"></span></div>`;
+        for (const [k, t, ops] of RU) {
+          const una = k === 'o', w = W[k] = ruedaVarias({ nombre: t, una, marcas: () => [].concat(p.st.cf[k]).filter(Boolean), alTocar: v => p.cfPon({ [k]: una ? v : mete(p.st.cf[k], v) }), opciones: () => ops().map(([v, x]) => ({ v, t: x, ...(una ? {} : { n: cuantos({ [k]: v ? [v] : [] }) }) })) });
+          if (!w) { pop.innerHTML = '<p class="pt-no">No se ha cargado la lista. Recarga la Mesa.</p>'; caja = null; return null; }
+          pop.querySelector(`[data-r="${k}"]`).append(w.el); w.armar();
+        }
+        pop.querySelector('.pt-fqu').addEventListener('click', () => { sinFiltroCli(); W.t.el.focus({ preventScroll: true }); });
+        pie(); return W.t.el;
+      },
+      poner() { if (!caja) return; lee(); for (const k in W) W[k].poner(); pie(); },
+      tecla: e => { const w = Object.values(W).find(x => x && x.el === D.activeElement); return !!w && w.tecla(e); }
+    });
+    p.pintar();
+  }
+  const sinFiltroCli = () => P().cfPon({ ...P().CF0 });
+  // «Crear enero» no crea nada: copia lo que se le pide a Claude, y lo dice (D-948)
+  async function copiarCrear(t) {
+    try { await navigator.clipboard.writeText(t); } catch (e) { avisa('No se ha podido copiar. Vuelve a intentarlo.', { key: 'pt-ccr' }); return; }
+    avisa(`Copiado: «${t}». Pégaselo a Claude.`, { key: 'pt-ccr', ms: 6000 });
   }
 
   // ---------- el filtro de la ventana de tareas (D-942) ----------
@@ -631,6 +672,9 @@
     else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); }
     else if (k === 'pt-tar') venAbrir('tareas');
     else if (k === 'pt-retr') venAbrir('retr');
+    else if (k === 'pt-cfil') { if (G) cerrar(true); else cliFiltroAbrir(); }
+    else if (k === 'pt-cfqx') { cerrar(false, true); sinFiltroCli(); const b = botonCli(); if (b) b.focus({ preventScroll: true }); }
+    else if (k === 'pt-ccr') copiarCrear(el.dataset.t);
     else if (k === 'pt-avf') { p.st.avf = p.st.avf === el.dataset.v ? '' : el.dataset.v; p.pintar(); }
     else if (k === 'pt-avn') { p.st.avn = !p.st.avn; p.pintar(); }
     else if (k === 'pt-vcer') { if (velo && el.matches('.pt-fon')) velo = false; else venCerrar(true); }   // con un filtro abierto, un clic fuera cierra solo el filtro
@@ -808,6 +852,9 @@
 #mesa .pt-fr{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:8px}#mesa .pt-fr+.pt-fr{margin-top:5px}#mesa .pt-fr h3{margin:0;font-size:13px;font-weight:600;color:var(--ink)}
 #mesa .pt-frr{position:relative}#mesa .pt-frr::before{content:'';position:absolute;left:0;right:0;top:40px;height:34px;border-radius:10px;background:var(--bg-3)}#mesa .pt-frr:has(.rcol:focus-visible)::before{box-shadow:inset 0 0 0 2px var(--focus)}#mesa .pt-frr .pt-ric{background:var(--bg-2)}#mesa .pt-frr[data-r="t"] .pt-ric{width:18px;background:none}#mesa .pt-frr[data-r="t"] .pt-ric svg{width:15px;height:15px}
 #mesa .pt-fno{margin-top:8px;padding:6px 0;border-block:1px solid var(--line)}#mesa .pt-fno button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;margin:0;padding:0;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;text-align:left;color:var(--ink-2);cursor:pointer}#mesa .pt-fno [aria-checked="true"]{font-weight:600;color:var(--ink)}
+/* el de Clientes (D-950): cinco ruedas en fila, y las que quepan si es estrecho */
+#mesa .pt-cfi{width:766px;max-width:calc(100vw - var(--md-barra,0px) - 16px);padding:14px}#mesa .pt-cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}#mesa .pt-cfg h3{margin:0 0 4px;font-size:13.5px;font-weight:600;text-align:center;color:var(--ink)}
+#mesa .pt-cfi .pt-rv.rcol{height:170px;padding:68px 0}#mesa .pt-cfi .pt-rv.rcol>div{gap:6px;padding:0 6px}#mesa .pt-cfi .pt-frr::before{top:68px}#mesa .pt-rv.una .pt-cas{border-radius:50%}#mesa .pt-cfi .pt-fpi{padding-top:10px;border-top:1px solid var(--line)}#mesa .pt-fqu:disabled{color:var(--mute);background:none;cursor:default}
 #mesa .pt-fpi{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:13px;color:var(--mute)}#mesa .pt-fqu{margin:0 0 0 -8px;padding:5px 8px;border:0;border-radius:8px;background:none;font:inherit;font-weight:600;color:var(--acc-ink-p);cursor:pointer}
 #mesa .pt-fqu:hover{background:var(--bg-2)}#mesa .pt-fno button:hover{color:var(--ink)}#mesa :is(.pt-fno button,.pt-fqu):focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 /* «Retrasadas» (D-943) */
@@ -886,7 +933,7 @@
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { html, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G }, ruedaVarias };
+    P().EXT.portada = { html, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias };
     window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar

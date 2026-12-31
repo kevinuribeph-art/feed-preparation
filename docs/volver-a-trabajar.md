@@ -1,7 +1,8 @@
 # Volver a trabajar
 
-Cuatro guiones para cuando algo se rompe: **restaurar una copia de Supabase**, **un Mac nuevo** (o un navegador que perdió sus
-datos), **un proyecto de Supabase nuevo** y **traer archivos desde la copia de Hetzner** (uno borrado, o todo a un Mac nuevo). Son para Kevin con Claude al lado. Cada orden de `tools/web.mjs` contra el real
+Cinco guiones para cuando algo se rompe: **restaurar una copia de Supabase**, **un Mac nuevo** (o un navegador que perdió sus
+datos), **un proyecto de Supabase nuevo** **traer archivos desde la copia de Hetzner** (uno borrado, o todo a un Mac nuevo) y
+**devolver la base de datos desde esa misma caja**. Son para Kevin con Claude al lado. Cada orden de `tools/web.mjs` contra el real
 necesita el OK de Kevin en ese momento. Los tiempos están calculados con un Mac de casa: no son una promesa. Sale de la revisión
 del 16/12/2026 (3.1, 3.6 y 3.9) y de D-705.
 
@@ -9,8 +10,8 @@ Lo que hay que saber antes:
 - La Mesa del Mac abre siempre con lo suyo, aunque no haya servidor (D-255): se puede seguir trabajando mientras se arregla.
 - La copia diaria de Supabase (plan Pro: siete días, sin volver a una hora concreta) es **solo de la base**. Una foto o un vídeo
   borrados de Storage no vuelven con ella. Las fotos se suben otra vez desde el Mac; los vídeos, desde el SSD o desde Edits.
-- Lo que solo vive en el servidor no tiene otra copia: lo que dicen los clientes en su web (aprobaciones, «Pedir cambios»,
-  comentarios), quién leyó qué, la actividad y el historial.
+- Lo que solo vive en el servidor (lo que dicen los clientes en su web, quién leyó qué, la actividad y el historial) tiene una segunda
+  copia, la que hace cada día una máquina de Fly en la caja de Hetzner (D-1015): guion 5. Sin las fotos ni los vídeos.
 - Finanzas y Personal comparte la base: sus gastos vuelven con la copia, pero no las fotos de sus tiques. Su propia copia (Ajustes ›
   «Descargar copia», con contraseña) sí las lleva.
 
@@ -88,6 +89,10 @@ subir» y las notas de `.claude/` sin copia.
 Cuándo: el proyecto real desaparece (cuenta suspendida, proyecto borrado, región caída). El Mac y el iPhone siguen. En total,
 unas 4 horas (media jornada), con la Mesa del Mac usable todo el rato.
 
+Si está la copia de la base (`node tools/copia-fuera.mjs estado --etiqueta=base`), devuélvela **entre los pasos 2 y 3**, con el proyecto
+aún vacío: guion 5. Entonces vuelven también las cuentas, lo de los clientes y Finanzas, y sobran los pasos 10 y 11 y «Restaurar copia»
+del 7; en el 9, antes de abrir la Mesa, la época nueva (guion 1, pasos 3 a 7).
+
 | # | Paso | Quién | Tiempo |
 |---|---|---|---|
 | 1 | Proyecto nuevo en Fráncfort, plan Pro (lo piden los vídeos de 500 MB), y esperar a que arranque | Kevin, en el panel | 10 min |
@@ -107,7 +112,7 @@ unas 4 horas (media jornada), con la Mesa del Mac usable todo el rato.
 Sin probar contra un proyecto nuevo de verdad: que el Mac, con la época nueva, lo marque todo sin versión y lo suba (NS4.8 de
 `tests/nube-simulada.mjs`) y que un segundo aparato no lo tome (NS15.7).
 
-No vuelve lo que solo estaba en el servidor: lo que dijeron los clientes en su web, quién leyó qué, la actividad de 90 días, el
+Sin la copia de la base no vuelve lo que solo estaba en el servidor: lo que dijeron los clientes en su web, quién leyó qué, la actividad de 90 días, el
 historial de 30 días, los avisos ya enviados y lo que contó Zernio. Los vídeos de los reels, solo si se suben otra vez.
 
 ## 4 · Desde la copia de Hetzner
@@ -177,3 +182,29 @@ Si una orden dice que la caja está cerrada y no hay otra copia en marcha: `~/.l
 quita los cierres viejos, nunca una copia.
 
 Sin probar: 4b entero, en un Mac nuevo de verdad.
+
+## 5 · La base de datos, desde la copia de la nube
+
+Cuándo: el proyecto de Supabase ya no está, o sus propias copias no sirven (para volver a una de sus siete, el guion 1 es más corto). La
+copia la hace cada día una máquina de Fly (D-1015 a D-1017), en otra carpeta de la caja y con otra contraseña, `COPIA_NUBE_CLAVE`, que
+vive en `.env`. **Lleva** la base entera: la Mesa, la web de los clientes, Finanzas y Personal, y las cuentas con su contraseña y su
+código. **No lleva** las fotos ni los vídeos, las funciones, los secretos, los ajustes de entrada, las sesiones abiertas ni las tareas
+programadas: eso lo ponen las órdenes de siempre.
+
+Nunca devuelve nada a un proyecto con algo dentro, ni al real ni al de pruebas: solo a uno nuevo y vacío.
+
+1. **Qué copia hay:** `node tools/copia-fuera.mjs estado --etiqueta=base`, y `comprobar --etiqueta=base` la baja y mira que está entera.
+2. **El proyecto nuevo,** en Fráncfort y sin tocar nada dentro (Kevin, en el panel). En `.env`, `SUPABASE_ENSAYO_REF` (su identificador) y
+   `SUPABASE_ENSAYO_CLAVE` (la contraseña de su base, la que se pone al crearlo).
+3. **Devolverla,** desde Fly, porque el Mac no lleva las herramientas de Postgres: Kevin entra con `fly auth login` en la Terminal y
+   después `node tools/copia-fuera.mjs maquina volver real` dice lo que haría; con `--si`, lo lanza. Es una máquina de un solo uso.
+   `fly logs -a <aplicación> --no-tail` enseña cómo acaba: tiene que decir `"igual": true`, que es que ha vuelto a leer la base nueva
+   entera y coincide cosa a cosa y fila a fila con la copia. Si algo no entra, no se queda nada a medias: se puede repetir.
+4. **Lo que la copia no lleva,** con las claves del proyecto nuevo ya en `.env` (guion 3, paso 2) y en este orden: guion 3, pasos 3 a 5, y la
+   época nueva de la Mesa y de Finanzas antes de abrir nada (guion 1, pasos 3 y 4).
+5. **Seguir** por el guion 3 desde el paso 8. En el Mac, lo más nuevo que la copia va a «Quedó sin subir» (guion 1, pasos 5 a 7), y las fotos se
+   suben otra vez con `MESA.nube.subirTodo()`.
+6. **La copia de cada día** apunta al proyecto que ya no está: `node tools/web.mjs copia-rol real --si` y `node tools/copia-fuera.mjs maquina
+   poner real --si`. Al acabar, `fly auth logout`.
+
+Se pierde, como mucho, lo del último día que solo estaba en el servidor.

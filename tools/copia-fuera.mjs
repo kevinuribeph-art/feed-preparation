@@ -20,6 +20,7 @@
 //                                                  cuándo es la de cada carpeta y las tres últimas copias, o todas (solo lee). Sale con 1 si
 //                                                  la tarea está puesta y hace más de dos días de la última buena
 //   node tools/copia-fuera.mjs iniciar --si        crea el repositorio cifrado (una sola vez); con --etiqueta=base, el de la nube
+//                                                  (y su contraseña, COPIA_NUBE_CLAVE, en .env si aún no está)
 //   node tools/copia-fuera.mjs copiar [--si]       sin --si, lo que copiaría (restic --dry-run); con --si, la copia. Una ruta que
 //                                                  no está se dice y se copia lo demás: el SSD sin conectar (/Volumes) es normal;
 //                                                  cualquier otra cuenta como fallo. Un archivo que no se pudo leer, también (lo
@@ -55,7 +56,8 @@ import { accessSync, appendFileSync, constants, createReadStream, existsSync, ls
 import { homedir, userInfo } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { clave, proyecto, sqlDe } from './web.mjs';
+import { randomBytes } from 'node:crypto';
+import { clave, guardarEnv, proyecto, sqlDe } from './web.mjs';
 import { VOLCADO, copiarBase, volverBase } from './copia-base.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -308,9 +310,13 @@ export const ORDENES = {
   iniciar(...op) {
     soloOpciones(op, ['--si', '--etiqueta=']);
     if (!op.includes('--si')) throw new Fallo('crear el repositorio, solo con --si (y una sola vez)');
-    const cfg = configuracion(etiquetaDe(op)), e = entorno(cfg), r = correr(e, ['init']);
+    const cfg = configuracion(etiquetaDe(op));
+    // La del repositorio de la nube no la escribe nadie a mano: se crea aquí una vez, en .env, que va en la copia de este Mac
+    const nueva = cfg.secreto === 'COPIA_NUBE_CLAVE' && !clave(cfg.secreto);
+    if (nueva) guardarEnv({ [cfg.secreto]: randomBytes(32).toString('base64url') });
+    const e = entorno(cfg), r = correr(e, ['init']);
     if (r.code !== 0) throw new Fallo('restic init: ' + motivo(r));
-    return { repositorio: 'creado y cifrado', dice: ultimas(r.dice) };
+    return { repositorio: 'creado y cifrado', ...(nueva ? { clave: `nueva, en .env (${cfg.secreto}), no se enseña` } : {}), dice: ultimas(r.dice) };
   },
   copiar(...op) {
     soloOpciones(op, ['--si', '--etiqueta=']);

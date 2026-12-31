@@ -830,6 +830,13 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1005 · 31/12 · Lo que cambia solo nunca pregunta: de una hora gana la más nueva; los nombres numerados, el orden por fecha del feed y lo que sale de un diseño, el último que llega
 - D-1006 · 31/12 · Qué va entero y qué campo a campo: el estado, el caption, un encuadre, las fotos con sus diapositivas y su diseño, el dinero de un cobro y cuándo es una tarea, enteros; lo demás, campo a campo
 - D-1007 · 31/12 · Las listas, por id: cada elemento entra, sale y se mueve por su lado; dos que entran en el mismo sitio quedan por orden de id; lo movido no acaba en dos sitios; una carpeta dentro de una borrada vuelve a la raíz
+- D-1012 · 01/01/2027 · Las copias se apuntan en el servidor: `mesa.copias` guarda la última buena de cada origen (`mac`, `base`, `nube`), con su id y su tamaño
+- D-1013 · 01/01/2027 · La guardia manda un correo al día si un origen lleva más de 3 días sin copia buena; uno que nunca se apuntó no cuenta
+- D-1014 · 01/01/2027 · La base se copia con un usuario propio, `copia_nube`: lee todo, no escribe y solo puede apuntar su copia (`web.mjs copia-rol`)
+- D-1015 · 01/01/2027 · La copia de la base (`copia-fuera.mjs base`): el volcado va derecho al repositorio cifrado, sin tocar el disco, y no es buena hasta releerlo entero
+- D-1016 · 01/01/2027 · Lo de la nube va a otro repositorio de la misma caja, con otra contraseña y una llave que solo añade
+- D-1017 · 01/01/2027 · Quien copia la base es una máquina de Fly.io en su propia aplicación (`fly-copia/`): una vez al día, sin puertos, y se apaga
+- D-1018 · 01/01/2027 · Devolver la base (`volver-base`): solo a un proyecto nuevo y vacío, en una sola transacción, y comparada fila a fila con la copia
 
 ## Sustituidas
 

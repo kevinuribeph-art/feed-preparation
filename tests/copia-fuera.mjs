@@ -31,7 +31,7 @@ guion('restic', `
 const fs = require('fs'), path = require('path');
 const crudo = process.argv.slice(2), LOG = ${JSON.stringify(LOG)}, RAIZ = ${JSON.stringify(RAIZ)};
 const de = p => { const x = crudo.filter((a, i) => crudo[i - 1] === p); return x.length ? x[x.length - 1] : null; };
-fs.appendFileSync(LOG, JSON.stringify({ que: 'restic', args: crudo, entrada: crudo.includes('--stdin') ? fs.readFileSync(0, 'utf8') : undefined, clave: process.env.RESTIC_PASSWORD === (process.env.RESTIC_REPOSITORY === ${JSON.stringify(REPO_NUBE)} ? ${JSON.stringify(CLAVE_NUBE)} : ${JSON.stringify(CLAVE)}), repo: process.env.RESTIC_REPOSITORY }) + '\\n');
+fs.appendFileSync(LOG, JSON.stringify({ que: 'restic', args: crudo, entrada: crudo.includes('--stdin') ? fs.readFileSync(0, 'utf8') : undefined, clave: process.env.CLAVE_LIBRE ? /^[\\w-]{43}$/.test(process.env.RESTIC_PASSWORD) : process.env.RESTIC_PASSWORD === (process.env.RESTIC_REPOSITORY === ${JSON.stringify(REPO_NUBE)} ? ${JSON.stringify(CLAVE_NUBE)} : ${JSON.stringify(CLAVE)}), repo: process.env.RESTIC_REPOSITORY }) + '\\n');
 const a = crudo.filter((x, i) => x !== '-o' && crudo[i - 1] !== '-o');
 const w = s => process.stdout.write(s), mal = (c, m) => { process.stderr.write(JSON.stringify({ message_type: 'exit_error', code: c, message: m }) + '\\n'); process.exit(c); };
 const copias = JSON.parse(fs.readFileSync(${JSON.stringify(COPIAS)}, 'utf8'));
@@ -336,6 +336,10 @@ try {
   cfg({ nube: { repositorio: REPO } }); r = correr(['comprobar', '--etiqueta=base']); ok(r.code === 1 && /tiene que ser otra carpeta/.test(r.out), 'CF86 ni puede ser el mismo', r.out);
   cfg({ nube: { repositorio: 'rclone:caja', programa: 'ssh -i /x; rm nadie@caja' } }); r = correr(['comprobar', '--etiqueta=base']); ok(r.code === 1 && /una orden de ssh/.test(r.out), 'CF86 el programa de la nube, solo un ssh', r.out);
   cfg(); r = correr(['estado', '--etiqueta=base'], { COPIA_NUBE_CLAVE: '' }, SUELTO); ok(/falta COPIA_NUBE_CLAVE/.test(r.out), 'CF87 sin la clave de la nube, lo dice y no prueba con la otra', r.out);
+  const ENV_S = join(DIR, 'suelto', '.env'); writeFileSync(ENV_S, 'OTRA=1\n'); r = correr(['iniciar', '--si', '--etiqueta=base'], { COPIA_NUBE_CLAVE: '', CLAVE_LIBRE: '1' }, SUELTO); const env1 = readFileSync(ENV_S, 'utf8');
+  ok(r.code === 0 && /^OTRA=1\nCOPIA_NUBE_CLAVE=[A-Za-z0-9_-]{43}\n$/.test(env1) && !r.out.includes(env1.split('COPIA_NUBE_CLAVE=')[1].trim()), 'CF91 iniciar el de la nube: crea su contraseña en .env una vez, y no la enseña', r.out);
+  correr(['iniciar', '--si', '--etiqueta=base'], { COPIA_NUBE_CLAVE: '', CLAVE_LIBRE: '1' }, SUELTO); ok(readFileSync(ENV_S, 'utf8') === env1, 'CF91 otra vez: usa la que hay');
+  writeFileSync(ENV_S, 'OTRA=1\n'); r = correr(['iniciar', '--si'], { COPIA_CLAVE: '' }, SUELTO); ok(r.code === 1 && /COPIA_CLAVE/.test(r.out) && readFileSync(ENV_S, 'utf8') === 'OTRA=1\n', 'CF91 la del Mac no se inventa: esa la pone Kevin', r.out); rmSync(ENV_S);
   // La API de gestión, inventada: apunta lo que se le pide y contesta (o se cae)
   const PEDIDO = join(DIR, 'pedido.jsonl'), RED = 'data:text/javascript,' + encodeURIComponent(`import { appendFileSync } from 'node:fs';
 globalThis.fetch = async (u, o) => { appendFileSync(${JSON.stringify(PEDIDO)}, JSON.stringify({ u: String(u), b: JSON.parse(o.body) }) + '\\n'); if (process.env.API_CAE) throw new Error('fetch failed');

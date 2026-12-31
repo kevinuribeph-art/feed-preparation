@@ -1265,7 +1265,7 @@
       await M.cobros.cargar([{ id: 'iv4-f', cliente: CLIENTE, periodo: '2026-11', importe: 1210, base: 1000, iva: 21, emitida: '2026-11-05', vence: '2026-11-25' }]);
       const t = CB().urgente(CLIENTE); ok(t && t.r.id === 'iv4-f', 'la urgente');
       M.personal.abrir(); const lin = await hasta(() => q(`.clf-c[data-c="${CLIENTE}"]`), 3000, 'la línea de cobro');
-      ok(/Pendiente · vence el 25 nov · 1000 € \+ 210 € IVA/.test(lin.title) && /^1\.210\s€ ?vence el 25\snov$/.test(lin.textContent.trim()), 'la línea: ' + lin.textContent + ' | ' + lin.title);
+      ok(/Pendiente · vence el 25 nov · 1000 € \+ 210 € IVA/.test(lin.title) && /^1\.210\s€\s?vence\sel\s25\snov$/.test(lin.textContent.trim()), 'la línea: ' + lin.textContent + ' | ' + lin.title);
       M.personal.cerrar();
     } finally { relojVuelve(); await vistaCliente(false); if (M.controles) M.controles.cerrar(); M._in.closeDetail(); }
   });

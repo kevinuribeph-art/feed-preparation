@@ -1260,12 +1260,12 @@
       // la página personal: la fecha antes del importe; sin fecha, sin un separador de más
       relojEn('2026-11-02T10:00:00+01:00'); M.personal.abrir();
       const l0 = await hasta(() => q(`.clf-c[data-c="${CLIENTE}"]`), 3000, 'la línea sin emitir');
-      ok(/Factura sin emitir · 1000 € \+ 210 € IVA/.test(l0.textContent) && !/· +·/.test(l0.textContent), 'la línea sin emitir: ' + l0.textContent);
+      ok(/Factura sin emitir · 1000 € \+ 210 € IVA/.test(l0.title) && !/· +·/.test(l0.title) && l0.getAttribute('aria-label').endsWith(l0.title), 'la línea sin emitir, entera: ' + l0.title); ok(/^1\.210\s€ ?sin emitir$/.test(l0.textContent.trim()), 'la línea sin emitir, a la vista: ' + l0.textContent);   // desde D-946, el importe entero y qué pasa con él
       M.personal.cerrar(); relojEn('2026-11-20T10:00:00+01:00');
       await M.cobros.cargar([{ id: 'iv4-f', cliente: CLIENTE, periodo: '2026-11', importe: 1210, base: 1000, iva: 21, emitida: '2026-11-05', vence: '2026-11-25' }]);
       const t = CB().urgente(CLIENTE); ok(t && t.r.id === 'iv4-f', 'la urgente');
       M.personal.abrir(); const lin = await hasta(() => q(`.clf-c[data-c="${CLIENTE}"]`), 3000, 'la línea de cobro');
-      ok(/Pendiente · vence el 25 nov · 1000 € \+ 210 € IVA/.test(lin.textContent) && /vence el 25 nov/.test(lin.title), 'la línea: ' + lin.textContent + ' | ' + lin.title);
+      ok(/Pendiente · vence el 25 nov · 1000 € \+ 210 € IVA/.test(lin.title) && /^1\.210\s€ ?vence el 25\snov$/.test(lin.textContent.trim()), 'la línea: ' + lin.textContent + ' | ' + lin.title);
       M.personal.cerrar();
     } finally { relojVuelve(); await vistaCliente(false); if (M.controles) M.controles.cerrar(); M._in.closeDetail(); }
   });

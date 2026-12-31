@@ -1062,7 +1062,7 @@
       igual([L.k, L.id], ['tarde', 'xf8c1'], 'la línea de una retrasada');
       ok(/^Retrasada 5 días · /.test(L.txt), 'su texto: ' + L.txt);
       await M.personal.render(); const b = await hasta(() => q(`.clf-c[data-c="${CLIENTE}"]`), 3000, 'la línea en el Mac');
-      igual(b.querySelector('span').textContent, L.txt, 'la del Mac no es la del núcleo');
+      igual([b.title, b.getAttribute('aria-label').endsWith(L.txt), b.textContent.replace(/\s+/g, ' ').trim()], [L.txt, true, '605 € retrasada 5 días'], 'la del Mac no es la del núcleo');   // desde D-946: a la vista, el importe entero y qué pasa; al pasar, con su IVA
       ok(b.classList.contains('tarde'), 'la del Mac sin su clase');
       await M._in.cob.parche('xf8c1', { vence: '2027-01-20' }); L = M._in.cob.linea(CLIENTE);
       ok(L.k === 'pend' && /vence el 20 ene/.test(L.txt), 'la pendiente: ' + json(L));

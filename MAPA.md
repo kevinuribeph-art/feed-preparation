@@ -199,7 +199,20 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
 - **Un clic:** `data-pp` con prefijo `pt-` va a `portada.js`. Cada uno nuevo, con su línea en la tabla de `solomira.js` (`ver` o `cambiar`).
 - **Marcar una factura cobrada:** `_p.cobrar(id)`, una sola para todas las pantallas del inicio (D-911).
 
-## Finanzas dentro (D-816 a D-822, D-826, D-827, D-912, D-976 a D-980)
+## El buscador (D-982 a D-988)
+- **`buscador.js`** (async, detrás de `portada.js`; solo en `index.html`): ⌘K y la lupa de la barra. Se registra en `MESA.personal._p.EXT.buscador` =
+  `{ abrir({foco}), cerrar({ya}), abierto() }` (`abrir` dice si se ha abierto) y llama a `MESA._in.finanzas.digo()`, que suma `buscar` a lo que la Mesa sabe.
+- **Las filas:** `filasDe(R, pide)` saca de la lectura del inicio una lista plana, `{ k (tipo), u (clave), t, s, m, g (grupo), o (orden), x (lo que también casa), r (marcar), ab (abrir) }`;
+  las claves, `cli:`, `pub:`, `hs:cliente|día`, `tk:`, `fac:`, `cam:` y `ent:campaña|entregable`. Un tipo nuevo: su entrada en `TIPOS` y sus filas ahí. Las cuentas, sin `document`, en
+  `MESA.buscador._r` (`llano`, `busca`, `grupos`, `reciente`, `tres`); lo que hay a la vista, `MESA.buscador.filas()`.
+- **La lectura:** `alMomento()` (lo que ya hay, con el mes abierto en su sitio) y `leer()` (todo). Desde un tablero, primero una y luego la otra. No toca `p.D`, la lectura de la página.
+- **Lo que hace:** `HACER` (`hac:…`), `crearTarea(texto)` (por el campo de «Tu día») y `haz(fila)` (marcar). `donde()` dice si se puede abrir encima de lo que haya; una ventana nueva que tape algo
+  a medias tiene que salir ahí.
+- **Lo que guarda:** `localStorage` `mesa-buscador`, seis claves de lo abierto desde aquí. Nada de lo que se escribe (D-987).
+- Su capa, `.bu`, va dentro de `#mesa`, por encima de todo y también de la barra (`#mesa.bu-on`); sus teclas, por `MESA._in.teclaEncima`, detrás de las del menú del +. Cada `data-bu` nuevo, con su línea
+  en `solomira.js`.
+
+## Finanzas dentro (D-816 a D-822, D-826, D-827, D-912, D-976 a D-982)
 - **`finanzas.js`** (async; nunca en `movil.html`): el marco `#fin-marco`, debajo de `#mesa`, con
   `https://personal.uribevisuals.studio/?dentro=1`. Empieza con `mesa-abierta` (lo lanza `arranque.js`, que deja `window.MESA_ABIERTA`) y
   pregunta a `MESA.web.dueno()` (`true`, `false` o `null`, que es «aún no se sabe»). Su estilo va en `#mesa-fin-css`; en `<html>` pone `fin-barra`
@@ -214,8 +227,9 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   | Finanzas | `{fp: 1, que: 'nombre', texto, y}` | el nombre del icono bajo el ratón, con la barra plegada; vacío, fuera |
   | Finanzas | `{fp: 1, que: 'sin-subir', hay}` | le queda algo sin subir (la Mesa pregunta antes de cerrarse) |
   | la Mesa | `{mesa: 1, que: 'delante', quien}` | a cada `lista`, y cuando es ella la que cambia quién va delante |
-  | la Mesa | `{mesa: 1, que: 'sabe', cosas: ['mas']}` | tras cada `lista`: qué se le puede pedir a la Mesa (D-912, D-976); vacío si portada.js no ha llegado, y otra vez cuando llega |
+  | la Mesa | `{mesa: 1, que: 'sabe', cosas: ['mas', 'buscar']}` | tras cada `lista`: qué se le puede pedir a la Mesa (D-912, D-976, D-982); `mas`, si portada.js ha llegado, y `buscar`, si buscador.js; y otra vez cuando llega cada uno |
   | Finanzas | `{fp: 1, que: 'mas', x, y, lado}` | han pulsado su + con la Mesa delante: dónde está su dibujo y cuánto mide, en px de la ventana. Una sola vez |
+  | Finanzas | `{fp: 1, que: 'buscar'}` | han pulsado su lupa con la Mesa delante. Una sola vez |
   | Finanzas | `{fp: 1, que: 'sabe', cosas: ['ingresos', 'nuevo']}` | qué se le puede pedir a ella. Lo que no esté en la lista, o que no lo diga, es que no |
   | la Mesa | `{mesa: 1, que: 'ir', parte: 'ingresos'}` | que se ponga delante en esa parte; solo si dijo que sabe y su barra está puesta |
   | la Mesa | `{mesa: 1, que: 'nuevo', cosa}` | que se ponga delante con esa hoja abierta: `cobro`, `gasto`, `ingreso` o `traspaso`; solo si dijo que sabe `nuevo` |

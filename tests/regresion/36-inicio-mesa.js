@@ -827,7 +827,7 @@
   const im7Lee = (id = CLIENTE) => { const f = im7F(id), u = f.querySelector('.clf-u'), c = f.querySelector('.clf-c'); return { u: [u.className.replace('clf-u', '').trim(), im1SinNb(u)], dias: im7Dias(f), s: im7T(f, '.clf-s'), m: [...f.querySelectorAll('.clf-i, .clf-r')].map(im1SinNb), cr: im7T(f, '.clf-cr'), c: c ? [c.tagName, c.className.replace('clf-c', '').trim(), im1SinNb(c)] : null }; };
   const im7Cero = () => { for (const [s, k] of [[W.sessionStorage, 'mesa-pp-cfil'], [W.localStorage, 'mesa-pp-clifila']]) s.removeItem(k); const p = im7P(); p.EXT.portada.cerrar(); p.st.cf = { ...p.CF0 }; p.st.fila = 1; };
   const IM7_CON = fn => IM1_CON(async () => { im7Cero(); for (const c of await M.clients()) if (c.id !== CLIENTE && c.id !== CLIENTE2) await M.removeClient(c.id);   // aquí se cuentan los clientes: fuera el que otra prueba se dejó (jye1, de JY13)
-    try { await fn(); } finally { im7Cero(); const f = $('mesa'); f.style.width = f.dataset.im7 || ''; try { await M.estadoCliente(CLIENTE, 'activo'); await M.updateClient(CLIENTE2, { servicio: '', entregasDia: '' }); } catch (e) { /* */ } for (const c of await M.clients()) if (/^jt7/.test(c.id)) await M.removeClient(c.id); await jwFin(); } });
+    try { await fn(); } finally { await im1Mod(); im7Cero(); const f = $('mesa'); f.style.width = f.dataset.im7 || ''; try { await M.estadoCliente(CLIENTE, 'activo'); await M.updateClient(CLIENTE2, { servicio: '', entregasDia: '' }); } catch (e) { /* */ } for (const c of await M.clients()) if (/^jt7/.test(c.id)) await M.removeClient(c.id); await jwFin(); } });
   const im7Ancho = async w => { const f = $('mesa'); f.style.width = w ? w + 'px' : ''; W.dispatchEvent(new W.Event('resize')); await espera(120); await M.personal.render(); };
   const im7Esp = async (id, txt) => cmEsp(id, txt);
 
@@ -953,6 +953,15 @@
       F(CLIENTE).querySelector('button.clf-c').click(); await hasta(() => S('#movil .hoja.on').length, 3000, 'sus cobros'); igual(W.location.hash, '#clientes', 'el cobro abre también el cliente'); W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(500);
       F(CLIENTE).querySelector('.clf-b').click(); await espera(400); igual(decodeURIComponent(W.location.hash), `#mes/${CLIENTE}-${MES}/lista/${MES}`, 'no abre su mes');
     }, { w: 375 });
+  }));
+
+  prueba('JT136', 'Cada texto de Clientes se lee (4,5 a 1) en claro y en oscuro, en el Mac y en el iPhone: los días de cada color, lo que urge, el cobro, los meses y el filtro abierto (D-946, D-947, D-950, D-953)', IM7_CON(async () => {
+    const siete = async () => { await im7Seis(); await tablero([jwP(1, 'Foto', 10), jwP(2, 'Foto', 11), jwP(3, 'Foto', 12)]); await jwPon({ r1: 'programado', r2: 'aprobar' }); await M.sesiones._test.crear({ txt: 'Sesión JT136', clase: 'foto', fecha: '2026-11-14', cliente: CLIENTE }); };
+    const fondo = e => { for (let x = e; x; x = x.parentElement) { const c = W.getComputedStyle(x).backgroundColor; if (rgbDe(c).length && !/, 0\)|transparent/.test(c)) return c; } return 'rgb(255,255,255)'; };
+    const mira = async (raiz, que) => { for (const t of ['light', 'dark']) await jrTema(t, () => { for (const a of W.document.getAnimations()) if (a.transitionProperty) a.finish(); let n = 0; for (const e of W.document.querySelectorAll(raiz)) { if (![...e.childNodes].some(k => k.nodeType === 3 && k.textContent.trim()) || e.getBoundingClientRect().width < 2) continue; n++; const c = contraste(W.getComputedStyle(e).color, fondo(e)); ok(c >= 4.5, `${que}, ${t}: «${im1SinNb(e)}» (${e.className || e.tagName}, ${e.parentElement.className}) ${c.toFixed(2)}`); } ok(n > 20, que + ': no miró nada'); }); };
+    await siete(); await im1Abre(); for (const n of [1, 2]) { im7P().st.fila = n; im7Cf({ t: [], e: [] }); await M.personal.render(); await mira('.pp-clientes *', 'Mac, de ' + n); } await im7Filtro(); await mira('.pt-cfi :is(h3, .pt-fqu, .pt-fn2), .pp-clientes *', 'el filtro'); im7P().EXT.portada.cerrar(); im7Cf({}); paginaCerrada();
+    W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
+    await enMovilPagina(async () => { W.MESA._test.reloj(Date.parse(IM1_HOY)); (await hasta(() => W.document.querySelector('#movil .tab[data-ir="clientes"]'), 6000, 'Clientes')).click(); await hasta(() => W.document.querySelector('#movil .cli.clf .clf-d'), 6000, 'las tarjetas'); await espera(200); await mira('#movil .clis *', 'iPhone'); });
   }));
   // ---- /inicio-mesa · lote 7 ----
 

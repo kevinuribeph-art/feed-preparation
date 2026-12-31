@@ -3184,7 +3184,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .clf .pp-ava{width:40px;height:40px}
 #mesa .clf-b:focus-visible{outline:none}#mesa .clf:has(.clf-b:focus-visible){outline:2px solid var(--focus);outline-offset:-2px;border-radius:var(--r-md)}
 #mesa button.clf-c{cursor:pointer}#mesa button.clf-c:hover span,#mesa .clf-cr:hover{text-decoration:underline;text-underline-offset:3px}#mesa :is(button.clf-c,.clf-cr):active{opacity:.7}#mesa :is(button.clf-c,.clf-cr):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
-#mesa .clf-f i{font-style:normal}#mesa .clf-cab{display:none}
+#mesa .clf-f i{font-style:normal}#mesa .pt-bf.clf-f.act{color:var(--acc-ink-p)}#mesa .clf-cab{display:none}
 #mesa .clf-cs{border-top:1px solid var(--line)}
 @container (min-width:652px){#mesa .pp-clientes:not(.una) .clf-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (min-width:640px){

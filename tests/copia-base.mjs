@@ -9,7 +9,7 @@
 //                                             comparación. PG_ORIGEN y PG_VACIO, sus puertos; PG_CLAVE, la de su `postgres`.
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,8 +28,14 @@ let n = 0, fallos = 0; const TODO = [];
 const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else { fallos++; console.log('  FALLO ' + txt + (extra ? ' · ' + String(extra).slice(0, 900) : '')); } };
 const CFG = join(DIR, 'copia.json'), REPO = join(DIR, 'caja');
 const claves = { COPIA_NUBE_CLAVE: K.nube, COPIA_BASE_PRUEBAS_CLAVE: K.pruebas, COPIA_BASE_REAL_CLAVE: K.real, SUPABASE_ENSAYO_CLAVE: K.ensayo, ...REF };
+// Las órdenes se lanzan desde una copia sin ningún .env por encima (si no, lo que aquí falta saldría del de verdad), con su propio git
+const SUELTO = CON ? GUION : join(DIR, 'suelto', 'tools', 'copia-fuera.mjs');
+if (!CON) {
+  for (const f of [...LLEVA, 'tools/copia-maquina.mjs']) { mkdirSync(join(DIR, 'suelto', dirname(f)), { recursive: true }); copyFileSync(join(RAIZ, f), join(DIR, 'suelto', f)); }
+  for (const a of [['init', '-q'], ['add', '.'], ['-c', 'user.name=prueba', '-c', 'user.email=p@prueba.test', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'prueba']]) if (spawnSync('git', ['-C', join(DIR, 'suelto'), ...a]).status !== 0) throw new Error('git ' + a[0]);
+}
 const lanza = (args, env) => {
-  const r = spawnSync(process.execPath, [GUION, ...args], { encoding: 'utf8', env: { ...process.env, HOME: DIR, COPIA_ARCHIVO: CFG, ...claves, ...env } });
+  const r = spawnSync(process.execPath, [SUELTO, ...args], { encoding: 'utf8', env: { ...process.env, COPIA_CERTIFICADO: '', HOME: DIR, COPIA_ARCHIVO: CFG, ...claves, ...env } });
   let j = null; try { j = JSON.parse(r.stdout); } catch { j = null; }
   TODO.push(r.stdout, r.stderr);
   return { code: r.status, out: (r.stdout || '') + (r.stderr || ''), j };
@@ -87,9 +93,10 @@ async function inventado() {
   const BIN = join(DIR, 'bin'), LOG = join(DIR, 'llamadas.jsonl'), TMP = join(DIR, 'tmp'); mkdirSync(BIN); mkdirSync(TMP); mkdirSync(REPO); writeFileSync(join(REPO, 'indice.json'), '[]');
   writeFileSync(CFG, JSON.stringify({ repositorio: 'sftp:nadie@caja-pruebas.test:mac', rutas: ['/x'], llave: '/x/llave', nube: { repositorio: 'sftp:nadie@caja-pruebas.test:nube' } }));
   const guion = (nombre, txt) => { writeFileSync(join(BIN, nombre), `#!${process.execPath}\nconst fs = require('fs'), a = process.argv.slice(2), LOG = ${JSON.stringify(LOG)}, R = ${JSON.stringify(REPO)}, E = process.env;
-const apunta = x => fs.appendFileSync(LOG, JSON.stringify({ que: '${nombre}', args: a, tmp: fs.readdirSync(${JSON.stringify(TMP)}), clave: E.RESTIC_PASSWORD === ${JSON.stringify(K.nube)}, repo: E.RESTIC_REPOSITORY, pg: [E.PGHOST, E.PGPORT, E.PGUSER, E.PGSSLMODE, ${JSON.stringify([K.pruebas, K.real, K.ensayo])}.indexOf(E.PGPASSWORD)].join(' '), ...x }) + '\\n');
+const crudo = a.slice(), apunta = x => fs.appendFileSync(LOG, JSON.stringify({ que: '${nombre}', args: crudo, tmp: fs.readdirSync(${JSON.stringify(TMP)}), clave: E.RESTIC_PASSWORD === ${JSON.stringify(K.nube)}, repo: E.RESTIC_REPOSITORY, pg: [E.PGHOST, E.PGPORT, E.PGUSER, E.PGSSLMODE, ${JSON.stringify([K.pruebas, K.real, K.ensayo])}.indexOf(E.PGPASSWORD)].join(' '), ...x }) + '\\n');
 ${txt}`); chmodSync(join(BIN, nombre), 0o755); };
-  guion('restic', `const cp = require('child_process'), idx = JSON.parse(fs.readFileSync(R + '/indice.json')), etiquetas = a.filter((x, i) => a[i - 1] === '--tag');
+  guion('restic', `for (let i = 1; i < a.length;) { if (a[i] === '--') break; if (a[i] === '-o') a.splice(i, 2); else i++; }
+const cp = require('child_process'), idx = JSON.parse(fs.readFileSync(R + '/indice.json')), etiquetas = a.filter((x, i) => a[i - 1] === '--tag');
 const mal = m => { process.stderr.write(JSON.stringify({ message_type: 'exit_error', code: 1, message: m }) + '\\n'); process.exit(1); };
 const guarda = b => { const id = (idx.length + 1).toString(16).padStart(8, 'a') + 'c'.repeat(56); fs.writeFileSync(R + '/' + id, b); idx.push({ id, short_id: id.slice(0, 8), time: new Date(Date.now() + idx.length * 1000).toISOString(), tags: etiquetas, paths: ['/x'], f: a[a.indexOf('--stdin-filename') + 1] }); fs.writeFileSync(R + '/indice.json', JSON.stringify(idx)); process.stdout.write(JSON.stringify({ message_type: 'summary', snapshot_id: id, data_added_packed: 100 }) + '\\n'); };
 if (a[0] === 'backup' && a.includes('--stdin-from-command')) { apunta(); const c = a.slice(a.indexOf('--') + 1), r = cp.spawnSync(c[0], c.slice(1), { maxBuffer: 1e8 }); if (r.status !== 0) { process.stderr.write('subprocess pg_dump: ' + r.stderr + '\\n'); mal('command failed: exit status 1'); } guarda(E.CORTA ? r.stdout.subarray(0, r.stdout.length - 60) : r.stdout); }
@@ -144,7 +151,7 @@ if (t.includes('copia_apuntar')) process.stdout.write(E.NO_APUNTA ? '{"ok": fals
   r = va(['base', 'pruebas', '--si'], { A_LA: '3' }); ok(r.code === 0 && r.j.apuntada === 'sí' && apuntadas().length === 3 && L('pg_dump').length === 1, 'CB18 si apuntar falla dos veces y a la tercera va: bien, con un solo volcado', r.out); medida();
 
   // Desde el Mac, sin herramientas de Postgres
-  r = va(['estado', '--etiqueta=base-pruebas']); ok(r.code === 0 && r.j.archivo === 'el repositorio de la nube' && /^2027|^20/.test(r.j.ultima_buena) && r.j.copias.some(x => / A MEDIAS/.test(x)), 'CB20 estado --etiqueta: las de la nube, y las que salieron a medias', r.out);
+  r = va(['estado', '--etiqueta=base-pruebas', '--todas']); ok(r.code === 0 && r.j.archivo === 'el repositorio de la nube' && /^2027|^20/.test(r.j.ultima_buena) && r.j.copias.some(x => / A MEDIAS/.test(x)), 'CB20 estado --etiqueta: las de la nube, y las que salieron a medias', r.out);
   r = va(['comprobar', '--etiqueta=base-pruebas']); ok(r.code === 0 && r.j.archivos[0].igual === true && !L('pg_restore').length, 'CB21 comprobar --etiqueta: la baja entera y cuadra con su marca, sin Postgres', r.out);
   const ult = guardadas().filter(x => x.tags.includes('base-pruebas') && guardadas().some(y => y.tags.includes('de-' + x.id))).pop(), f = join(REPO, ult.id), bien = readFileSync(f), roto = Buffer.from(bien); roto[50] ^= 1; writeFileSync(f, roto);
   r = va(['comprobar', '--etiqueta=base-pruebas']); ok(r.code === 1 && r.j.archivos[0].igual === false, 'CB21 con un byte cambiado: lo ve y sale con 1', r.out); writeFileSync(f, bien);
@@ -222,7 +229,7 @@ fs.writeFileSync(F, JSON.stringify(d));`);
     const cj = JSON.parse(readFileSync(join(MEM, 'copia', 'copia.json'), 'utf8')).nube, G = spawnSync('ssh', ['-G', '-F', join(MEM, 'copia', 'ssh'), 'caja'], { encoding: 'utf8' }).stdout;
     ok(!cj.programa.includes('caja-pruebas') && ['hostname caja-pruebas.test', 'user nadie', 'port 23', 'batchmode yes', 'identitiesonly yes', 'stricthostkeychecking true'].every(x => G.includes(x)) && readFileSync(VISTO + '.env', 'utf8').trim() === '0', 'CB61 la dirección va en la configuración de ssh, no en los argumentos, y la llave no queda en el entorno', cj.programa + G.slice(0, 300));
     writeFileSync(CFG, readFileSync(join(MEM, 'copia', 'copia.json'))); r = va(['base', 'pruebas', '--si']); const rs = L('restic').filter(x => x.args[0] !== 'version'); HISTORIA.push(...L());
-    ok(r.code === 0 && rs.length > 3 && rs.every(x => x.args.some(y => /^rclone\.program=ssh -F \S+ caja$/.test(y)) && x.repo === 'rclone:caja'), 'CB61 y con ese archivo, la copia sale, siempre por ese ssh', r.out + JSON.stringify(rs.map(x => x.args)));
+    ok(r.code === 0 && rs.length >= 3 && rs.every(x => x.args.some(y => /^rclone\.program=ssh -F \S+ caja$/.test(y)) && x.repo === 'rclone:caja'), 'CB61 y con ese archivo, la copia sale, siempre por ese ssh', r.out + JSON.stringify(rs.map(x => x.args)));
   }
   {
     const D = readFileSync(join(RAIZ, 'fly-copia', 'Dockerfile'), 'utf8'), lineas = D.split('\n').filter(x => /^[A-Z]+ /.test(x)), git = spawnSync('git', ['-C', RAIZ, 'ls-files', '--', 'fly-copia', ...LLEVA], { encoding: 'utf8' }).stdout.trim().split('\n').sort();

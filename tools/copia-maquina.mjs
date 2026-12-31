@@ -1,6 +1,6 @@
 // La máquina de la copia en Fly.io (D-1017), desde este Mac: node tools/copia-fuera.mjs maquina [ver|poner|volver] …
 // La crea y la pone al día con lo que hay en git (nunca con lo que hay en la carpeta) y le pasa sus secretos por la entrada de `fly`,
-// sin enseñarlos ni ponerlos en un argumento. Necesita la sesión de Fly de Kevin (`fly auth login`, y al acabar `fly auth logout`).
+// sin enseñarlos ni ponerlos en un argumento; `poner` quita los que ya no toquen. Necesita la sesión de Fly de Kevin (`fly auth login`, y al acabar `fly auth logout`).
 // En .claude/copia.json, dentro de «nube»: "app" (la aplicación), "llave" (la llave que solo añade) y "conocidos" (la huella del
 // servidor de la caja, como en known_hosts). La usa solo tools/copia-fuera.mjs.
 import { spawnSync } from 'node:child_process';

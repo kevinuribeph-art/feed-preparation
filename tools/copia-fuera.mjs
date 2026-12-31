@@ -40,7 +40,8 @@
 //                                                  ~/Library/Logs/copia-fuera/ y, si falla, un aviso de macOS
 // La base de datos (D-1015 a D-1018; tools/copia-base.mjs), en la máquina de la copia, con las herramientas de Postgres 17:
 //   node tools/copia-fuera.mjs base <pruebas|real> [--si]   vuelca la base entera (solo lee) derecha a restic, la relee desde la caja,
-//                                                  deja su marca y la apunta en el servidor. Si algo falla, sale con 1 y no la apunta
+//                                                  deja su marca y la apunta en el servidor. Si algo falla, sale con 1 y no la apunta;
+//                                                  con 3, si la copia está bien y solo faltó apuntarla
 //   node tools/copia-fuera.mjs volver-base [--de=real|pruebas] [--copia=<id>] [--si]   devuelve la última copia buena de la base a un
 //                                                  proyecto de Supabase nuevo y vacío (SUPABASE_ENSAYO_REF y SUPABASE_ENSAYO_CLAVE), en una
 //                                                  sola transacción, y compara cosa a cosa y fila a fila. Nunca al real, al de pruebas ni

@@ -89,9 +89,9 @@ subir» y las notas de `.claude/` sin copia.
 Cuándo: el proyecto real desaparece (cuenta suspendida, proyecto borrado, región caída). El Mac y el iPhone siguen. En total,
 unas 4 horas (media jornada), con la Mesa del Mac usable todo el rato.
 
-Si está la copia de la base (`node tools/copia-fuera.mjs estado --etiqueta=base`), devuélvela **entre los pasos 2 y 3**, con el proyecto
-aún vacío: guion 5. Entonces vuelven también las cuentas, lo de los clientes y Finanzas, y sobran los pasos 10 y 11 y «Restaurar copia»
-del 7; en el 9, antes de abrir la Mesa, la época nueva (guion 1, pasos 3 a 7).
+Si está la copia de la base (`node tools/copia-fuera.mjs estado --etiqueta=base`), devuélvela **después del paso 1 y antes del 2**: el
+proyecto tiene que estar aún vacío, y en `.env` tienen que seguir las claves de siempre. Es el guion 5. Entonces vuelven también las
+cuentas, lo de los clientes y Finanzas, y sobran los pasos 6, 10 y 11 y, del 7, `clave real` y «Restaurar copia».
 
 | # | Paso | Quién | Tiempo |
 |---|---|---|---|
@@ -194,17 +194,21 @@ programadas: eso lo ponen las órdenes de siempre.
 Nunca devuelve nada a un proyecto con algo dentro, ni al real ni al de pruebas: solo a uno nuevo y vacío.
 
 1. **Qué copia hay:** `node tools/copia-fuera.mjs estado --etiqueta=base`, y `comprobar --etiqueta=base` la baja y mira que está entera.
-2. **El proyecto nuevo,** en Fráncfort y sin tocar nada dentro (Kevin, en el panel). En `.env`, `SUPABASE_ENSAYO_REF` (su identificador) y
-   `SUPABASE_ENSAYO_CLAVE` (la contraseña de su base, la que se pone al crearlo).
+2. **El proyecto nuevo,** en Fráncfort y sin tocar nada dentro (Kevin, en el panel). Al final de `.env`, `SUPABASE_ENSAYO_REF` (su
+   identificador) y `SUPABASE_ENSAYO_CLAVE` (la contraseña de su base, la que se pone al crearlo). **No cambies aún `SUPABASE_REF`:** es como
+   la orden sabe cuál es el de siempre, y si los dos son el mismo se niega.
 3. **Devolverla,** desde Fly, porque el Mac no lleva las herramientas de Postgres: Kevin entra con `fly auth login` en la Terminal y
    después `node tools/copia-fuera.mjs maquina volver real` dice lo que haría; con `--si`, lo lanza. Es una máquina de un solo uso.
    `fly logs -a <aplicación> --no-tail` enseña cómo acaba: tiene que decir `"igual": true`, que es que ha vuelto a leer la base nueva
-   entera y coincide cosa a cosa y fila a fila con la copia. Si algo no entra, no se queda nada a medias: se puede repetir.
-4. **Lo que la copia no lleva,** con las claves del proyecto nuevo ya en `.env` (guion 3, paso 2) y en este orden: guion 3, pasos 3 a 5, y la
-   época nueva de la Mesa y de Finanzas antes de abrir nada (guion 1, pasos 3 y 4).
-5. **Seguir** por el guion 3 desde el paso 8. En el Mac, lo más nuevo que la copia va a «Quedó sin subir» (guion 1, pasos 5 a 7), y las fotos se
-   suben otra vez con `MESA.nube.subirTodo()`.
+   entera y coincide cosa a cosa y fila a fila con la copia (no mira de quién es cada cosa, ni las extensiones). Si la copia se corta o algo
+   no entra, no se queda nada a medias y se puede repetir. Si dice `"igual": false`, enseña en qué: con Claude, antes de seguir; para
+   repetirla hace falta otro proyecto vacío.
+4. **Lo que la copia no lleva:** guion 3, pasos 2 a 5 (ahora sí, las claves del proyecto nuevo en `.env`). Y la época nueva de la Mesa y de
+   Finanzas antes de abrir nada (guion 1, pasos 3 y 4).
+5. **Seguir** por el guion 3, pasos 7, 8, 9, 12 y 13. En el Mac, lo más nuevo que la copia va a «Quedó sin subir» (guion 1, pasos 5 a 7), y las
+   fotos se suben otra vez con `MESA.nube.subirTodo()`.
 6. **La copia de cada día** apunta al proyecto que ya no está: `node tools/web.mjs copia-rol real --si` y `node tools/copia-fuera.mjs maquina
-   poner real --si`. Al acabar, `fly auth logout`.
+   poner real --si`, que además quita de Fly la contraseña del proyecto nuevo. Quita de `.env` las dos líneas `SUPABASE_ENSAYO_…` y, al acabar,
+   `fly auth logout`.
 
 Se pierde, como mucho, lo del último día que solo estaba en el servidor.

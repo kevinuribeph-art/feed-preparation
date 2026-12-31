@@ -711,7 +711,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const marcaD = (k, d) => !d || k.hecha || k.tipo !== 'tarea' || !(ultDia(k) > k.fecha) || ultDia(k) < hoy ? marcaT(k, hoy) : d === hoy ? 'hoy' : d === addD(hoy, 1) ? 'man' : '';
     // a session of several days goes on: square corners where it continues, by its real days (D-231)
     const sigue = (k, d) => conFin(k) && d && enTramo(k, d) && ultDia(k) > k.fecha ? `${k.fecha < d ? ' sigue-i' : ''}${d < ultDia(k) ? ' sigue-d' : ''}` : '';
-    const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : k.camp ? ' camp' : ''}${sigue(k, celda)}${mkCls(marcaD(k, celda))}" ${suyo(k)}${k.camp ? ` title="${esc(k.txt)} · ${esc(k.de)}"` : ''}>${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${venc(k) && !(celda && enTramo(k, celda)) ? `<i>${esc(rangoT(k) || corto(k.fecha))}</i> ` : ''}${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
+    const ficha = k => `<div class="pp-fi${k.hecha ? ' hecha' : ''}${venc(k) ? ' venc' : ''}${k.tipo === 'sesion' ? ' ses' : k.camp ? ' camp' : ''}${sigue(k, celda)}${mkCls(marcaD(k, celda))}" ${suyo(k)} title="${esc(k.txt)}${k.camp ? ' · ' + esc(k.de) : ''}">${ck(k)}${ses(k)}${mas(k, `<span class="pp-tt" ${ver(k)}>${venc(k) && !(celda && enTramo(k, celda)) ? `<i>${esc(rangoT(k) || corto(k.fecha))}</i> ` : ''}${horaK(k) && (!celda || celda === k.fecha) ? `<em>${esc(horaK(k))}</em> ` : ''}${esc(k.txt)}</span>`)}${k.tipo === 'sesion' ? '' : fotos(k, 'mini')}${av(k)}</div>`;
     // something of several days, one bar over its days (D-632): in Semana its checkbox at its start (marking it closes it whole),
     // its clapperboard, its time on its first day, its name once and its client's initials; in Mes the chip of a day, no checkbox.
     // The piece of the next week (or of the next row of four, at 720 px) repeats its name; its checkbox goes on the first piece seen
@@ -794,7 +794,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     }
     if (ven) {   // «Sin fecha», always there: what is dragged out of it and into it (D-940). The notes, last (D-761)
       const sv = CV.sin.filter(k => pasaV(k)), nv = CV.nota.filter(k => pasaV(k)), n = sv.filter(k => !k.hecha).length + nv.length;
-      const fichaN = x => `<div class="pp-fi pp-fin" data-nid="${esc(x.id)}"><span class="pp-tses" title="Nota">${ICO.nota}</span>${notaT(x)}${av(x)}</div>`;
+      const fichaN = x => `<div class="pp-fi pp-fin" data-nid="${esc(x.id)}" title="${esc(tituloN(x.txt).t)}"><span class="pp-tses" title="Nota">${ICO.nota}</span>${notaT(x)}${av(x)}</div>`;
       return { nueva, cuerpo: izq, sin: `<section class="pp-sin" data-dz="sinfecha" data-k="sin"><h3>Sin fecha${n ? ` <span>${n}</span>` : ''}</h3>${sv.map(ficha).join('')}${nv.map(fichaN).join('')}${sv.length || nv.length ? '' : '<p class="pp-nada">Nada</p>'}</section>` };
     }
     if (pg) return `<div class="pp-pc pp-ep-tl"><div class="pp-tv"><div class="pp-tvi">${izq}</div>${der}</div></div>`;

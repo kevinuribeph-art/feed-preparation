@@ -135,7 +135,7 @@
       ok(rd && rd.style.outline === '2px solid var(--focus)' && rd.style.outlineOffset === '-1px', 'la ventana del día: sin el aro de la Mesa, pegado a su borde: ' + (rd && rd.cssText));
       const nv = haRegla('#mesa .pp-nueva:focus-within'); ok(nv && nv.style.borderColor === 'var(--pp-escr)' && nv.style.boxShadow === 'none', 'la línea fina de D-213 cambió: ' + (nv && nv.cssText));
       // Tareas
-      await paginaAbierta(); await M.personal.set({ plg: { ...M.personal.estado().plg, tareas: false } }); await M.personal.render(); await espera(80);
+      await paginaAbierta(); await M.personal.render(); await espera(80);
       const inp = await hasta(() => q('.pp-nin'), 2000, 'el campo de Tareas'), cont = () => q('.pp-nueva');
       foco(inp); ok(!cont().classList.contains('pp-ntab'), 'sin Tab, el aro');
       inp.blur(); inp.dispatchEvent(new W.FocusEvent('focusout', { bubbles: true }));
@@ -1004,19 +1004,13 @@
       try { igual(await socio(), [], 'el tablero abierto, sin guardar, no cuenta como está'); } finally { M._in.S.slots = sl0; }
     } finally { P.getAll = ga0; }
   });
-  prueba('HC6', 'El alcance de la Lista del Mac, 1S · 1M · 3M (D-625): sin «2M»; un «2m» guardado abre en 3M sin escribir nada', async () => {
+  prueba('HC6', 'El «hasta cuándo» de antes, 1S · 1M · 3M (D-625), ya no existe (al día a propósito, D-968): uno guardado ni se lee ni se cambia, y «Tu día» abre en hoy', async () => {
     await M.flush();
     W.localStorage.setItem('mesa-pp-alcance', '2m');
     try {
       await aMarco('../mesa/index.html', () => W.MESA && W.MESA.status && W.MESA._in && W.MESA._in.shellReady() && !W.MESA._in.switching(), 'la mesa recargada');
       await hasta(() => M.personal && M.personal._p, 15000, 'personal.js');
-      igual(M.personal.alcances && M.personal.alcances.opciones.map(o => o.corto), ['1S', '1M', '3M'], 'las opciones');
-      igual(['2m', '3m', 'sem', '1m', 'otro', null].map(v => M.personal.alcances.leer(v)), ['3m', '3m', 'sem', '1m', '1m', '1m'], 'cómo se lee lo guardado');
-      await paginaAbierta(); await M.personal.set({ plg: { tareas: false, clientes: true, avisos: true }, vista: 'lista' }); await M.personal.render();
-      const bs = qa('.pp-rg [data-r]');
-      igual(bs.map(b => b.textContent), ['1S', '1M', '3M'], 'el segmentado del Mac');
-      igual(bs.filter(b => b.classList.contains('on')).map(b => b.dataset.r), ['3m'], 'un «2m» guardado no abre en 3M');
-      igual(W.localStorage.getItem('mesa-pp-alcance'), '2m', 'abrir escribió el alcance');
+      await paginaAbierta(); await hasta(() => q('.pt-dia .pt-dti'), 8000, 'portada.js'); igual([qa('.pp-rg, [data-r="1m"]').length, im1SinNb(q('.pt-dia h2')), W.localStorage.getItem('mesa-pp-alcance')], [0, 'Tu día', '2m'], 'lo de antes');
     } finally { W.localStorage.removeItem('mesa-pp-alcance'); paginaCerrada(); }
   });
   prueba('HC7', '«Más adelante» del iPhone, sin 1S · 1M · 3M (D-764, cambia D-625 solo en el iPhone): al final de «Esta semana», todo lo que pasa de siete días, también a cuatro meses, por orden y con su día a la derecha; lo que recordaba el aparato ni se lee ni se cambia; el alcance del Mac sigue igual', async () => {

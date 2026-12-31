@@ -181,11 +181,11 @@
   prueba('YA6', 'Una nota en grande, escribiendo, se ve como leyendo (D-453): lo que se desliza es su texto (también leyendo: una nota larga se lee entera), con sus botones siempre a la vista; sin la caja de la línea fina (D-213 sigue en «Detalles»); el mismo sitio y el mismo ancho; pulsar para escribir no la mueve; sus marcas nunca salen de la tarjeta; el nombre de un cliente (sin su clase) no cambia; «rehacer» no quita el foco ni el desplazamiento', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
-      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); await ppClic('.pp-tabs [data-p="tareas"]');
+      await paginaAbierta(); await hasta(() => M.escritura, 6000, 'escritura.js'); 
       const L = ['PLAN DE MARCA']; for (let i = 1; i <= 30; i++) L.push(`${i}. Pregunta número ${i} con algo de texto para que ocupe`, '- Una respuesta corta');
       await hasta(() => !(M.calendario && M.calendario.movido()), 2000, 'el arrastre de la prueba de antes');   // justo tras un arrastre (0,4 s) el primer clic no cuenta: detrás de XC9 fallaba, también en la 5.18
       const n = await M.personal.tarea({ tipo: 'nota', txt: L.join('\n') + '\n- ' }); await M.personal.render();
-      ppRaton(q(`.pp-tareas [data-nid="${n.id}"]`), 'click', 1); await espera(320);
+      ppRaton((await tdIr(n.id)).querySelector('.pt-dt'), 'click', 1); await espera(320);
       const card = ppCard(), cn = card.querySelector('[data-pp="cn"]'), R = e => e.getBoundingClientRect(), cbs = card.querySelector('.pp-cbs');
       ok(cn.scrollHeight > cn.clientHeight + 100 && /auto|scroll/.test(W.getComputedStyle(cn).overflowY), 'leyendo, la nota larga no se desliza: ' + json([cn.scrollHeight, cn.clientHeight, W.getComputedStyle(cn).overflowY]));
       igual(W.getComputedStyle(cn).whiteSpace, 'pre-wrap', 'el texto de la nota');
@@ -218,7 +218,7 @@
         const LL = ['Larga']; for (let k = 1; k <= 40; k++) LL.push('- punto ' + k);
         const nc = await M.personal.tarea({ tipo: 'nota', txt: 'Larga' }); await M.personal._p.cambiar(nc.id, x => { x.txt = LL.join('\n') + fin; return x; }); await M.personal.render();   // as writing saves it: not trimmed
         igual((await M._in.idbGet('tareas', nc.id)).txt.slice(-fin.length), fin, 'la nota no se guarda con su final');
-        ppRaton(q(`.pp-tareas [data-nid="${nc.id}"]`), 'click', 1); await espera(320);
+        ppRaton((await tdIr(nc.id)).querySelector('.pt-dt'), 'click', 1); await espera(320);
         const cc = ppCard().querySelector('[data-pp="cn"]'); ok(cc.scrollHeight > cc.clientHeight + 50, 'la nota larga no se desliza');
         cc.scrollTop = cc.scrollHeight; await espera(40); const alto0 = cc.scrollHeight, y0 = cc.scrollTop;
         const ult = [...cc.querySelectorAll('.pp-el:not(.pp-ecola)')].pop(); ppRaton(ult, 'click', 1); await espera(150);
@@ -226,7 +226,7 @@
         ok(ppCard().classList.contains('ed') && Math.abs(c2.scrollHeight - alto0) < 2 && Math.abs(c2.scrollTop - y0) < 2, `una nota que acaba en ${json(fin)}: leyendo y escribiendo no mide lo mismo o se mueve: ` + json([alto0, c2.scrollHeight, y0, c2.scrollTop]));
       }
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
-      ppRaton(q(`.pp-tareas [data-nid="${n.id}"]`), 'click', 1); await espera(320); ppRaton(ppCard().querySelector('[data-pp="cn"] .pp-el'), 'click', 1); await espera(150);
+      ppRaton((await tdIr(n.id)).querySelector('.pt-dt'), 'click', 1); await espera(320); ppRaton(ppCard().querySelector('[data-pp="cn"] .pp-el'), 'click', 1); await espera(150);
       const cn3 = ppCard().querySelector('[data-pp="cn"]'); cn3.focus();
       // rehacer, con el campo enfocado: no hace nada (ni le quita el foco ni lo mueve); sin el foco, en YA7
       cn3.scrollTop = 300; await espera(20); const y1 = cn3.scrollTop;
@@ -234,13 +234,13 @@
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // «Detalles» de una tarea sigue con su línea fina al escribir (D-213)
       const tk = await M.personal.tarea({ txt: 'Con detalles', fecha: '2026-10-03' }); await M.personal.render();
-      ppRaton(q(`.pp-tk[data-tid="${tk.id}"] .pp-tt`), 'click', 1); await espera(80);
+      ppRaton((await tdIr(tk.id)).querySelector('.pt-dt'), 'click', 1); await espera(80);
       const cd0 = ppCard().querySelector('.pp-cd'); ppRaton(cd0, 'click', 1); await espera(120);
       const cd = ppCard().querySelector('.pp-cd[contenteditable]'); ok(cd, '«Detalles» no se pone a escribir');
       ok(!cd.matches('.pp-card.nota .pp-cn') && /inset/.test((regla('#mesa .pp-card.ed .pp-cd:focus') || { style: {} }).style.boxShadow), '«Detalles» pierde su línea fina al escribir');
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // el nombre de un cliente ya no lleva «.pp-cn», que es solo de la nota
-      await M.personal._p.hacer([{ id: 'ya6esp', despues: { id: 'ya6esp', tipo: 'esporadico', txt: 'Esporádico YA6', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: true } }); await ppLista('esporadicos');   // al día a propósito: el de un mensual es de su tarjeta (D-768)
+      await M.personal._p.hacer([{ id: 'ya6esp', despues: { id: 'ya6esp', tipo: 'esporadico', txt: 'Esporádico YA6', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]); await ppLista('esporadicos');   // al día a propósito: el de un mensual es de su tarjeta (D-768)
 await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .pp-cn').length, 0, 'el nombre de un cliente lleva la clase de la nota');   // al día a propósito: desde D-786 el de un esporádico es de su tarjeta (.tj-n)
     } finally { paginaCerrada(); await sinTareas(); }
   });
@@ -258,13 +258,13 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       igual(y1, y0, 'rehacer mueve lo que se desliza o el campo'); ok(cambios >= 2 && !el.style.display, 'rehacer no rehace la caja o la deja cambiada: ' + json([cambios, el.style.display])); }
     await tablero([pub(1)]); await sinTareas();
     try {
-      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
+      await paginaAbierta(); 
       const R = e => e.getBoundingClientRect(), lineaDel = el => { const s = W.getSelection(), rr = D.createRange(); rr.setStart(el, 0); rr.setEnd(s.anchorNode, s.anchorOffset); const i = rr.toString().length, t = el.textContent; return t.slice(t.lastIndexOf('\n', i - 1) + 1, t.indexOf('\n', i) < 0 ? undefined : t.indexOf('\n', i)); };
       const sc = el => { for (let x = el.parentElement; x; x = x.parentElement) if (x.scrollHeight > x.clientHeight + 20 && /auto|scroll/.test(W.getComputedStyle(x).overflowY)) return x; return null; };
       // «Detalles» largos, la tarjeta deslizada
       const DT = Array.from({ length: 80 }, (_, i) => `- Detalle número ${i}`).join('\n');
       const tk = await M.personal.tarea({ txt: 'Con muchos detalles', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk.id, x => { x.detalles = DT; return x; }); await M.personal.render();
-      ppRaton(q(`.pp-tk[data-tid="${tk.id}"] .pp-tt`), 'click', 1); await espera(320);
+      ppRaton((await tdIr(tk.id)).querySelector('.pt-dt'), 'click', 1); await espera(320);
       const cd0 = ppCard().querySelector('.pp-cd'), s0 = sc(cd0); ok(s0, 'la tarjeta de los detalles largos no se desliza');
       s0.scrollTop = s0.scrollHeight; await espera(40); const t0 = s0.scrollTop;
       const l0 = [...cd0.querySelectorAll('.pp-el')].filter(e => R(e).top > R(s0).top + 40 && R(e).bottom < R(s0).bottom - 40).pop(), txt0 = l0.textContent.trim();
@@ -275,12 +275,12 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // «Detalles» que acaba en viñetas vacías: no crece al escribir; solo «2.»: se lee vacío
       const tk2 = await M.personal.tarea({ txt: 'Corta', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk2.id, x => { x.detalles = 'Uno\n- dos\n- \n- '; return x; }); await M.personal.render();
-      ppRaton(q(`.pp-tk[data-tid="${tk2.id}"] .pp-tt`), 'click', 1); await espera(320);
+      ppRaton((await tdIr(tk2.id)).querySelector('.pt-dt'), 'click', 1); await espera(320);
       const k0 = R(ppCard()); ppRaton(ppCard().querySelector('.pp-cd .pp-el'), 'click', 1); await espera(150);
       ok(ppCard().querySelector('.pp-cd[contenteditable]') && Math.abs(R(ppCard()).height - k0.height) < 1 && Math.abs(R(ppCard()).top - k0.top) < 1, '«Detalles» que acaba en viñetas vacías crece al escribir: ' + json([k0.height, R(ppCard()).height]));
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       const tk3 = await M.personal.tarea({ txt: 'Solo una marca', fecha: '2026-10-03' }); await M.personal._p.cambiar(tk3.id, x => { x.detalles = '2.'; return x; }); await M.personal.render();
-      ppRaton(q(`.pp-tk[data-tid="${tk3.id}"] .pp-tt`), 'click', 1); await espera(320);
+      ppRaton((await tdIr(tk3.id)).querySelector('.pt-dt'), 'click', 1); await espera(320);
       const cd3 = ppCard().querySelector('.pp-cd'); ok(cd3.classList.contains('vacio') && cd3.textContent.trim() === 'Detalles', '«Detalles» que solo dice «2.» no se lee vacío: ' + json([cd3.className, cd3.textContent]));
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // el texto largo de una sesión, la hoja deslizada; y su cuenta de casillas

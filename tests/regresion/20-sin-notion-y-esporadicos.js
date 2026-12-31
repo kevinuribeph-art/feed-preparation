@@ -773,7 +773,6 @@
       if (q('.mx-calpop.on')) { ppTecla('Escape'); await hasta(() => !q('.mx-calpop.on'), 3000, 'cerrar el calendario'); }
       if (ppCard()) { ppTecla('Escape'); await hasta(() => !ppCard(), 3000, 'cerrar la tarjeta'); }
       if (!M.personal.abierta()) await paginaAbierta();
-      await ppClic('.pp-tabs [data-p="tareas"]');
       await ntAbre(); ntPop().querySelector('[data-d]:not(.ot)').click(); await espera(60);   // al día a propósito (D-956): en su ventana
       const en = o => { const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); o.dispatchEvent(e); return e.defaultPrevented; };
       ok(!en(q('[data-pp="nueva"]')), '⌘Z en el campo de «Nueva tarea» lo atiende la página'); const dd = ntPop().querySelector('[data-d][tabindex="0"]'); dd.focus(); en(dd); await espera(150);

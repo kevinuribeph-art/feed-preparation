@@ -113,7 +113,7 @@
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-03T10:00:00+01:00');
     try {
       await paginaAbierta(); await hasta(() => M.diaVentana && M.sesiones && M.sesiones._test, 8000, 'la ventana del día');
-      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null, plg: { ...M.personal.estado().plg, tareas: false } }); await espera(120);
+      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(120);
       await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5 en Semana'), 'Semana no abre la ventana de un día vacío');
       igual(geBtns(), ['Sesión', 'Reunión'], 'los botones de Tareas');
       await geEscribe('Tarea de la semana GE3'); await dqTrabajo();   // al día a propósito (D-875): sin filtro, pregunta
@@ -157,7 +157,7 @@
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-03T10:00:00+01:00');
     try {
       await paginaAbierta(); await hasta(() => M.diaVentana && M.sesiones && M.sesiones._test, 8000, 'la ventana del día');
-      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null, plg: { ...M.personal.estado().plg, tareas: false } }); await espera(120);
+      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(120);
       const sd = await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5 en Semana');
       ok(a43Ctx(sd), 'el clic derecho de un día de Semana es el del navegador');
       igual(a43Items(), ['Nueva tarea', 'Nueva sesión', 'Nueva reunión'], 'lo que ofrece un día de Semana');   // «Nueva tarea» primera (D-613)
@@ -254,7 +254,7 @@
     const barra = async txt => { const i = await hasta(() => q('[data-pp="nueva"]'), 3000, 'el campo'); i.focus(); i.value = '/'; i.setSelectionRange(1, 1); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); if (txt !== '/') { i.value = txt; i.setSelectionRange(txt.length, txt.length); i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); } await espera(40); return i; };
     try {
       await paginaAbierta(); await hasta(() => M.escritura && M.sesiones && M.sesiones._test, 8000, 'escritura.js');
-      await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await geNueva('', ''); await espera(80);   // el campo sin fecha, la deje como la deje otra prueba
+      await geNueva('', ''); await tdVe('sin'); await espera(80);   // al día a propósito (D-967): el campo sin fecha, mirando «Sin fecha»
       let i = await barra('/'); igual(naMenu(), 'sesion*,reunion', 'el menú del campo');
       i = await barra('/reu'); igual(naMenu(), 'reunion*', '«/reu»');
       i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(80);
@@ -283,8 +283,8 @@
     const avisos = async () => ((await M._in.idbAll('avisos').catch(() => [])) || []).length;
     try {
       await paginaAbierta(); await hasta(() => M.avisosUI, 8000, 'avisos.js');
-      await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await espera(80);
-      // al día a propósito (D-956, D-958): en su ventana, con una rueda; lo que dice la pastilla y lo que se guarda, lo mismo
+      await tdVe('sin'); await espera(80);
+      // al día a propósito (D-956, D-958 y D-967: sin día, mirando «Sin fecha»): en su ventana, con una rueda; lo que dice la pastilla y lo que se guarda, lo mismo
       const pi = () => ntPill()[1], marca = () => ntOn('a'), dice = () => sqTxt(ntPop().querySelector('.pt-tno'));
       await geNueva('', ''); await espera(60); igual(ntPill(), ['Sin fecha', 'Para quién'], 'el aviso sin fecha'); await ntAbre(); igual(dice(), 'Ponle un día y podrás avisarte.', 'sin fecha');
       await ntDia('2026-11-10'); igual([dice(), pi()], ['Ya ha pasado: no puede avisarte.', 'Sin aviso'], 'con una fecha pasada'); await ntDia('2026-11-19'); igual(dice(), 'Sin hora, avisa a las 09:00 y ya ha pasado. Ponle una hora.', 'hoy, a las 10:00');
@@ -329,7 +329,7 @@
       igual((await caRec(t.id)).fecha, '2026-11-18', 'mirando, la tarea se arrastra');
       vaOff();
       // las entradas nuevas del clic derecho y la campana, clasificadas como «cambiar»
-      await paginaAbierta(); await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await geNueva('2026-11-25', ''); await espera(80);
+      await paginaAbierta(); await M.personal.set({ vista: 'lista' }); await geNueva('2026-11-25', ''); await espera(80);
       vaOn(); vaSinAviso(); q('.pp-nueva .pp-nu').click(); await espera(150); ok(!ntPop(), 'mirando, la pastilla abre su ventana'); ok(vaAviso(), 'la pastilla, sin el aviso'); vaOff();   // al día a propósito (D-956): antes, su campana
     } finally { vaOff(); if (M.diaVentana) M.diaVentana.cerrar(); M._in.closeDetail(); if (M.avisosUI) M.avisosUI.cerrar(); await geNueva('', '').catch(() => {}); paginaCerrada(); await sinTareas(); }
   });
@@ -370,7 +370,7 @@
       M.diaVentana.cerrar(); await espera(80);
       for (const x of qa('.toast')) x.remove();
       // 3 · un aviso elegido y una fecha que pasa
-      await paginaAbierta(); await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await espera(80);
+      await paginaAbierta(); await M.personal.set({ vista: 'lista' }); await espera(80);
       await geNueva('2026-11-25', ''); await espera(60);
       await ntAviso('1 día antes'); igual(ntPill()[1], '1 día antes', 'lo elegido');   // al día a propósito (D-956): en su ventana
       await ntDia('2026-11-10'); ok(ntPop().querySelector('.pt-tno'), 'con una fecha pasada, su rueda sigue');
@@ -446,17 +446,17 @@
     } finally { relojVuelve(); await sinTareas(); }
   });
 
-  prueba('GF2', 'Una tarea de varios días en la página personal del Mac (D-591): en la Lista, una fila con sus días («11 – 14 nov», «28 nov – 3 dic»), en rojo pasado su último día; en los avisos del iPhone, en «Hoy» cada día que dura y en «Se ha pasado» desde el día siguiente al último (en los del Mac, no salen: D-930); en Semana y Mes, una barra por sus días (D-632; hasta la 5.05, una ficha cada día), recta donde la cortan la semana o el mes; «hoy» es la columna, no la barra', async () => {
+  prueba('GF2', 'Una tarea de varios días en la página personal del Mac (D-591): en la lista de la página de un esporádico (al día a propósito, D-972), una fila con sus días («11 – 14 nov», «28 nov – 3 dic»), en rojo pasado su último día; en los avisos del iPhone, en «Hoy» cada día que dura y en «Se ha pasado» desde el día siguiente al último (en los del Mac, no salen: D-930); en Semana y Mes, una barra por sus días (D-632; hasta la 5.05, una ficha cada día), recta donde la cortan la semana o el mes; «hoy» es la columna, no la barra', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-13T10:00:00+01:00');
     try {
-      await paginaAbierta();
-      const a = await M.personal.tarea({ txt: 'Editar el vídeo GF2', fecha: '2026-11-11', hora: '09:30', cliente: CLIENTE }); await M.personal.editar(a.id, 'fin', '2026-11-14');
-      const b = await M.personal.tarea({ txt: 'Retocar el menú GF2', fecha: '2026-11-28', cliente: CLIENTE }); await M.personal.editar(b.id, 'fin', '2026-12-02');
-      const c = await M.personal.tarea({ txt: 'Inventario GF2', fecha: '2026-11-05' }); await M.personal.editar(c.id, 'fin', '2026-11-09');
-      const d1 = await M.personal.tarea({ txt: 'De un día GF2', fecha: '2026-11-20' });
+      await epListo(); await sgEsp('gf2esp', 'Boda GF2'); await paginaAbierta();
+      const a = await M.personal.tarea({ txt: 'Editar el vídeo GF2', fecha: '2026-11-11', hora: '09:30', cliente: 'gf2esp' }); await M.personal.editar(a.id, 'fin', '2026-11-14');
+      const b = await M.personal.tarea({ txt: 'Retocar el menú GF2', fecha: '2026-11-28', cliente: 'gf2esp' }); await M.personal.editar(b.id, 'fin', '2026-12-02');
+      const c = await M.personal.tarea({ txt: 'Inventario GF2', fecha: '2026-11-05', cliente: 'gf2esp' }); await M.personal.editar(c.id, 'fin', '2026-11-09');
+      const d1 = await M.personal.tarea({ txt: 'De un día GF2', fecha: '2026-11-20', cliente: 'gf2esp' });
       const d2 = await M.personal.tarea({ txt: 'Temprano GF2', fecha: '2026-11-11', hora: '08:00' });
-      const e = await M.personal.tarea({ txt: 'Con hora GF2', fecha: '2026-11-20', hora: '09:00' }); await M.personal.editar(e.id, 'fin', '2026-11-22');
-      await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false }, avTareas: true, ttodas: true, alcance: '1m' }); await M.personal.render(); await espera(60);
+      const e = await M.personal.tarea({ txt: 'Con hora GF2', fecha: '2026-11-20', hora: '09:00', cliente: 'gf2esp' }); await M.personal.editar(e.id, 'fin', '2026-11-22');
+      await M.personal.set({ vista: 'lista', avTareas: true }); await taEsp('gf2esp');
       const fila = id => q(`.pp-tk[data-tid="${id}"]`), fecha = id => { const f = fila(id); const e = f && f.querySelector('.pp-tf'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
       igual(fecha(a.id), '11 – 14 nov', 'su fila en la Lista (un día de en medio: sin su hora, como en Avisos)');
       igual(fecha(b.id), '28 nov – 2 dic', 'su fila entre dos meses');
@@ -473,7 +473,7 @@
       relojEn('2026-11-15T10:00:00+01:00'); ok((await avs('pasado')).includes(a.id) && !(await avs('hoy')).includes(a.id), 'el día siguiente al último, fuera de «Se ha pasado»');
       relojEn('2026-11-13T10:00:00+01:00');
       // Semana: one bar over its days (D-632, al día a propósito: hasta la 5.05, una ficha cada día)
-      await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render(); await espera(60);
+      M.personal._p.salirEsp(false); await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render(); await espera(60);
       const fichas = id => qa(`.pp-fi[data-tid="${id}"]`);
       igual(fichas(a.id).map(f => f.dataset.dias), ['2026-11-11,2026-11-12,2026-11-13,2026-11-14'], 'una barra por sus días en la Semana');
       igual(fichas(a.id).map(e => [e.classList.contains('sigue-i'), e.classList.contains('sigue-d')]), [[false, false]], 'sus esquinas en la Semana (redondas: empieza y acaba en ella)');
@@ -663,20 +663,20 @@
     } finally { await epFin(); }
   });
 
-  prueba('GF7', 'Lo que vio la revisión del lote 6 en el Mac (D-591): con «Todas», una tarea de varios días que empezó antes del alcance y sigue; en «Se ha pasado» de Avisos, sus días; en el bloque de su cliente, un punto cada día que dura; campo(id, «fin») como lo lee el núcleo', async () => {
+  prueba('GF7', 'Lo que vio la revisión del lote 6 en el Mac (D-591): en «Tu día», una tarea de varios días que empezó antes y sigue (al día a propósito, D-966); en «Se ha pasado» de Avisos, sus días; en el bloque de su cliente, un punto cada día que dura; campo(id, «fin») como lo lee el núcleo', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-12-05T10:00:00+01:00');
     try {
       await paginaAbierta();
       const a = await M.personal.tarea({ txt: 'Larga GF7', fecha: '2026-11-20', cliente: CLIENTE }); await M.personal.editar(a.id, 'fin', '2026-12-15');
       const b = await M.personal.tarea({ txt: 'Pasada GF7', fecha: '2026-11-20' }); await M.personal.editar(b.id, 'fin', '2026-11-25');
-      await M.personal.set({ vista: 'lista', modo: 'semana', desp: 0, plg: { ...M.personal.estado().plg, tareas: false, clientes: false, avisos: false }, avTareas: true, ttodas: true, alcance: 'sem' }); await M.personal.render(); await espera(60);
-      ok(q(`.pp-tk[data-tid="${a.id}"]`), 'con «Todas», la que empezó antes del alcance y sigue no está');
+      await M.personal.set({ vista: 'lista', modo: 'semana', desp: 0, avTareas: true }); await M.personal.render(); await espera(60);
+      await tdVe(''); igual(tdFila(a.id).querySelector('.pt-dd').textContent, '26 días', 'la que empezó antes y sigue no está en «Tu día»');
       igual((await M.personal.datos({ avTareas: true })).items.filter(x => x.k && x.k.id === b.id).map(x => x.cat), ['pasado'], 'en los avisos del iPhone, «Se ha pasado»');   // al día a propósito (D-930): en el Mac, las tareas no van en Avisos
       igual(qa(`.clf[data-c="${CLIENTE}"] .clf-d :is(.ok,.falta)`).length, 0, 'su tarjeta cuenta una tarea como publicación');   // al día a propósito (D-768): las tareas no van en la tarjeta
       const ahora = new W.Date().toISOString(), z = { id: 'tkgf7viejo', tipo: 'tarea', txt: 'Viejo GF7', fecha: '2026-12-10', fin: { fecha: '2026-12-08' }, creada: ahora, at: ahora };
       await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(z, z.id)); M.personal._test.olvidar();
       igual(await M.personal.campo(z.id, 'fin'), { v: '' }, 'un fin guardado antes de su fecha no es un fin');
-    } finally { await M.personal.set({ ttodas: false, alcance: '1m' }); paginaCerrada(); relojVuelve(); await sinTareas(); }
+    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
   prueba('GF8', 'El fin del iPhone va atado a su fecha (D-592; revisión del lote 6): si la fecha choca y se queda la de la Mesa, su fin no entra solo sobre la fecha de la Mesa', async () => {

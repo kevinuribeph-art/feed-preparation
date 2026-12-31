@@ -759,7 +759,7 @@
     avisa(`Copiado: «${t}». Pégaselo a Claude.`, { key: 'pt-ccr', ms: 6000 });
   }
 
-  // ---------- el filtro de las tareas, el mismo en su ventana y en Tu día (D-942, D-969) ----------
+  // ---------- el filtro de las tareas, el mismo en su ventana y en Tu día (D-942, D-968) ----------
   const TIPOS = [['tarea', 'Tareas', 'tarea'], ['sesion', 'Sesiones', 'sesion'], ['reunion', 'Reuniones', 'reunion'], ['camp', 'Campañas', 'campana']];
   const botonFiltro = pag => enPag(pag ? '.pt-dia [data-pp="pt-dfil"]' : '.pt-v[data-t="tareas"] [data-pp="pt-vfil"]');
   const quienF = x => (x === P().PERS ? 'Personal' : x === P().TRAB ? 'Trabajo' : nombre(x));
@@ -905,9 +905,9 @@
     const casilla = nota ? `<span class="pt-dn" title="Nota">${p.ICO.nota}</span>` : k.apr ? `<span class="pt-dn ok" title="Aprobado por el cliente">${p.ICO.hecho}</span>`
       : `<input type="checkbox" class="pp-ck" data-pp="${k.camp ? 'pt-dent' : 'ck'}" data-id="${id}" data-r="${dia}"${x.hecha ? ' checked' : ''} aria-label="${esc(`Hecha: ${t}`)}">`;
     return `<div class="pt-df${x.hecha ? ' hecha' : ''}${pas ? ' pas' : ''}${tarde ? ' tarde' : ''}" ${nota ? `data-nid="${id}"` : k.camp ? `data-id="${id}" ${abre}` : `data-tid="${id}"`} data-k="${dia}"${h ? ` data-h="${h}"` : ''}>${h ? `<span class="pt-dh">${h}</span>` : ''}${casilla}`
-      + `<span class="pt-dx"><span class="pt-dt" ${abre} data-id="${id}" data-r="${dia}" tabindex="0" role="button" title="${esc(t)}">${que ? `<i title="${esc(que[1])}">${p.ICO[que[0]]}</i>` : ''}<span>${esc(t)}</span></span>${det ? `<i class="pt-di" title="Con detalles">${p.ICO.texto}</i>` : ''}${fo ? `<i class="pt-di" title="${fo === 1 ? 'Con una foto' : `Con ${fo} fotos`}">${p.ICO.foto}</i>` : ''}</span>`
+      + `<span class="pt-dx"><span class="pt-dt" ${abre} data-id="${id}" data-r="${dia}" tabindex="0" role="button"${nota ? ` aria-label="Nota: ${esc(t)}"` : ''} title="${esc(t)}">${que ? `<i title="${esc(que[1])}">${p.ICO[que[0]]}</i>` : ''}<span>${esc(t)}</span></span>${det ? `<i class="pt-di" title="Con detalles">${p.ICO.texto}</i>` : ''}${fo ? `<i class="pt-di" title="${fo === 1 ? 'Con una foto' : `Con ${fo} fotos`}">${p.ICO.foto}</i>` : ''}</span>`
       + (su.length ? `<span class="pt-ds" title="${nh} de ${su.length} subtareas hechas"><span aria-hidden="true"><i style="width:${Math.round(nh / su.length * 100)}%"></i></span>${nh}/${su.length}</span>` : '') + (dias ? `<b class="pt-dd" title="${esc(p.tramo(k))}">${dias} días</b>` : '')
-      + (cl.length ? `<span class="pt-da">${cl.length < 3 ? cl.map(c => p.avatar(c, 'xs')).join('') : p.avatarN(cl)}</span>` : '') + `</div>`;
+      + (cl.length ? `<span class="pt-da" title="${esc(cl.map(nombre).join(' · '))}">${cl.length < 3 ? cl.map(c => p.avatar(c, 'xs')).join('') : p.avatarN(cl)}<span class="pt-voz">${esc(cl.map(nombre).join(' y '))}</span></span>` : '') + `</div>`;
   }
   const cuantosD = l => { const n = l.filter(x => !x.hecha).length; return n ? ` <span>${n}</span>` : ''; };
   // La raya no dice aquí su hora: la pone `trasDia`, y cada minuto se cambia sola sin dibujar la página. Solo se dibuja si adelanta a algo

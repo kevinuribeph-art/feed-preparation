@@ -745,7 +745,6 @@
       vaClic(q('.bar .clientToggle')); await hasta(() => !q('#mesa').classList.contains('client'), 3000, 'salir de «Vista cliente»');
       // la página personal: tareas, notas, una tarjeta, la hoja de una sesión
       vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render(); await espera(80);
-      const plg = q('.pp [data-pp="plegar"][data-p="tareas"]'); if (plg && !q(`.pp [data-tid="${E.t.id}"]`)) { vaClic(plg); await M.personal.render(); await espera(80); }
       vaMira('página personal', q('.pp'));
       vaClic(q('.pp [data-pp="pt-tar"]')); await hasta(() => q('.pt-v[data-t="tareas"]'), 3000, 'la ventana de tareas'); await espera(260);   // al día a propósito (D-938): Semana y Mes, en su ventana, con su filtro
       for (const v of ['semana', 'mes']) { vaClic(q(`.pt-v [data-pp="tvista"][data-v="${v}"]`)); await M.personal.render(); await espera(60); vaMira('tareas · ' + v, q('.pt-ven')); }
@@ -839,7 +838,6 @@
       vaClic(q('[data-hv="ver"][data-v="0"]')); await espera(100);
       // la página personal, una tarjeta, la hoja de una sesión, un esporádico y una campaña
       vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render();
-      const plg = q('.pp [data-pp="plegar"][data-p="tareas"]'); if (plg && !q(`.pp [data-tid="${E.t.id}"]`)) { vaClic(plg); await M.personal.render(); await espera(60); }
       cuenta.personal = await pulsa('página personal', () => q('.pp'));
       vaClic(q(`.pp [data-tid="${E.t.id}"] .pp-tt`) || q(`.pp [data-tid="${E.t.id}"]`)); await hasta(() => ppCard(), 3000, 'la tarjeta'); await espera(100);
       cuenta.tarjeta = await pulsa('tarjeta de una tarea', () => q('.pp-ov')); M.personal._p.cerrarCard(true); await espera(80);

@@ -1,26 +1,12 @@
 'use strict';   // un trozo de la batería: el índice y cómo se carga, en tests/regresion.js
   // ---------- Cambios Mesa 5.0, lote 3: Tareas (D-411 a D-414) ----------
-  const xcCont = (dentro = '.pp-tareas') => q(`${dentro} [data-pp="hhoy"]`);
+  const xcCont = (dentro = '.pp-ep-tn') => q(`${dentro} [data-pp="hhoy"]`);
   const xcNum = (dentro) => { const b = xcCont(dentro); return b ? +b.textContent.replace(/\D+/g, '') : 0; };
   const xcHecha = (id, iso) => M._in.idbGet('tareas', id).then(r => M._in.idbPut('tareas', id, { ...r, hecha: iso }));
-  // a row of the Lista dragged to a group: pressed, moved a little (the destinations show), over the group's top and let go
-  async function xcArrastra(sel, dz, o = {}) {
-    const ch = await hasta(() => q(sel), 3000, sel); ch.scrollIntoView({ block: 'center' }); await espera(30);
-    const r = ch.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
-    puntero('pointerdown', ch, x0, y0); puntero('pointermove', D, x0 + 9, y0 + 9); await espera(80);
-    const zonas = qa('.pp-tareas [data-dz]').map(e => e.dataset.dz), vacios = qa('.pp-tareas .pp-dzv').length, fantasma0 = !!q('.cghost'), hh = !!q('.pp-tareas .pp-hh');
-    const z = q(`.pp-tareas [data-dz="${dz}"]`);
-    if (!z) { puntero('pointerup', D, x0 + 9, y0 + 9); await espera(60); return { marca: null, zonas, vacios, fantasma: fantasma0, hh }; }
-    z.scrollIntoView({ block: 'nearest' }); await espera(20);
-    const rz = z.getBoundingClientRect(), x = rz.left + Math.min(60, rz.width / 2), y = rz.top + Math.min(10, rz.height / 2);
-    puntero('pointermove', D, x, y); await espera(20);
-    const marca = z.className, fantasma = !!q('.cghost');
-    if (o.esc) { tecla('Escape'); await espera(40); puntero('pointerup', D, x, y); }
-    else puntero('pointerup', D, x, y);
-    await espera(180); return { marca, zonas, vacios, fantasma, hh };
-  }
+  // al día a propósito (D-972): la Lista queda en la página de un esporádico, y se arrastra solo en su ventana (D-940; im6Lleva, en 36)
+  const xcVent = async o => { await taAbrir(o); await M.personal.set({ vista: 'semana', tsem: 0 }); await hasta(() => im6V(), 2000, 'la ventana de Tareas'); await espera(260); }, xcF = id => `:is([data-tid="${id}"],[data-nid="${id}"])`, xcDia = d => `.pp-sd[data-day="${d}"]`;
 
-  prueba('XC1', 'Tareas · hechas hoy (D-411): marcada en la Lista, la fila se queda tachada un momento y se va; un contador con el visto de Lucide en la cabecera de Tareas (solo en Lista) abre las hechas de hoy, y desmarcar una ahí la devuelve a su grupo; ⌘Z la devuelve; las de ayer no cuentan; «Sin fecha» igual; con el filtro de cliente cuenta las suyas; con «Todas», tachadas en su sitio; Semana y Mes, atenuadas en su día', async () => {
+  prueba('XC1', 'Lo hecho hoy en «Tu día» (D-411, al día a propósito con D-966 y D-972: sin «Hechas hoy» en la página): marcada, se queda tachada en su sitio un momento y sube con lo hecho; ⌘Z la devuelve; la de ayer, en su día; «Sin fecha» igual; con el filtro «Sin las hechas» se va; Semana y Mes, atenuadas en su día, y al día siguiente ya no sale en hoy', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
@@ -29,51 +15,20 @@
       const sf = await M.personal.tarea({ txt: 'Mirar focos XC1' });
       const ay = await M.personal.tarea({ txt: 'Hecha ayer XC1', fecha: '2026-11-09' });
       await xcHecha(ay.id, '2026-11-09T17:00:00.000Z'); M.personal._test.olvidar();
-      await taAbrir();
-      ok(!xcCont(), 'sale el contador sin nada hecho hoy');
-      ok(!taFila(ay.id), 'la hecha ayer sale en la Lista');
-      // marcada en su fila: un momento tachada, luego se va
-      taFila(a.id).querySelector('.pp-ck').click(); await espera(350);
-      ok(taFila(a.id) && taFila(a.id).classList.contains('hecha'), 'la fila no se queda tachada un momento');
-      await hasta(() => !taFila(a.id), 2600, 'la hecha de hoy no se va de la Lista');
-      const c = xcCont(); ok(c && c.querySelector('svg') && !/✓/.test(c.textContent), 'el contador sin el visto de Lucide: ' + (c && c.outerHTML));
-      igual(xcNum(), 1, 'el contador');
-      ok(c.closest('.pp-phr'), 'el contador no va en la cabecera de Tareas');
-      // ⌘Z la devuelve, ⇧⌘Z la vuelve a marcar (y se va al redibujar)
-      ppTecla('z', { metaKey: true }); await hasta(() => taFila(a.id) && !taFila(a.id).classList.contains('hecha'), 3000, '⌘Z no la devuelve');
-      ok(!xcCont(), 'el contador sigue tras ⌘Z');
-      ppTecla('z', { metaKey: true, shiftKey: true }); await hasta(() => !taFila(a.id), 3000, '⇧⌘Z');
-      // marcadas desde fuera de la Lista: se van al redibujar; «Sin fecha» igual
-      await M.personal.hecha(b.id); await M.personal.hecha(sf.id); await M.personal.render(); await espera(30);
-      ok(!taFila(b.id) && !q(`.pp-sinf [data-tid="${sf.id}"]`), 'una hecha hoy desde fuera sigue en la Lista');
-      igual(xcNum(), 3, 'el contador con tres (la de ayer no cuenta)');
-      // la lista de las hechas de hoy, y desmarcar ahí
-      xcCont().click(); await espera(60);
-      const hh = await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la lista de las hechas de hoy');
-      igual(xcCont().getAttribute('aria-expanded'), 'true', 'aria-expanded');
-      igual([...hh.querySelectorAll('[data-tid]')].map(x => x.dataset.tid).sort(), [a.id, b.id, sf.id].sort(), 'las hechas de hoy');
-      hh.querySelector(`[data-tid="${b.id}"] .pp-ck`).click();
-      await hasta(() => taFila(b.id) && taDonde(b.id) === 'hoy', 3000, 'desmarcada no vuelve a su grupo');
-      igual(xcNum(), 2, 'el contador tras desmarcar');
-      ok(q('.pp-tareas .pp-hh'), 'la lista se cierra al desmarcar una');
-      tecla('Escape'); await espera(60);
-      ok(!q('.pp-tareas .pp-hh') && D.activeElement === xcCont(), 'Esc no la cierra o no devuelve el foco');
-      // el filtro de cliente
-      await M.personal.set({ tcli: CLIENTE }); await M.personal.render(); igual(xcNum(), 1, 'con el filtro de cliente');
-      // «Todas»: tachadas en su sitio
-      await M.personal.set({ tcli: null, ttodas: true }); await M.personal.render();
-      ok(taFila(a.id) && taFila(a.id).classList.contains('hecha'), 'con «Todas» la hecha de hoy no sale tachada');
-      await M.personal.set({ ttodas: false }); await M.personal.render();
-      // Semana y Mes: atenuada en su día, sin contador
-      await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render();
-      ok(q(`.pp-sd[data-day="2026-11-10"] .pp-fi.hecha[data-tid="${a.id}"]`), 'Semana: la hecha no va atenuada en su día');
-      ok(q('.pt-v .pp-sd') && !q('.pt-v [data-pp="hhoy"]'), 'Semana: sale el contador');   // al día a propósito (D-938): en su ventana; debajo, la Lista sigue con el suyo
-      await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render();
-      ok(q(`.pp-md[data-day="2026-11-10"] .pp-mt.hecha[data-tid="${a.id}"]`) && !q('.pt-v [data-pp="hhoy"]'), 'Mes');
+      await taAbrir(); ok(!xcCont('.pp') && !tdFila(ay.id), 'sale «Hechas hoy», o la de ayer');
+      const ord = () => qa('.pt-dia .pt-df').map(e => e.dataset.tid), o0 = ord();
+      tdFila(b.id).querySelector('.pp-ck').click(); await espera(350); ok(tdFila(b.id).classList.contains('hecha'), 'no se tacha'); igual(ord(), o0, 'salta de sitio al marcarla');
+      await hasta(() => ord()[0] === b.id, 2600, 'la hecha no sube con lo hecho');
+      ppTecla('z', { metaKey: true }); await hasta(() => !tdFila(b.id).classList.contains('hecha'), 3000, '⌘Z no la devuelve'); ppTecla('z', { metaKey: true, shiftKey: true }); await hasta(() => tdFila(b.id).classList.contains('hecha'), 3000, '⇧⌘Z');
+      await M.personal.hecha(a.id); await M.personal.hecha(sf.id); await M.personal.render();
+      ok((await tdIr(ay.id)).matches('.hecha'), 'la de ayer, en su día'); ok((await tdIr(sf.id)).matches('.hecha'), '«Sin fecha»: hecha, no se queda tachada');
+      await tdVe(''); igual(qa('.pt-dia .pt-df.hecha').length, 2, 'las dos de hoy'); M.personal._p.st.tf = { q: [], t: [], noh: true }; await M.personal.render(); igual(qa('.pt-dia .pt-df').length, 0, 'sin las hechas'); M.personal._p.st.tf = { q: [], t: [], noh: false };
+      // Semana y Mes: atenuada en su día
+      await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render(); ok(q(`.pp-sd[data-day="2026-11-10"] .pp-fi.hecha[data-tid="${a.id}"]`), 'Semana: la hecha no va atenuada en su día');
+      await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render(); ok(q(`.pp-md[data-day="2026-11-10"] .pp-mt.hecha[data-tid="${a.id}"]`), 'Mes');
       // al día siguiente, nada
-      await M.personal.set({ vista: 'lista' }); relojEn('2026-11-11T10:00:00+01:00'); await M.personal.render();
-      ok(!xcCont() && !taFila(a.id), 'al día siguiente');
-    } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
+      await M.personal.set({ vista: 'lista' }); relojEn('2026-11-11T10:00:00+01:00'); await tdVe(''); ok(!tdFila(a.id) && !tdFila(b.id), 'al día siguiente');
+    } finally { if (M.personal) { M.personal._p.st.tf = { q: [], t: [], noh: false }; await M.personal.set({ vista: 'lista' }); } paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
   prueba('XC2', 'Tareas · hechas hoy y «Avisos» (D-411, D-930): una sesión hecha hoy deja de verse ahí; una tarea no sale nunca; al desmarcar en «Hechas hoy», el foco sigue en su ventana', async () => {
@@ -140,128 +95,73 @@
     });
   });
 
-  prueba('XC5', 'Arrastrar en la Lista de Tareas (D-412): al coger una fila salen los cuatro destinos aunque estén vacíos (al día a propósito, D-760: sin «Notas»); a «Mañana» toma esa fecha y conserva su hora; a «Sin fecha» la pierde (y la hora); desde «Sin fecha» a «Hoy» la gana; «Se ha pasado» no es destino; en su propio grupo no pasa nada; Esc cancela; un paso de ⌘Z cada uno; el clic que acaba no abre la tarjeta', async () => {
+  prueba('XC5', 'Arrastrar una tarea (D-412, al día a propósito con D-940 y D-972: en su ventana, ya no en la página): a otro día conserva su hora; a «Sin fecha» la pierde (y la hora); de «Sin fecha» a hoy gana el día; en su mismo día no pasa nada; Esc cancela; un paso de ⌘Z cada uno; el clic que acaba no abre la tarjeta; en «Tu día» no se arrastra nada', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
       const a = await M.personal.tarea({ txt: 'Mover XC5', fecha: '2026-11-10', hora: '17:30', cliente: CLIENTE });
-      const p = await M.personal.tarea({ txt: 'Pasada XC5', fecha: '2026-11-03' });
-      await taAbrir();
-      const fila = id => `.pp-tareas .pp-tk[data-tid="${id}"]`;
-      // a «Mañana» (vacía: se dibuja al coger)
-      let m = await xcArrastra(fila(a.id), 'man');
-      igual(m.zonas.slice().sort(), ['despues', 'hoy', 'man', 'sinfecha'], 'los destinos al arrastrar');
-      ok(/pp-dropd/.test(m.marca || ''), 'el destino no se marca para soltar: ' + m.marca);
-      let r = await caRec(a.id); igual([r.fecha, r.hora], ['2026-11-11', '17:30'], 'a «Mañana»');
-      ok(!q('.pp-tareas .pp-dzv') && !q('.pp-tareas .pp-dzs'), 'los destinos vacíos se quedan al soltar');
-      ok(!q('.pp-card'), 'el clic que acaba el arrastre abre la tarjeta');
-      // a «Sin fecha»: pierde la fecha y la hora
-      await xcArrastra(fila(a.id), 'sinfecha');
-      r = await caRec(a.id); ok(!r.fecha && !r.hora && r.tipo === 'tarea', 'a «Sin fecha»: ' + json(r));
-      // de «Sin fecha» a «Hoy»
-      await xcArrastra(fila(a.id), 'hoy');
-      r = await caRec(a.id); igual([r.fecha, r.hora || ''], ['2026-11-10', ''], 'de «Sin fecha» a «Hoy»');
-      // «Se ha pasado» no es destino
-      m = await xcArrastra(fila(a.id), 'pasado'); ok(!m.zonas.includes('pasado'), '«Se ha pasado» es destino');
-      // en su propio grupo, nada; Esc cancela
-      const h0 = json(await caRec(a.id));
-      await xcArrastra(fila(a.id), 'hoy'); igual(json(await caRec(a.id)), h0, 'en su propio grupo cambió');
-      await xcArrastra(fila(a.id), 'man', { esc: true }); igual(json(await caRec(a.id)), h0, 'Esc no cancela');
-      ok(!q('.pp-tareas [data-dz="man"]') && !q('.cghost'), 'Esc deja los destinos o la copia');
-      // ⌘Z: un paso cada uno (Hoy ← Sin fecha ← Mañana ← su día)
-      ppTecla('z', { metaKey: true }); await espera(200); ok(!(await caRec(a.id)).fecha, '⌘Z 1');
-      ppTecla('z', { metaKey: true }); await espera(200); igual((await caRec(a.id)).fecha, '2026-11-11', '⌘Z 2');
-      ppTecla('z', { metaKey: true }); await espera(200); r = await caRec(a.id); igual([r.fecha, r.hora], ['2026-11-10', '17:30'], '⌘Z 3');
-      // la pasada, a «Hoy»
-      await xcArrastra(fila(p.id), 'hoy'); igual((await caRec(p.id)).fecha, '2026-11-10', 'la pasada a «Hoy»');
-    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+      await taAbrir(); const e = tdFila(a.id), r0 = e.getBoundingClientRect(); puntero('pointerdown', e, r0.left + 90, r0.top + 9); puntero('pointermove', D, r0.left + 120, r0.top + 60); await espera(60); const g = q('.cghost'); puntero('pointerup', D, r0.left + 120, r0.top + 60); await espera(60); ok(!g, 'en «Tu día» se coge una fila');
+      await xcVent(); const F = xcF(a.id);
+      let m = await im6Lleva(F, xcDia('2026-11-11')); ok(/pp-dropd/.test(m || ''), 'el destino no se marca para soltar: ' + m);
+      let r = await caRec(a.id); igual([r.fecha, r.hora], ['2026-11-11', '17:30'], 'a otro día'); ok(!q('.pp-card'), 'el clic que acaba el arrastre abre la tarjeta');
+      await im6Lleva(F, '.pp-sin'); r = await caRec(a.id); ok(!r.fecha && !r.hora && r.tipo === 'tarea', 'a «Sin fecha»: ' + json(r));
+      await im6Lleva(F, xcDia('2026-11-10')); r = await caRec(a.id); igual([r.fecha, r.hora || ''], ['2026-11-10', ''], 'de «Sin fecha» a hoy');
+      const h0 = json(await caRec(a.id)); await im6Lleva(F, xcDia('2026-11-10')); igual(json(await caRec(a.id)), h0, 'en su mismo día cambió');
+      await im6Lleva(F, xcDia('2026-11-12'), { esc: true }); igual([json(await caRec(a.id)), !!q('.cghost')], [h0, false], 'Esc no cancela');
+      await M.personal.render(); const z = async () => { ppTecla('z', { metaKey: true }); await espera(200); return caRec(a.id); };
+      ok(!(await z()).fecha, '⌘Z 1'); igual((await z()).fecha, '2026-11-11', '⌘Z 2'); r = await z(); igual([r.fecha, r.hora], ['2026-11-10', '17:30'], '⌘Z 3');
+    } finally { if (M.personal) await M.personal.set({ vista: 'lista' }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('XC6', 'Arrastrar una nota a tarea (D-412, D-413; al día a propósito, D-760 y D-761: una tarea ya no pasa a nota): a un grupo con fecha es una tarea de ese día (su primera línea, el título; lo demás, sus detalles; sus casillas, subtareas), el mismo registro; ⌘Z la devuelve tal cual; una sesión no va a «Sin fecha»', async () => {
+  prueba('XC6', 'Arrastrar una nota a tarea (D-412, D-413; al día a propósito, D-760, D-761 y D-972: en la ventana, y una tarea ya no pasa a nota): a un día es una tarea de ese día (su primera línea, el título; lo demás, sus detalles; sus casillas, subtareas), el mismo registro; ⌘Z la devuelve tal cual; una sesión no va a «Sin fecha»', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
-      const t = await M.personal.tarea({ txt: 'Tarea XC6', fecha: '2026-11-12', hora: '10:00', cliente: CLIENTE });
-      const r0 = await caRec(t.id); await M._in.idbPut('tareas', t.id, { ...r0, detalles: 'Llevar el trípode', subtareas: [{ id: 'stxc6a', txt: 'Cargar baterías', hecha: true }, { id: 'stxc6b', txt: 'Limpiar el objetivo' }] });
       const n = await M.personal.tarea({ tipo: 'nota', txt: 'Idea XC6\nPreguntar por la terraza\n[] Pedir el plano' });
       await taSes('ss-xc6', { txt: 'Sesión XC6', fecha: '2026-11-12', hora: '09:00', clientes: [CLIENTE] });
-      M.personal._test.olvidar(); await taAbrir();
-      igual([M.personal.arrastre.vale(t.id, 'notas'), await M.personal.arrastre.soltar(t.id, 'notas')], [false, null], 'una tarea pasa a nota');
-      // la nota de un cliente a «Hoy», con todo
-      const TX = 'Tarea XC6\nLlevar el trípode\n[x] Cargar baterías\n[] Limpiar el objetivo', c = await M.personal.tarea({ tipo: 'nota', txt: TX, cliente: CLIENTE }); await M.personal.render(); const antes = json(await caRec(c.id));
-      await xcArrastra(`.pp-tareas [data-nid="${c.id}"]`, 'hoy');
-      let m, r = await caRec(c.id);
+      const TX = 'Tarea XC6\nLlevar el trípode\n[x] Cargar baterías\n[] Limpiar el objetivo', c = await M.personal.tarea({ tipo: 'nota', txt: TX, cliente: CLIENTE }), antes = json(await caRec(c.id));
+      M.personal._test.olvidar(); await xcVent();
+      await im6Lleva(xcF(c.id), xcDia('2026-11-10')); let r = await caRec(c.id);
       ok(r.tipo === 'tarea' && r.id === c.id && r.cliente === CLIENTE && r.fecha === '2026-11-10' && r.txt === 'Tarea XC6' && r.detalles === 'Llevar el trípode', 'la nota no pasó a tarea: ' + json(r));
       igual((r.subtareas || []).map(x => [x.txt, !!x.hecha]), [['Cargar baterías', true], ['Limpiar el objetivo', false]], 'sus subtareas');
       ppTecla('z', { metaKey: true }); await espera(200); igual(json(await caRec(c.id)), antes, '⌘Z no la devuelve tal cual');
-      // una nota a «Mañana»
-      await xcArrastra(`.pp-tareas [data-nid="${n.id}"]`, 'man');
-      r = await caRec(n.id); ok(r.tipo === 'tarea' && r.fecha === '2026-11-11' && r.txt === 'Idea XC6' && r.detalles === 'Preguntar por la terraza' && (r.subtareas || []).length === 1, 'la nota a «Mañana»: ' + json(r));
-      // una sesión no va a «Sin fecha»
-      const s0 = json(await caRec('ss-xc6'));
-      m = await xcArrastra('.pp-tareas .pp-tk[data-tid="ss-xc6"]', 'sinfecha'); ok(!/pp-dropd/.test(m.marca || ''), '«Sin fecha» se marca para una sesión');
-      igual(json(await caRec('ss-xc6')), s0, 'la sesión cambió');
-    } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
+      await im6Lleva(xcF(n.id), xcDia('2026-11-11'));
+      r = await caRec(n.id); ok(r.tipo === 'tarea' && r.fecha === '2026-11-11' && r.txt === 'Idea XC6' && r.detalles === 'Preguntar por la terraza' && (r.subtareas || []).length === 1, 'la nota a mañana: ' + json(r));
+      const s0 = json(await caRec('ss-xc6')), m = await im6Lleva(xcF('ss-xc6'), '.pp-sin'); ok(!/pp-dropd/.test(m || ''), '«Sin fecha» se marca para una sesión'); igual(json(await caRec('ss-xc6')), s0, 'la sesión cambió');
+    } finally { if (M.personal) await M.personal.set({ vista: 'lista' }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('XC7', 'Arrastrar a «Más adelante» (D-412): se abre el calendario de la fecha; elegir un día lo pone, conservando la hora; cancelar no cambia nada; con la Mesa en pausa no se arrastra; en Semana sigue como siempre', async () => {
+  prueba('XC7', 'Llevar una tarea a otra semana (D-412, al día a propósito con D-940 y D-972: antes, «Más adelante» abría un calendario): desde la ventana en Mes, conservando la hora; con la Mesa en pausa no se coge', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1, 'Foto', 20)]); await sinTareas();
       const a = await M.personal.tarea({ txt: 'Adelante XC7', fecha: '2026-11-10', hora: '12:00' });
-      await taAbrir();
-      await xcArrastra(`.pp-tareas .pp-tk[data-tid="${a.id}"]`, 'despues');
-      const ab = await hasta(() => M.controles.abierto(), 2000, 'no se abre el calendario');
-      ok(ab.tipo !== 'hora', 'se abre otra cosa: ' + ab.tipo);
-      const d = await hasta(() => ab.pop.querySelector('.mx-d[data-v="2026-11-20"]'), 2000, 'el día 20 en el calendario');
-      d.click(); await espera(250);
-      let r = await caRec(a.id); igual([r.fecha, r.hora], ['2026-11-20', '12:00'], 'el día elegido');
-      ok(!M.controles.abierto(), 'el calendario sigue abierto');
-      await xcArrastra(`.pp-tareas .pp-tk[data-tid="${a.id}"]`, 'hoy'); igual((await caRec(a.id)).fecha, '2026-11-10', 'a «Hoy»');
-      await xcArrastra(`.pp-tareas .pp-tk[data-tid="${a.id}"]`, 'despues');
-      await hasta(() => M.controles.abierto(), 2000, 'no se abre el calendario la segunda vez');
-      tecla('Escape'); await espera(250);
-      igual((await caRec(a.id)).fecha, '2026-11-10', 'cancelar cambió la fecha');
-      // con la Mesa en pausa no se coge
+      await xcVent(); await M.personal.set({ vista: 'mes', tmes: 0 }); await espera(80);
+      await im6Lleva(xcF(a.id), '.pp-md[data-day="2026-11-20"]'); const r = await caRec(a.id); igual([r.fecha, r.hora], ['2026-11-20', '12:00'], 'el día elegido');
       const bc = new W.BroadcastChannel('mesa-feed');
       try {
         bc.postMessage({ t: 'claim', id: 'otra-pestana-de-prueba' }); await hasta(() => M._in.locked, 3000, 'la mesa pausada');
-        const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${a.id}"]`, 'man'); ok(!m.fantasma && !m.vacios && !/pp-dropd/.test(m.marca || ''), 'en pausa se arrastra: ' + json(m));
+        const m = await im6Lleva(xcF(a.id), '.pp-md[data-day="2026-11-12"]'); ok(!/pp-dropd/.test(m || '') && !q('.cghost'), 'en pausa se arrastra: ' + m);
       } finally { bc.close(); qa('.lock').forEach(x => x.remove()); await M._test.claim(); await hasta(() => !M._in.locked, 3000, 'la mesa activa otra vez'); }
-      igual((await caRec(a.id)).fecha, '2026-11-10', 'en pausa cambió');
-    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
+      igual((await caRec(a.id)).fecha, '2026-11-20', 'en pausa cambió');
+    } finally { if (M.personal) await M.personal.set({ vista: 'lista' }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
-  prueba('XC8', 'Arreglos de la revisión funcional del lote 3 (D-411, D-412): con «Hechas hoy» abierta, la casilla de otra fila marca a la primera y la ventana se cierra; un arrastre la cierra y su Esc lo cancela; una vencida marcada se queda su momento en «Se ha pasado»; con «Todas», marcada en Avisos también espera; en la página de un esporádico el contador no cuenta sus sesiones; al desmarcar en la ventana el foco sigue en ella', async () => {
+  prueba('XC8', '«Hechas hoy» en la página de un esporádico (D-411; al día a propósito, D-972: antes, también en la página personal): marcada en su fila, un momento tachada y luego ahí; la casilla de otra fila con la ventana abierta marca a la primera y la cierra; una vencida marcada se queda su momento en «Se ha pasado»; al desmarcar en la ventana el foco sigue en ella, y vuelve a su grupo', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
-      await tablero([pub(1, 'Foto', 20)]); await sinTareas();
-      const a = await M.personal.tarea({ txt: 'Hecha XC8', fecha: '2026-11-10' }); await M.personal.hecha(a.id);
-      const b = await M.personal.tarea({ txt: 'Otra hecha XC8', fecha: '2026-11-10' }); await M.personal.hecha(b.id);
-      const c = await M.personal.tarea({ txt: 'Por marcar XC8', fecha: '2026-11-10' });
-      const v = await M.personal.tarea({ txt: 'Vencida XC8', fecha: '2026-11-04' });
-      await taAbrir();
-      // la casilla de otra fila con la ventana abierta
-      xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana');
-      taFila(c.id).querySelector('.pp-ck').click(); await espera(150);
-      ok((await caRec(c.id)).hecha && !q('.pp-tareas .pp-hh'), 'con la ventana abierta, la casilla no marca o la ventana sigue');
-      ppTecla('z', { metaKey: true }); await hasta(async () => !(await caRec(c.id)).hecha, 3000, '⌘Z tras esa casilla');
-      // un arrastre la cierra; su Esc lo cancela
-      await M.personal.render(); xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana otra vez');
-      const f0 = (await caRec(c.id)).fecha;
-      const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${c.id}"]`, 'man', { esc: true });
-      ok(m.zonas.includes('man') && !m.hh, 'el arrastre no cierra la ventana');
-      igual((await caRec(c.id)).fecha, f0, 'Esc con la ventana abierta no cancela el arrastre');
-      // la vencida, su momento en «Se ha pasado»
-      await M.personal.render(); taFila(v.id).querySelector('.pp-ck').click(); await espera(300);
-      igual(taDonde(v.id), 'pasado', 'marcada, la vencida salta de grupo en su momento');
-      await hasta(() => !taFila(v.id), 2600, 'la vencida no se va');
-      // al desmarcar en la ventana, el foco sigue en ella
-      xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana');
-      q(`.pp-tareas .pp-hh [data-tid="${a.id}"] .pp-ck`).click(); await espera(150);
+      await tablero([pub(1, 'Foto', 20)]); await sinTareas(); await sgEsp('xc8esp', 'Boda XC8'); const cliente = 'xc8esp';
+      const a = await M.personal.tarea({ txt: 'Hecha XC8', fecha: '2026-11-10', cliente }); await M.personal.hecha(a.id);
+      const c = await M.personal.tarea({ txt: 'Por marcar XC8', fecha: '2026-11-10', cliente }), v = await M.personal.tarea({ txt: 'Vencida XC8', fecha: '2026-11-04', cliente });
+      await taEsp(cliente); igual(xcNum(), 1, 'el contador'); const hh = () => q('.pp-ep-tn .pp-hh');
+      xcCont().click(); await hasta(hh, 2000, 'la ventana'); taFila(c.id).querySelector('.pp-ck').click(); await espera(350);
+      ok((await caRec(c.id)).hecha && !hh(), 'con la ventana abierta, la casilla no marca o la ventana sigue'); ok(taFila(c.id) && taFila(c.id).classList.contains('hecha'), 'la fila no se queda tachada un momento'); await hasta(() => !taFila(c.id), 2600, 'la hecha no se va');
+      ppTecla('z', { metaKey: true }); await hasta(() => taFila(c.id), 3000, '⌘Z tras esa casilla');
+      taFila(v.id).querySelector('.pp-ck').click(); await espera(300); igual(taDonde(v.id), 'pasado', 'marcada, la vencida salta de grupo en su momento'); await hasta(() => !taFila(v.id), 2600, 'la vencida no se va');
+      xcCont().click(); await hasta(hh, 2000, 'la ventana'); q(`.pp-ep-tn .pp-hh [data-tid="${a.id}"] .pp-ck`).click(); await espera(150);
       ok(D.activeElement && D.activeElement.closest && D.activeElement.closest('.pp-hhw'), 'al desmarcar, el foco se pierde: ' + (D.activeElement && D.activeElement.className));
-      tecla('Escape'); await espera(60);
-    } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false, avTareas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
+      tecla('Escape'); await hasta(() => !hh() && taFila(a.id) && taDonde(a.id) === 'hoy', 3000, 'desmarcada no vuelve a su grupo');
+    } finally { await epFin(); }
   });
 
   prueba('XC10', 'Arreglo de la revisión del lote 3 (D-413): la «Hecha» del iPhone sobre una tarea que en el Mac es ahora una nota (con una Mesa de antes de D-760) no la marca: «no existe»', async () => {
@@ -278,43 +178,26 @@
     } finally { await sinTareas(); }
   });
 
-  prueba('XC11', 'Arreglos de la segunda ronda del lote 3 (D-411, D-413): Enter en una de «Hechas hoy» abre su tarjeta y cierra la ventana; con un cliente en el filtro las horas de la ventana van alineadas; con «Todas», marcada en Avisos, su fila de la Lista no se pliega; una nota-lista con casillas en varios bloques pasa a tarea con todas sus subtareas; el iPhone no enseña las fotos de una nota; si el cliente filtrado se queda sin tareas, el contador sale igual', async () => {
+  prueba('XC11', 'Arreglos de la segunda ronda del lote 3 (D-411, D-413): en la página de un esporádico, Enter en una de «Hechas hoy» abre su tarjeta y cierra la ventana, y sus horas van alineadas; una nota-lista con casillas en varios bloques pasa a tarea con todas sus subtareas; el iPhone no enseña las fotos de una nota', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
-      await tablero([pub(1, 'Foto', 20)]); await sinTareas();
-      for (const [id, txt] of [['xc11esp', 'Alba & Roca XC11'], ['xc11b', 'Segundo XC11']]) await M.personal._p.hacer([{ id, despues: { id, tipo: 'esporadico', txt, creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]);
-      const a = await M.personal.tarea({ txt: 'Hecha XC11', fecha: '2026-11-10', cliente: CLIENTE }); await M.personal.hecha(a.id);
-      const b = await M.personal.tarea({ txt: 'Otra hecha XC11', fecha: '2026-11-10', cliente: CLIENTE }); await M.personal.hecha(b.id);
-      await taAbrir({ tcli: CLIENTE });
-      xcCont().click(); await hasta(() => q('.pp-tareas .pp-hh'), 2000, 'la ventana');
-      const hs = qa('.pp-tareas .pp-hh .pp-hhh').map(e => Math.round(e.getBoundingClientRect().right));
-      ok(hs.length === 2 && hs[0] === hs[1] && qa('.pp-tareas .pp-hh .pp-hhf').every(f => f.children.length === 4), 'con el filtro, las horas no alinean: ' + json(hs));
-      const tv = q(`.pp-tareas .pp-hh [data-tid="${a.id}"] [data-pp="tver"]`); tv.focus(); tv.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(200);
-      ok(q('.pp-card') && !q('.pp-tareas .pp-hh'), 'Enter no abre su tarjeta o no cierra la ventana');
-      M.personal._p.cerrarCard(true); await espera(100);
-      // con «Todas», marcada en otro sitio, su fila de la Lista no se pliega
-      const c = await M.personal.tarea({ txt: 'Por marcar XC11', fecha: '2026-11-10' });
-      await M.personal.set({ tcli: null, avTareas: true, ttodas: true }); await M.personal.render();
-      await M.personal.hecha(c.id); await espera(1150);
-      const f = taFila(c.id); ok(f && !f.getAnimations().length && f.getBoundingClientRect().height > 20, 'con «Todas», su fila de la Lista se pliega');
-      await espera(500); await M.personal.set({ avTareas: false, ttodas: false }); await M.personal.render();
+      await tablero([pub(1, 'Foto', 20)]); await sinTareas(); await sgEsp('xc11esp', 'Alba & Roca XC11'); const cliente = 'xc11esp';
+      const a = await M.personal.tarea({ txt: 'Hecha XC11', fecha: '2026-11-10', cliente }); await M.personal.hecha(a.id);
+      const b = await M.personal.tarea({ txt: 'Otra hecha XC11', fecha: '2026-11-10', cliente }); await M.personal.hecha(b.id);
+      await taEsp(cliente); xcCont().click(); await hasta(() => q('.pp-ep-tn .pp-hh'), 2000, 'la ventana');
+      const hs = qa('.pp-ep-tn .pp-hh .pp-hhh').map(e => Math.round(e.getBoundingClientRect().right)); ok(hs.length === 2 && hs[0] === hs[1], 'las horas no alinean: ' + json(hs));
+      const tv = q(`.pp-ep-tn .pp-hh [data-tid="${a.id}"] [data-pp="tver"]`); tv.focus(); tv.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(200);
+      ok(q('.pp-card') && !q('.pp-ep-tn .pp-hh'), 'Enter no abre su tarjeta o no cierra la ventana'); M.personal._p.cerrarCard(true); await espera(100); M.personal._p.salirEsp(false);
       // una nota-lista en varios bloques
       const n = await M.personal.tarea({ tipo: 'nota', txt: 'Viaje XC11\n[] pasaporte\n[] cargador\n\n[] taxi' });
-      await M.personal.render(); await xcArrastra(`.pp-tareas [data-nid="${n.id}"]`, 'man');
-      igual(((await caRec(n.id)).subtareas || []).map(x => x.txt), ['pasaporte', 'cargador', 'taxi'], 'sus casillas, todas subtareas');
-      const e = await M.personal.tarea({ tipo: 'nota', txt: 'Del esporádico XC11', cliente: 'xc11esp' });
+      await xcVent(); await im6Lleva(xcF(n.id), xcDia('2026-11-11')); igual(((await caRec(n.id)).subtareas || []).map(x => x.txt), ['pasaporte', 'cargador', 'taxi'], 'sus casillas, todas subtareas');
       // el iPhone no enseña las fotos de una nota
-      const r0 = await caRec(e.id); await M._in.idbPut('tareas', e.id, { ...r0, fotos: [{ id: 'tfxc11', w: 10, h: 10 }] }); M.personal._test.olvidar();
+      const e = await M.personal.tarea({ tipo: 'nota', txt: 'Del esporádico XC11', cliente }), r0 = await caRec(e.id); await M._in.idbPut('tareas', e.id, { ...r0, fotos: [{ id: 'tfxc11', w: 10, h: 10 }] }); M.personal._test.olvidar();
       const it = (await M.personal.lista()).find(x => x.id === e.id); ok(it && it.fotos === 0, 'el iPhone enseña las fotos de una nota: ' + json(it && it.fotos));
-      // el cliente filtrado se queda sin tareas: el contador sale igual
-      const solo = await M.personal.tarea({ txt: 'Sola XC11', fecha: '2026-11-12', cliente: 'xc11b' }), libre = await M.personal.tarea({ txt: 'Libre XC11', fecha: '2026-11-10' }); await M.personal.hecha(libre.id);
-      await M.personal.set({ tcli: 'xc11b' }); await M.personal.render(); igual(M.personal._p.st.tcli, 'xc11b', 'el filtro del segundo');
-      await M.personal.borrar(solo.id); await M.personal.render();
-      ok(xcCont() && xcNum() >= 1, 'sin tareas del cliente filtrado, no sale el contador');
-    } finally { if (M.personal) await M.personal.set({ vista: 'lista', tcli: null, ttodas: false, avTareas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
+    } finally { if (M.personal) await M.personal.set({ vista: 'lista' }); await epFin(); }
   });
 
-  prueba('XC9', 'Arreglos de la revisión del lote 3 (D-411 a D-413): en la página de un esporádico «Hechas hoy» cuenta sus tareas, no sus sesiones; la ventana va fija bajo su contador y cabe en pantalla; una nota con casillas entre su texto pasa a tarea con ellas como subtareas (al día a propósito, D-760); la copia de una nota va fija; al pasar sobre «Hoy» no se marca «Mañana»; las filas no responden al ratón mientras dura', async () => {
+  prueba('XC9', 'Arreglos de la revisión del lote 3 (D-411 a D-413): en la página de un esporádico «Hechas hoy» cuenta sus tareas, no sus sesiones; la ventana va fija bajo su contador y cabe en pantalla; una nota con casillas entre su texto pasa a tarea con ellas como subtareas (al día a propósito, D-760); la copia de una nota va fija; al pasar sobre un día solo se marca ese', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-19T10:00:00+01:00');
     try {
       await epListo();
@@ -332,16 +215,14 @@
       // ida y vuelta, con casillas en los detalles
       const t = await M.personal.tarea({ txt: 'Ida y vuelta XC9', fecha: '2026-11-20' });
       const r0 = await caRec(t.id); await M._in.idbPut('tareas', t.id, { ...r0, detalles: 'Luz\n[] Comprar pilas', subtareas: [{ id: 'stxc9a', txt: 'Cargar' }] }); M.personal._test.olvidar();
-      await taAbrir();
-      const m = await xcArrastra(`.pp-tareas .pp-tk[data-tid="${t.id}"]`, 'hoy');
-      ok(!q('.pp-tareas .pp-tman.pp-dropd') && /pp-dropd/.test(m.marca || ''), 'sobre «Hoy» se marca también «Mañana» o no se marca «Hoy»');
+      await xcVent();
       await M.personal._p.cambiar(t.id, x => { for (const c of ['fecha', 'detalles', 'subtareas']) delete x[c]; x.tipo = 'nota'; x.txt = 'Ida y vuelta XC9\nLuz\n[] Comprar pilas\n[] Cargar'; return x; }); await M.personal.render(); let r;
-      // la copia de una nota, fija; las filas, sin ratón
-      const pt = await hasta(() => q(`.pp-tareas [data-nid="${t.id}"]`), 2000, 'la nota');
-      const rp = pt.getBoundingClientRect(); puntero('pointerdown', pt, rp.left + 20, rp.top + 20); puntero('pointermove', D, rp.left + 30, rp.top + 32); await espera(80);
-      const g = q('.cghost'), fila = q('.pp-tareas .pp-tk'), mid = [g && W.getComputedStyle(g).position, fila && W.getComputedStyle(fila).pointerEvents];
-      const z = q('.pp-tareas [data-dz="hoy"]'), rz = z ? z.getBoundingClientRect() : { left: 0, top: 0 }; puntero('pointermove', D, rz.left + 40, rz.top + 8); puntero('pointerup', D, rz.left + 40, rz.top + 8); await espera(200);   // let go before checking: a failure leaves no drag half done
-      ok(mid[0] === 'fixed' && (!fila || mid[1] === 'none'), 'la copia de la nota no va fija o las filas responden: ' + json(mid));
+      // la copia de una nota, fija; las fichas, sin ratón (al día a propósito, D-972: en la ventana)
+      const pt = await hasta(() => im6q(xcF(t.id)), 2000, 'la nota'), z = im6q(xcDia('2026-11-19'));
+      const rp = pt.getBoundingClientRect(); puntero('pointerdown', pt, rp.left + 20, rp.top + 10); puntero('pointermove', D, rp.left + 30, rp.top + 32); await espera(80);
+      const g = q('.cghost'), mid = g && W.getComputedStyle(g).position;
+      const rz = z.getBoundingClientRect(); puntero('pointermove', D, rz.left + 40, rz.top + 60); const marcas = qa('.pp-dropd').map(e => e.dataset.day); puntero('pointerup', D, rz.left + 40, rz.top + 60); await espera(200);   // let go before checking: a failure leaves no drag half done
+      igual([mid, marcas], ['fixed', ['2026-11-19']], 'la copia de la nota no va fija, o se marca más de un día');
       r = await caRec(t.id); ok(r.tipo === 'tarea' && r.detalles === 'Luz' && (r.subtareas || []).map(x => x.txt).join() === 'Comprar pilas,Cargar', 'de vuelta, sus casillas no son subtareas: ' + json(r));   // las casillas escritas en sus detalles vuelven como subtareas (D-413)
     } finally { await epFin(); }
   });

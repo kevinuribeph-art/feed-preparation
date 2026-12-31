@@ -197,7 +197,7 @@
     relojEn('2026-11-20T10:00:00+01:00');
     try {
       await seListo(); await paginaAbierta(); await ppClic('.pp-tabs [data-p="clientes"]').catch(() => {});
-      await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
+      await M.personal.render();
       const linea = () => q(`.pp-bw[data-c="${CLIENTE}"] .clf-c`);
       ok(!linea() || linea().classList.contains('vacia'), 'una línea sin cuota ni cobros');
       // the fee alone: this month not issued yet
@@ -231,7 +231,7 @@
       M.personal._p.salirEsp(false); await espera(120);
       // the monthly line opens «Cobros», over the page, without its board; the block still opens its board
       await ppLista('mensuales');
-      const cur0 = M._in.curClient; M.personal.cerrar(); await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
+      const cur0 = M._in.curClient; M.personal.cerrar(); await paginaAbierta(); await M.personal.render();
       linea().click(); await hasta(() => q('.detail[data-dlg="editclient"] #ecp-cobros:not([hidden])'), 3000, '«Cobros» al pulsar la línea');
       ok(M.personal.abierta() && M._in.curClient === cur0, 'la línea abre el tablero');
       M._in.closeDetail();
@@ -245,14 +245,14 @@
     await tablero([pub(1)]); await sinTareas();
     relojEn('2026-11-20T10:00:00+01:00');
     try {
-      await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false }, avTareas: false }); await M.personal.render();
+      await paginaAbierta(); await M.personal.set({ avTareas: false }); await M.personal.render();
       const n0 = ppCifras().pasado;
       await M.cobros.cargar([{ id: 'c4-a', cliente: CLIENTE, periodo: '2026-10', importe: 380, factura: '2026-028', emitida: '2026-10-26', vence: '2026-11-05' },
         { id: 'c4-b', cliente: CLIENTE, periodo: '2026-11', importe: 450, factura: '2026-031', emitida: '2026-11-15', vence: '2026-11-25' }]);
       const lin = () => q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="c4-a"]');
       const l = await hasta(lin, 3000, 'la línea de la factura retrasada');
       ok(!q('.pp-av[data-pp="cobro"][data-id="c4-b"]'), 'una pendiente sale en Avisos');
-      igual(ppCifras().pasado, n0 + 1, 'no cuenta en «Se ha pasado»'); igual(qa('.pp-top .pt-t').length, 4, 'una quinta tarjeta');
+      igual(ppCifras().pasado, n0 + 1, 'no cuenta en «Se ha pasado»'); igual(qa(PT4).length, 4, 'falta una tarjeta de arriba');
       igual([l.classList.contains('sinprog'), l.querySelector('.pp-nm').textContent, l.querySelector('.pt-voz').textContent, l.querySelector('.pp-est').textContent.replace(/\u00a0/g, ' ')], [true, 'Factura 2026-028', ', ' + NOMBRE, '380 €, 15 días tarde'], 'su factura, su cliente, su importe y su retraso');   // al día a propósito (D-930)
       ok(/5 nov/.test(l.title), 'su vencimiento, al pasar: ' + l.title);
       ok(l.querySelector('.pp-afoto.vacia svg'), 'sin el euro');
@@ -387,7 +387,7 @@
         await coFicha(CLIENTE, 'cobros'); await espera(60);
         const m1 = [...mide('.co-e.ok', tema), ...mide('.co-e.pend', tema), ...mide('.co-e.tarde', tema), ...mide('.co-e.sin', tema), ...mide('.co-fe', tema), ...mide('.co-mas', tema), ...mide('.co-t th', tema)];
         M._in.closeDetail();
-        await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
+        await paginaAbierta(); await M.personal.render();
         const m2 = [...mide(`.pp-bw[data-c="${CLIENTE}"] .clf-c span`, tema), ...mide('.pt-t[data-t="cob"] :is(.pt-n,.pt-z,.pt-c>span,.pt-fn>span,.pt-fn small)', tema), ...mide('.pp-av[data-pp="cobro"] .pp-est', tema), ...mide('.pp-av[data-pp="cobro"] .pp-nm', tema)];
         paginaCerrada(); await vistaCliente(true); M._in.render(); await espera(80);
         const m3 = [...mide('.co-ce.ok', tema), ...mide('.co-ce.pend', tema), ...mide('.co-ce.rojo', tema), ...mide('.co-vp', tema), ...mide('.co-vp .rojo', tema), ...mide('.co-vl .n', tema), ...mide('.co-vh span', tema), ...mide('.co-vprox', tema)];
@@ -430,7 +430,7 @@
       x = await M.importData(d, { confirm: false }); ok(x && x.ok, 'importar otra vez');
       ok(await M._in.idbGet('cfacturas', pdfAqui), 'el PDF perdido aquí no vuelve del archivo');
       // the sums leave out a client that doesn't exist
-      await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
+      await paginaAbierta(); await M.personal.render();
       const suma0 = q('.pt-t[data-t="cob"]').textContent; ok(/\d €/.test(suma0), 'la tarjeta «Por cobrar» sin sumas: ' + suma0);
       await M._in.idbPut('cobros', 'c8-huerfano', { id: 'c8-huerfano', cliente: 'nadie-c8', periodo: '2026-10', importe: 999, factura: '', emitida: '2026-10-01', vence: '2026-12-01', cobrada: '', pdf: '', at: new Date().toISOString() }); await CB().leer(true);
       await M.personal.render();
@@ -481,7 +481,7 @@
       delete D.documentElement.dataset.theme; if (tema0) D.documentElement.dataset.theme = tema0;
       M._in.closeDetail();
       // the sums are no longer in this header (al día a propósito, D-911)
-      await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
+      await paginaAbierta(); await M.personal.render();
       ok(!q('.pp-ing') && q('.pp-clientes .pp-phr') && !/€/.test(q('.pp-clientes .pp-phr').textContent), 'las sumas siguen en la cabecera de Clientes');
       // the line of a block lights alone
       ok(!deRegla(/\.pp-bw:hover/, 'background'), 'al pasar por la línea se ilumina el bloque');
@@ -532,7 +532,7 @@
       ok(!bm.disabled, '«+ Cobro» apagado sin sesiones');   // siempre se pulsa: un cobro libre (D-377, a propósito; antes, apagado y en --faint)
       T.salirEsp(false); await ppLista('mensuales');   // its page leaves «Esporádicos» on (D-377)
       // the line of a block with air; «1 · 2» in its line when it is narrow
-      await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
+      await M.personal.render();
       const blq = q(`.pp-bw[data-c="${CLIENTE}"] .clf-b`), lin = q(`.pp-bw[data-c="${CLIENTE}"] .clf-c`);   // al día a propósito: el bloque es la tarjeta (D-768)
       ok(lin && lin.getBoundingClientRect().left >= blq.getBoundingClientRect().right - .5, 'el cobro se monta con su nombre');
       fr.style.width = '1100px'; await espera(300); await M.personal.render(); await espera(60);

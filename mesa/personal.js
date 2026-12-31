@@ -682,7 +682,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // whose something new of the window is (D-942): its only mark; null, nobody has said
   const deFiltro = () => { const q = st.tf.q; return q.length !== 1 ? null : q[0] === PERS ? PERS : q[0] === TRAB ? [] : [q[0]]; };
   // ---- /inicio-mesa · lote 6 ----
-  // ven: its window (D-938), what it draws: { nueva, cuerpo, sin }. The page's own went (D-964): its card is «Tu día» (portada.js)
+  // A list of tasks: in its window (ven, D-938), { nueva, cuerpo, sin }; in the page of a sporadic client (pg.cli), its groups. The personal page has «Tu día» (portada.js, D-972)
   function tareasHTML(R, pg, ven) {
     const X = I(), hoy = R.hoy, fin = addD(hoy, 6), CV = ven ? cosasV(R) : null, l = ven ? CV.l.filter(k => pasaV(k)) : tareas().filter(k => conCli(k, pg.cli));
     const venc = k => !k.hecha && !k.espera && k.fecha && ultDia(k) < hoy;   // a session, once its last day passed (D-218); a deliverable the client has to approve, never
@@ -2583,7 +2583,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       cambiar(id, x => { if (v > x.fecha) x.fin = { fecha: v }; else delete x.fin; return x; }).then(() => { pintar(); finCard(id, v > r.fecha ? null : '[data-pp="fin"]'); });
       return;
     }
-    if (t.matches('[data-pp="pt-dent"]')) { if (EXT.portada) EXT.portada.marcaEnt(t); return; }   // a campaign's deliverable in «Tu día» (D-968)
+    if (t.matches('[data-pp="pt-dent"]')) { if (EXT.portada) EXT.portada.marcaEnt(t); return; }   // a campaign's deliverable in «Tu día» (D-969)
     if (t.matches('[data-pp="ck"]')) {
       const id = t.dataset.id;   // checked in its row: struck out a moment, then to «Hechas hoy» or, in «Tu día», over the line (D-411, D-967)
       if (!t.checked) hhQueda(id); else if (t.closest('.pp-tg, .pt-df')) hhSale(id);

@@ -967,7 +967,7 @@
       await P.hacer([{ id: e.id, despues: e }, { id: e2.id, despues: e2 }]);
       await M.sesiones._test.crear({ txt: 'Reunión suya', clase: 'reunion', fecha: hoyP, hora: '11:00', cliente: e.id, visible: false });
       await M.sesiones._test.crear({ txt: 'Sesión suya', clase: 'foto', fecha: hoyP, hora: '12:00', cliente: e2.id });
-      await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
+      await M.personal.render();
       await ppLista('esporadicos'); await espera(80);
       const ico = id => { const x = q(`[data-pp="esp"][data-id="${id}"] .tj-s svg`); return x ? x.innerHTML : ''; };
       ok(/M16 21v-2a4 4 0 0 0-4-4H6/.test(ico(e.id)), 'una reunión no lleva el icono de reunión: ' + ico(e.id));

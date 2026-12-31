@@ -304,8 +304,8 @@
       const barra = async (txt, espero = ['0']) => { await geNueva('2026-11-05', ''); await espera(60); sqIntro(txt); await dqPulsa('personal'); return tuNace(await geTarea(txt), espero, txt); };
       const a = await barra('TU223 barra'); igual(await suena(a.id), [], 'al nacer'); await hora(a.id, '18:00'); igual(await suena(a.id), [TU_H], 'la barra, con hora');
       const b = await barra('TU223 barra, a mañana'); await dia(b.id, '2026-11-06'); igual(await suena(b.id), [TU_M], 'la barra, a mañana');
-      const c = await barra('TU223 arrastrada'); ok(await M.personal.arrastre.soltar(c.id, 'man'), 'no se arrastra'); igual([(await sgT(c.id)).fecha, await suena(c.id)], ['2026-11-06', [TU_M]], 'arrastrada a «Mañana»');
-      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(80); await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5')); await sqQuieto(M._in.root());
+      const c = await barra('TU223 arrastrada'); await xcVent(); await im6Lleva(xcF(c.id), xcDia('2026-11-06')); igual([(await sgT(c.id)).fecha, await suena(c.id)], ['2026-11-06', [TU_M]], 'arrastrada a mañana, en su ventana'); await espera(450);   // el clic que acaba un arrastre no abre nada
+      await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-05"]'), 2000, 'el día 5')); await sqQuieto(M._in.root());
       { const i = geIn(); i.focus(); i.value = 'TU223 ventana'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); naTecla(i, 'Enter'); await dqPulsa('personal'); } const v = await tuNace(await geTarea('TU223 ventana'), ['0'], 'la ventana del día'); M.diaVentana.cerrar(); await espera(300); igual(await suena(v.id), [], 'la ventana del día, al nacer'); await hora(v.id, '18:00'); igual(await suena(v.id), [TU_H], 'la ventana del día, con hora');
       ok(await M.personal.nuevaTarea({ fecha: '2026-11-05' }), 'no se abre una ficha nueva'); await espera(80); { const i = ppCard().querySelector('[data-pp="ct"]'); i.focus(); i.textContent = 'TU223 ficha'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); } await dqPulsaMini('c-personal'); const f = await tuNace(await geTarea('TU223 ficha'), ['0'], 'la ficha'); T.cerrarCard(true); await espera(80); igual(await suena(f.id), [], 'la ficha, al nacer'); await dia(f.id, '2026-11-06'); igual(await suena(f.id), [TU_M], 'la ficha, a mañana');
       await jzPone([{ id: 'tktu223ayer', txt: 'TU223 de ayer', fecha: '2026-11-04', personal: true }]); await M.personal.render(); ok((await M.avisos.cosa('tar|tktu223ayer', ['0'])).ok, 'su aviso'); igual(await suena('tktu223ayer'), [], 'la de ayer ya sonó'); await dia('tktu223ayer', '2026-11-06'); igual(await suena('tktu223ayer'), [TU_M], 'la de ayer, a mañana');
@@ -373,7 +373,7 @@
       await elige(CLIENTE); await crea('SF227 nadie falta', 'sf-zeta', null, [CLIENTE, null, false], 'no falta ninguno'); quita(); sqIntro('SF227 personal'); await dqPulsa('personal'); await geTarea('SF227 personal'); await espera(120); igual(dice(), null, 'personal');
       quita(); sqIntro('SF227 pregunta'); await dqPulsa('trabajo'); await dqMarca('sf-largo', 'sf-zeta', CLIENTE); await tuFuera('sf-largo', () => tuFuera('sf-zeta', async () => { await dqPulsa('listo'); const t = await geTarea('SF227 pregunta'); await hasta(dice, 3000, 'el aviso'); igual([dice(), await sqDe(t.id)], ['La tarea se ha creado sin 2 de sus clientes: ya no están en la Mesa.', [CLIENTE, null, false]], 'con la pregunta, de tres'); }));
       quita(); sqIntro('SF227 sin cliente'); await dqPulsa('trabajo'); await dqPulsa('listo'); await geTarea('SF227 sin cliente'); await espera(120); igual(dice(), null, 'sin cliente');
-      await M.personal.set({ vista: 'semana', tsem: 0, tcli: null }); await espera(80); await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-06"]'), 2000, 'el día 6')); await sqQuieto(M._in.root()); { const i = geIn(); i.focus(); i.value = 'SF227 del día'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); naTecla(i, 'Enter'); }
+      await M.personal.set({ vista: 'semana', tsem: 0 }); await espera(80); await geAbre(await hasta(() => q('.pp-sd[data-day="2026-11-06"]'), 2000, 'el día 6')); await sqQuieto(M._in.root()); { const i = geIn(); i.focus(); i.value = 'SF227 del día'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); naTecla(i, 'Enter'); }
       await dqPulsa('trabajo'); await dqMarca('sf-zeta'); quita(); await tuFuera('sf-zeta', async () => { await dqPulsa('listo'); const t = await geTarea('SF227 del día'); await espera(150); igual([dice(), await sqDe(t.id)], ['La tarea se ha creado sin su cliente: ya no está en la Mesa.', ['', null, false]], 'en la ventana del día'); });
       { const a = qa('.toasts .toast').pop(), b = a.getBoundingClientRect(); a.style.pointerEvents = 'auto'; const o = D.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); ok(o && o.closest('.toast'), 'el aviso queda debajo de la ventana del día'); }
     });
@@ -584,7 +584,7 @@
   // ---- calendario-safari (30/12/2026): el calendario que se abre desde un botón, un menú, «/fecha» o al soltar no se cierra solo (D-900) ----
   // Vive en un hueco escondido de 1 px (`.pp-fpick`). Safari lo desplazaba para enseñar el campo que coge el foco, y ese desplazamiento
   // cerraba el calendario a los 20 ms. Chrome no lo hace solo: aquí se le pide al hueco que se desplace, y no debe poder.
-  prueba('JT30', 'El calendario de «Reprogramar», el de «/fecha», el de soltar en «Más adelante» y el del día clave de una campaña siguen abiertos: su hueco no se puede desplazar, tampoco pegado al borde de la ventana (D-900); si la página se mueve, se cierra como siempre; en WebKit (wk2), «Reprogramar» y el día elegido, con el ratón de verdad', async () => {
+  prueba('JT30', 'El calendario de «Reprogramar», el de «/fecha» y el del día clave de una campaña siguen abiertos: su hueco no se puede desplazar, tampoco pegado al borde de la ventana (D-900); si la página se mueve, se cierra como siempre; en WebKit (wk2), «Reprogramar» y el día elegido, con el ratón de verdad', async () => {
     const clic = async el => { if (!wkHay()) { el.click(); return; } const p = wkPunto(el); await wkPide('raton', { t: 'move', ...p }); await wkPide('raton', { t: 'down', ...p }); await espera(50); await wkPide('raton', { t: 'up', ...p }); };
     const sigue = async que => {
       const a = await hasta(() => M.controles.abierto(), 3000, que + ': el calendario no se abre o se cierra solo'), w = a.de.closest('.pp-fpick'); ok(w, que + ': su campo no está en el hueco escondido');
@@ -597,16 +597,15 @@
     try {
       await epListo(); await seListo(); await hasta(() => M.escritura && M.campanasUI && M.personal._p.EXT.camp, 8000, 'escritura.js y campanas.js');
       const P = M.personal._p, id = await cnCamp();
-      const s = await M.sesiones._test.crear({ txt: 'Pasada JT30', clase: 'video', fecha: '2027-01-08', hora: '12:00' }), t = await M.personal.tarea({ txt: 'Adelante JT30', fecha: '2027-01-10' });
-      await M.personal.set({ avTareas: true, plg: { tareas: false, clientes: false, avisos: false }, vista: 'lista' }); await M.personal.render();
+      const s = await M.sesiones._test.crear({ txt: 'Pasada JT30', clase: 'video', fecha: '2027-01-08', hora: '12:00' });
+      await M.personal.set({ avTareas: true, vista: 'lista' }); await M.personal.render();
       const rp = () => hasta(() => q(`.pp-av[data-tid="${s.id}"] [data-pp="reprog"]`), 3000, '«Reprogramar»');
       // «Reprogramar»: abierto; si la página se mueve, se cierra; y con un día elegido, la fecha cambia
       (await rp()).scrollIntoView({ block: 'center' }); await espera(100); await clic(await rp()); await sigue('«Reprogramar»');
       W.document.dispatchEvent(new W.Event('scroll')); ok(!M.controles.abierto(), 'la página se mueve y el calendario sigue'); await cierra('«Reprogramar»');
       await clic(await rp()); const a = await sigue('«Reprogramar» otra vez'); await clic(await hasta(() => a.pop.querySelector('.mx-d[data-v="2027-01-20"]'), 3000, 'el día 20'));
       await hasta(async () => (await seRec(s.id)).fecha === '2027-01-20', 3000, 'el día elegido no cambia la fecha'); ok(!M.controles.abierto(), 'elegido el día, sigue abierto'); await cierra('elegir un día');
-      // soltar en «Más adelante», y pegado a la esquina de la ventana
-      M.personal.arrastre.soltar(t.id, 'despues', { x: 200, y: 300 }); await sigue('«Más adelante»'); await cierra('«Más adelante»');
+      // pegado a la esquina de la ventana (al día a propósito, D-972: ya no se suelta en «Más adelante»)
       P.pedirFecha({ left: W.innerWidth - 4, top: W.innerHeight - 20, height: 18 }, { valor: '2027-01-12' }, () => {}); await sigue('en la esquina'); await cierra('en la esquina');
       // «/fecha» en una nota
       const cn = await naNota('Llamar el\n/fe'); naTecla(cn, 'Enter'); await sigue('«/fecha»'); await cierra('«/fecha»'); P.cerrarCard(true);
@@ -628,10 +627,10 @@
       igual(nueva(), { fecha: v, hora: '10:30', cliente: CLIENTE, de: [CLIENTE], fotos: 1 }, 'la prueba no llena «Nueva tarea»');
     };
     try {
-      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]'); await llena(); await sinTareas();
-      igual([nueva(), ntPill()[0]], [VACIA, 'Sin fecha'], 'con la página abierta, algo se queda');
-      await llena(); paginaCerrada(); await sinTareas(); await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
-      igual([nueva(), ntPill()[0]], [VACIA, 'Sin fecha'], 'tras cerrar la página, algo se queda');
+      await paginaAbierta(); await llena(); await sinTareas();
+      igual([nueva(), ntPill()[0]], [VACIA, 'Hoy'], 'con la página abierta, algo se queda');   // al día a propósito (D-967): sin fecha puesta, la del día que se mira
+      await llena(); paginaCerrada(); await sinTareas(); await paginaAbierta(); 
+      igual([nueva(), ntPill()[0]], [VACIA, 'Hoy'], 'tras cerrar la página, algo se queda');
     } finally { M.controles.cerrar(); paginaCerrada(); await sinTareas(); }
   });
   // ---- /pa3-pp13 ----

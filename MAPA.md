@@ -149,8 +149,20 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   acción al día una vez al mes. `tools/comparar-sitio.mjs`: la tabla de cómo sirve un sitio, comparar dos y las huellas de lo
   servido. Hasta el cambio de DNS (con Kevin), `clientes.` sigue apuntando a Pages; Pages sigue publicando el portal siempre.
 
-## Finanzas dentro (D-816 a D-822, D-826, D-827)
-- **`finanzas.js`** (async, el último de `index.html`; nunca en `movil.html`): el marco `#fin-marco`, debajo de `#mesa`, con
+## El inicio (D-906 a D-913)
+- **`portada.js`** (async, detrás de `personal.js`; solo en `index.html`): las cuatro tarjetas de arriba, Hoy, Falta programar, Esperando al
+  cliente y Por cobrar. Se engancha con `EXT.portada = { html(R), avisos(f, R), clic(k, el, e), tras(enInicio), cerrar(), globo }`. `personal.js`
+  pinta la fecha y el hueco de las cuatro (`cabeza`), así que nada se mueve al llegar; si no carga, lo dice (`.pt-mal`) y lo demás sale igual.
+- **Las cuentas,** puras y sin pantalla, en `MESA.portada._r`: `faltan(d, dias)`, `porHacer`, `salen`, `esperan`, `porCliente`, `retrasadas`, `deHoy`,
+  `deManana`, `de(q)` (Todo, Trabajo, Personal) y `cobros(l, hoy)`. `d` sale de `MESA.portada.datos()`. Cuentan sobre `R.entero()` de `calcular`: todo lo
+  que hay, sin periodo y con las tareas, aunque Avisos enseñe menos (D-908). `st.filtro` vale `'prog'` o `'esp'` (D-909).
+- **El globo de un filtro:** `EXT.portada.globo.abrir({ de, ancla, nombre, opciones, valor, alMover, alCerrar })`, con la rueda de `rueda.js`, que
+  desde D-913 carga también `index.html`. Cuelga de `#mesa` (`.pt-glo`), fuera de la página: un dato que llega la redibuja y él sigue abierto.
+- **Un clic:** `data-pp` con prefijo `pt-` va a `portada.js`. Cada uno nuevo, con su línea en la tabla de `solomira.js` (`ver` o `cambiar`).
+- **Marcar una factura cobrada:** `_p.cobrar(id)`, una sola para todas las pantallas del inicio (D-911).
+
+## Finanzas dentro (D-816 a D-822, D-826, D-827, D-912)
+- **`finanzas.js`** (async; nunca en `movil.html`): el marco `#fin-marco`, debajo de `#mesa`, con
   `https://personal.uribevisuals.studio/?dentro=1`. Empieza con `mesa-abierta` (lo lanza `arranque.js`, que deja `window.MESA_ABIERTA`) y
   pregunta a `MESA.web.dueno()` (`true`, `false` o `null`, que es «aún no se sabe»). Su estilo va en `#mesa-fin-css`; en `<html>` pone `fin-barra`
   (hay barra) y `fin-delante` (va delante Finanzas); el nombre del icono plegado es `.fin-nombre`.
@@ -164,6 +176,12 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   | Finanzas | `{fp: 1, que: 'nombre', texto, y}` | el nombre del icono bajo el ratón, con la barra plegada; vacío, fuera |
   | Finanzas | `{fp: 1, que: 'sin-subir', hay}` | le queda algo sin subir (la Mesa pregunta antes de cerrarse) |
   | la Mesa | `{mesa: 1, que: 'delante', quien}` | a cada `lista`, y cuando es ella la que cambia quién va delante |
+  | la Mesa | `{mesa: 1, que: 'sabe', cosas: []}` | tras cada `lista`: qué se le puede pedir a la Mesa (hoy, nada; D-912) |
+  | Finanzas | `{fp: 1, que: 'sabe', cosas: ['ingresos', 'nuevo']}` | qué se le puede pedir a ella. Lo que no esté en la lista, o que no lo diga, es que no |
+  | la Mesa | `{mesa: 1, que: 'ir', parte: 'ingresos'}` | que se ponga delante en esa parte; solo si dijo que sabe y su barra está puesta |
+
+  Desde fuera: `MESA._in.finanzas.sabe('ingresos')` y `MESA._in.finanzas.ir('ingresos')` (dice si lo ha pedido). Cuando cambia lo que se puede
+  pedir, `document` recibe `mesa-finanzas`. Una `lista` nueva, quedarse sin barra o quitar el marco lo olvidan.
 
 - **Lo que usa de los demás:** `MESA._in.anchura.poner` (el hueco, D-810), `MESA.avisosUI.colocar` y `MESA.libre.alAncho` (los que no oyen `resize`),
   `MESA._in.recargar()` y `MESA._in.recargando` (D-821). `personal.js` llama a `MESA._in.finanzas.mirar()` al acabar de pintar, para las «Vista cliente» de un

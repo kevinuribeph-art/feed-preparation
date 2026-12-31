@@ -148,7 +148,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-174 · 10/11 · Menos trazo y mejores saltos de línea: «N vencidas» de la cabecera del calendario va sin subrayar y…
 - D-175 · 10/11 · Ajustes de la revisión estética, parte A del encargo: Pestañas de cliente: con la letra a 13 px… → D-215
 - D-177 · 10/11 · El panel del diseñador, plegable como el del editor: sus secciones (Diseño, Foto, Texto, Tamaño del… → D-197
-- D-740 · 22/12 · El estilo C (solo CSS): texto 400, titulares y cabeceras 800 (−0,02 a −0,03 em), cifras de fila 600, las de 20 px o más en 800 y latón (`--dato`), lo elegido 700 (`--w-on`); en el Mac, el iPhone, la entrada y «Vista cliente» → D-798
+- D-740 · 22/12 · El estilo C (solo CSS): texto 400, titulares y cabeceras 800 (−0,02 a −0,03 em), cifras de fila 600, las de 20 px o más en 800 y latón (`--dato`), lo elegido 700 (`--w-on`); en el Mac, el iPhone, la entrada y «Vista cliente» → D-798, D-906
 - D-741 · 22/12 · Lo que el estilo C no cambia: fondos, líneas, tamaños, iconos y colores de estado; siguen en 600 los botones, los rótulos sobre fotos y las sesiones
 - D-742 · 22/12 · El estilo C en el iPhone: enlaces y valores en 400, días de calendario en 600; el 500, solo en contadores, filtros sin elegir, nube y ruedas
 - D-743 · 22/12 · El oscuro del estilo C: #C4B8AC, #9A8F84 y #D07152; donde bajarían de 4,5:1 (ventanas, tarjetas del iPhone, fondos teñidos) sigue el tono de antes (`--acc-ink-p`, `--mute-p`)
@@ -221,7 +221,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-166 · 09/11 · Cinco fallos de la 4.10, comprobados con ratón y teclado reales: Bandeja: el título de una foto…
 - D-167 · 09/11 · Fuera `M.showOut` y `M.diseno._sustituir`, que no usaba nada: antes de quitarlos se comprobó en…
 - D-176 · 10/11 · Ajustes de la revisión estética, parte A del encargo: Icono de la página: `index.html` lleva `<link… → D-265
-- D-180 · 11/11 · La página personal: Entrada: el logo de la cabecera es un botón que abre la página personal, el… → D-181, D-182, D-212, D-219, D-225, D-300, D-371, D-377, D-381, D-411, D-625, D-758, D-760, D-768, D-770, D-771
+- D-180 · 11/11 · La página personal: Entrada: el logo de la cabecera es un botón que abre la página personal, el… → D-181, D-182, D-212, D-219, D-225, D-300, D-371, D-377, D-381, D-411, D-625, D-758, D-760, D-768, D-770, D-771, D-906, D-907, D-909
 - D-181 · 11/11 · Los reels en «Falta programar» de la página personal: los reels del periodo (Reel, Collab Reel y…
 - D-182 · 11/11 · Notas y tareas en grande: un clic en una tarea o una nota de la página personal (Lista, Semana, Mes… → D-204, D-205, D-209, D-385, D-760
 - D-183 · 11/11 · Detalles y subtareas de una tarea: en pequeño, una tarea sigue diciendo su título; si tiene… → D-380
@@ -243,7 +243,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-209 · 17/11 · Un clic abre y el siguiente escribe: en la página personal, un clic en una tarea, una nota, una… → D-231
 - D-210 · 17/11 · Ampliar la hoja de una sesión: la hoja de una sesión lleva el mismo «Ampliar» que una tarea o una…
 - D-211 · 17/11 · Mood board al tamaño del feed: en un grupo en «todas», las fotos van en columnas del ancho de una…
-- D-212 · 17/11 · Avisos: una cifra para hoy y otra para mañana: Arriba, cinco cifras, cada una con su número y su…
+- D-212 · 17/11 · Avisos: una cifra para hoy y otra para mañana: Arriba, cinco cifras, cada una con su número y su… → D-906, D-909
 - D-213 · 17/11 · Lo que se escribe, una línea fina: lo que se escribe dentro de la página personal (las tarjetas de… → D-453, D-614
 - D-214 · 17/11 · Planos y Vídeos como títulos: las pestañas de «Planos» llevan la letra, el tamaño y el peso del… → D-231
 - D-216 · 17/11 · El asa del separador: con dos columnas, la columna derecha de la hoja va 20 px más adentro, para…
@@ -265,8 +265,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-232 · 17/11 · Cobros: datos y estados: cada factura es un registro del almacén `cobros`: `{id, cliente, periodo… → D-288, D-304
 - D-233 · 17/11 · «Editar cliente» con «Datos · Cobros»: el diálogo guarda en el cliente que abre, no en el del… → D-533
 - D-234 · 17/11 · Cobros de un esporádico: en su ficha, «Cobros» con la misma tabla sin cuota: un cobro por sesión y… → D-377
-- D-235 · 17/11 · Ingresos en la página personal: cada bloque de cliente, mensual o esporádico, lleva debajo una… → D-288, D-304, D-577, D-611, D-768
-- D-236 · 17/11 · Una factura retrasada en Avisos: «Se ha pasado» lleva también cada factura retrasada como una línea…
+- D-235 · 17/11 · Ingresos en la página personal: cada bloque de cliente, mensual o esporádico, lleva debajo una… → D-288, D-304, D-577, D-611, D-768, D-911
+- D-236 · 17/11 · Una factura retrasada en Avisos: «Se ha pasado» lleva también cada factura retrasada como una línea… → D-906
 - D-237 · 17/11 · «Tus pagos» en la «Vista cliente»: arriba de la columna derecha: «Tus pagos · <cuota> al mes»; si… → D-288, D-308, D-376
 - D-238 · 17/11 · El porqué y cómo fue de cada mes, datos: un almacén nuevo, `meses` (IndexedDB 21, archivo v19), con… → D-379
 - D-239 · 17/11 · El resumen del mes desde Zernio: `node tools/zernio.mjs resumen <accountId> --from AAAA-MM-DD --to… → D-430
@@ -660,7 +660,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-768 · 22/12 · La tarjeta de un mensual, la misma en el PC y en el iPhone: «Siguiente», 14 días en verde o terracota, su frase, sus dos meses y su cobro; sin puntos, cabecera de días ni recuentos
 - D-769 · 22/12 · «Programada» en la tarjeta es lo mismo que en Avisos (los reels y lo que falló, también); la frase: «Nada programado», «Falta desde el…» o «Programado hasta el…»
 - D-770 · 22/12 · Lo urgente de cada cliente, un motivo y su grupo (Hoy, Pronto, Esperando al cliente, Al día), una vez en el núcleo; las tarjetas, por ese orden; las pestañas, en el suyo
-- D-771 · 22/12 · Las tarjetas en el PC: de 2 como en el iPhone (320 px cada una como poco), de 1 en una línea desde 900 px; «Semana · Mes» ya solo manda en Avisos
+- D-771 · 22/12 · Las tarjetas en el PC: de 2 como en el iPhone (320 px cada una como poco), de 1 en una línea desde 900 px; «Semana · Mes» ya solo manda en Avisos → D-907
 - D-772 · 22/12 · En el iPhone, el título de «Clientes» dice la parte, sin línea debajo; bajo la tarjeta, su cobro y su campaña; un cobro pendiente, en latón
 - D-773 · 22/12 · Un mensual que no está activo no pide nada en su tarjeta: ni frase ni «Sin crear», sus días en gris; su cobro se queda
 - D-776 · 23/12 · «Inicio», la primera parte de Clientes en el iPhone: cada cliente en una fila, en «Hoy», «Pronto», «Esperando al cliente» y «Al día»; se abre la primera vez; en el PC no hay
@@ -682,7 +682,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-796 · 25/12 · El aviso de una tarea que llega antes de su día abre «Esta semana» del iPhone; el de su día, o el de ayer tocado hoy, Hoy
 - D-799 · 25/12 · La hora del iPhone, más grande: filas de 40, la elegida a 25, bordes difuminados; con 700 px de alto o menos, como antes; al girar o crear en marcha vale la hora que se ve
 - D-800 · 25/12 · El cliente se elige en una rueda en el iPhone: en una tarea, en una sesión o reunión nueva y en la barra de crear (con «Listo»); lo que se ve es lo que se guarda; uno que ya no está sigue puesto → D-862, D-863, D-864
-- D-801 · 25/12 · `mesa/rueda.js` es la pieza de Finanzas y Personal byte a byte: manda la de allí y aquí no se toca a mano
+- D-801 · 25/12 · `mesa/rueda.js` es la pieza de Finanzas y Personal byte a byte: manda la de allí y aquí no se toca a mano → D-913
 - D-810 · 27/12 · La Mesa decide su diseño por su hueco (la ventana menos la barra de la izquierda, hoy ninguna), no por la ventana: lo dice `MESA._in.anchura`; con barra, `poner(px)` mueve cada `@media` por ancho; en el papel no hay barra
 - D-811 · 27/12 · Ningún `matchMedia` por ancho en `mesa/` (se usa `MESA._in.anchura.mira()`), y cada `@media` por ancho, `(min|max-width:Npx)` unidas con «and»; libres, `movil.js` y la entrada, que van sin barra
 - D-813 · 27/12 · La Mesa ocupa su hueco: `#mesa` empieza donde acaba la barra y cada `vw` la resta, siempre `(100vw - var(--md-barra, 0px))`; el código mide con `MESA._in.anchura.util()`, no con `innerWidth`; en el papel, sin barra
@@ -750,6 +750,14 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-901 · 30/12 · En el iPhone, un símbolo junto a «Caption» copia el caption elegido entero, con sus saltos de línea y sin el tono, y lo dice; solo en la página de la publicación y si hay uno elegido
 - D-902 · 30/12 · Las pruebas de la batería, un archivo por zona en `tests/regresion/`, en el orden del índice de `tests/regresion.js`, que los carga; si falta uno, está a medias o una prueba está dos veces, no empieza; una prueba nueva, en el archivo de su zona…
 - D-904 · 30/12 · Una espera fija de la batería solo se queda donde hace falta (algo que no tiene que pasar, un gesto, un freno, una animación); si detrás hay algo que tiene que pasar, `hasta` con eso mismo; una función falsa cuenta cuándo acaba…
+- D-906 · 31/12 · Arriba del inicio, la fecha («Miércoles 16, de Diciembre») y cuatro tarjetas iguales: Hoy, Falta programar, Esperando al cliente y Por cobrar; los números, en el color del texto; en `mesa/portada.js`, con su hueco puesto antes de que llegue
+- D-907 · 31/12 · Avisos mira siempre hoy y seis días más: sin «Semana · Mes» ni flechas en el Mac; el iPhone, igual
+- D-908 · 31/12 · Las tarjetas cuentan sobre todo lo que hay, no sobre lo que enseña Avisos. «Hoy»: tareas, sesiones, reuniones y entregables, nunca publicaciones, con «Todo · Trabajo · Personal»; «Falta programar»: de hoy a seis días más sin programar, con reels e historias…
+- D-909 · 31/12 · Pulsar «Falta programar» o «Esperando al cliente» deja en Avisos justo lo que cuenta la tarjeta; otra vez, lo quita
+- D-910 · 31/12 · «Esperando al cliente»: todo lo «En revisión» que no ha pasado, salga cuando salga, y los entregables por aprobar; no lo que el cliente ya contestó…
+- D-911 · 31/12 · «Por cobrar»: lo pendiente y lo retrasado de todos los clientes, con un círculo que marca cobrada la más urgente y «Deshacer»; una sola función, `cobrar(id)`; las sumas salen de la cabecera de «Clientes»…
+- D-912 · 31/12 · Finanzas dice qué sabe hacer (`sabe`) y la Mesa se lo pide (`ir`), sin un dato; si calla o no hay barra, lo que la abre no se abre ni lo parece
+- D-913 · 31/12 · `rueda.js`, también en el Mac: la rueda de un filtro cuelga de su botón en un globo de `portada.js`; un dato que llega no lo cierra
 
 ## Sustituidas
 

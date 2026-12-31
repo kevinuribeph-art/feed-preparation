@@ -201,20 +201,20 @@
       await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render();
       ok(sel() && sel().value === 'activo', 'con todos activos no sale el desplegable');
       const c = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-10', importe: 200, emitida: '2026-10-01', vence: '2026-10-15' }, { cliente: CLIENTE2, periodo: '2026-10', importe: 100, emitida: '2026-10-01', vence: '2026-10-15' }]); ok(c && c.ok, 'los cobros');
-      await M.personal.render(); ok(/300/.test(q('.pp-ing').textContent), 'los totales con los dos: ' + q('.pp-ing').textContent);
+      await M.personal.render(); igual(ptN('cob'), '300 €', 'los totales con los dos');
       await M.estadoCliente(CLIENTE2, 'pausa'); await M.personal.render(); await espera(30);
       const s = sel(); ok(s && s.hasAttribute('data-cuenta'), 'sin desplegable con uno en pausa');
       igual([...s.options].map(o => [o.value, o.textContent, o.dataset.nota]), [['activo', 'Activos', String(M._in.CL.filter(x => hfE().de(x) === 'activo').length)], ['pausa', 'En pausa', '1']], 'sus estados y cuentas');
       igual(s.value, 'activo', 'empieza en «Activos»');
       const g = s.nextElementSibling; ok(g && g.classList.contains('mx-sel') && /^Activos/.test(g.querySelector('.mx-t').textContent) && g.querySelector('.mx-t .mx-n'), 'el desplegable de la Mesa con su cuenta: ' + (g && g.outerHTML.slice(0, 200)));
       ok(blq().includes(CLIENTE) && !blq().includes(CLIENTE2), 'los bloques de «Activos»: ' + json(blq()));
-      ok(/200/.test(q('.pp-ing').textContent) && !/300/.test(q('.pp-ing').textContent), 'los totales cuentan lo que no se ve: ' + q('.pp-ing').textContent);
+      igual(ptN('cob'), '300 €', 'lo que te deben no cuenta a un cliente en pausa');   // al día a propósito (D-911): «Por cobrar» es de todos los clientes, elija lo que elija el desplegable
       // su lista: cada estado con su cuenta a la derecha y ✓ en el elegido
       g.click(); await espera(60);
       const pop = q('.mx-pop.mx-cuentas') || D.querySelector('.mx-pop.mx-cuentas'); ok(pop, 'la lista no lleva sus cuentas');
       igual([...pop.querySelectorAll('.mx-o')].map(o => [o.firstChild.textContent.trim(), o.querySelector('.mx-precio').textContent, o.getAttribute('aria-selected')]), [['Activos', s.options[0].dataset.nota, 'true'], ['En pausa', '1', 'false']], 'la lista');
       pop.querySelectorAll('.mx-o')[1].click(); await M.personal.render(); await espera(30);
-      igual(blq(), [CLIENTE2], 'los de «En pausa»'); ok(/100/.test(q('.pp-ing').textContent), 'los totales de «En pausa»: ' + q('.pp-ing').textContent);
+      igual(blq(), [CLIENTE2], 'los de «En pausa»'); igual(ptN('cob'), '300 €', 'lo que te deben cambia con el desplegable');
       igual(JSON.parse(W.sessionStorage.getItem('mesa-pp-cest')).mensuales, 'pausa', 'la pestaña lo recuerda');
       // Esporádicos, el suyo: uno nuevo nace lead y el filtro pasa a «Leads»
       M.personal._p.cvistaPoner('esporadicos'); await M.personal.render();

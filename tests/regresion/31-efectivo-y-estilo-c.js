@@ -398,15 +398,15 @@
     } finally { await limpiar(); }
   });
 
-  prueba('JR4', 'Las cifras grandes en latón (D-740; D-131 al día): las de la página personal y las de «Cómo fue», en 800 y #85592A con −0,04 em, y #B8813F en oscuro; la que avisa conserva su rojo, y ninguna mide menos de 20 px', async () => {
+  prueba('JR4', 'Las cifras grandes (D-740; D-131 al día): las de «Cómo fue», en latón, 800 y #85592A con −0,04 em, y #B8813F en oscuro; las de las cuatro tarjetas del inicio, en el color del texto (al día a propósito, D-906), y ninguna mide menos de 20 px', async () => {
     await epListo(); await tablero([pub(1), pub(2), pub(3), pub(9)]); relojEn('2026-11-04T10:00:00+01:00');
     try {
       await M.personal.abrir(); await M.personal.render();
-      const l = await hasta(() => { const x = qa('.pp-cifra:not(:disabled) > b'); return x.length > 1 ? x : null; }, 3000, 'las cifras');
-      for (const [t, dato] of [['light', 'rgb(133, 89, 42)'], ['dark', 'rgb(184, 129, 63)']]) await jrTema(t, () => {
-        const red = jrTok(q('#mesa'), '--red'), c = l.map(e => jrCs(e).color);
-        igual([...new Set(l.map(e => jrCs(e).fontWeight + '/' + jrEm(e)))], ['800/-0.04'], t + ': su peso y su espaciado'); ok(l.every(e => parseFloat(jrCs(e).fontSize) >= 20), 'una cifra en latón de menos de 20 px');
-        ok(c.includes(red) && c.includes(dato) && c.every(x => x === red || x === dato), t + ': ni latón ni rojo: ' + json(c));
+      const l = await hasta(() => { const x = qa('.pp-top .pt-n'); return x.length === 4 ? x : null; }, 3000, 'las cifras');
+      for (const t of ['light', 'dark']) await jrTema(t, () => {
+        const c = l.map(e => jrCs(e).color);
+        igual([...new Set(l.map(e => jrCs(e).fontWeight + '/' + jrEm(e)))], ['800/-0.04'], t + ': su peso y su espaciado'); ok(l.every(e => parseFloat(jrCs(e).fontSize) >= 20), 'una cifra grande de menos de 20 px');
+        ok(c.every(x => x === jrTok(q('#mesa'), '--ink')), t + ': una cifra no va en el color del texto: ' + json(c));
         for (const e of l) ok(jrRazon(jrCs(e).color, jrFondo(e)) >= 3, t + ': la cifra no llega a 3:1'); });
       const c = D.createElement('div'); c.innerHTML = '<div class="if-f"><b>18,3 mil</b></div>'; q('#mesa').append(c);   // one of «Cómo fue», on its own
       try { await jrTema('light', () => { const e = c.querySelector('b'); igual([jrCs(e).fontWeight, jrEm(e), jrCs(e).color, parseFloat(jrCs(e).fontSize) >= 20], ['800', -0.04, 'rgb(133, 89, 42)', true], 'una cifra de «Cómo fue»'); }); } finally { c.remove(); }

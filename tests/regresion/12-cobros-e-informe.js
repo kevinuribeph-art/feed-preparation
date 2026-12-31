@@ -220,13 +220,13 @@
       const s1 = await M.sesiones._test.crear({ txt: 'Sesión C3', clase: 'foto', fecha: '2026-11-10', clientes: [e.id] });
       await M.cobros.cargar([{ id: 'c3-e', cliente: e.id, periodo: s1.id, importe: 350, factura: 'E', emitida: '2026-11-10', vence: '2026-11-10', cobrada: '2026-11-10' }]);
       // the sums: paid in November (600 + 350) and pending of any month (450 + 380); not issued yet doesn't count
-      const ing = () => q('.pp-clientes .pp-ing');
-      await hasta(() => ing() && /950 € cobrado/.test(ing().textContent) && /830 € pendiente/.test(ing().textContent), 3000, 'las sumas de la cabecera: ' + (ing() && ing().textContent));
-      igual(W.getComputedStyle(ing().querySelector('b')).fontVariantNumeric, 'normal', 'las cifras de la cabecera son tabulares');
+      const ing = () => q('.pt-t[data-t="cob"]');   // al día a propósito (D-911): en su tarjeta, ya no en la cabecera de Clientes
+      await hasta(() => ing() && /Cobrado 950 €/.test(ing().textContent) && ing().querySelector('.pt-n') && ing().querySelector('.pt-n').textContent === '830 €', 3000, 'las sumas de la tarjeta: ' + (ing() && ing().textContent));
+      igual(W.getComputedStyle(ing().querySelector('.pt-n')).fontVariantNumeric, 'normal', 'las cifras de la tarjeta son tabulares');
       // the sporadic block's line, and the sums whatever the selector
       await ppClic('[data-pp="cvista"][data-v="esporadicos"]');
       const le = await hasta(() => q(`.pp-bw[data-c="${e.id}"] [data-pp="cobro"]`), 3000, 'la línea del esporádico'); ok(/^Cobrado 350 €· 10 nov$/.test(le.textContent.replace(/\u00a0/g, ' ').replace(/\s+·/, '·')), 'la línea del esporádico: ' + le.textContent);   // al día a propósito: su casilla «Cobrado» (D-786)
-      ok(/950 € cobrado/.test(ing().textContent), 'las sumas cambian con el selector');
+      ok(/Cobrado 950 €/.test(ing().textContent), 'las sumas cambian con el selector');
       le.click(); await espera(300);
       ok(q(`.pp .pp-ep[data-esp="${e.id}"]`) && q('.pp-ep-cob').contains(D.activeElement), 'el clic en la línea del esporádico no abre su página por «Cobros»');   // su página desde la 4.60 (D-377, a propósito)
       M.personal._p.salirEsp(false); await espera(120);
@@ -253,7 +253,7 @@
       const lin = () => q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="c4-a"]');
       const l = await hasta(lin, 3000, 'la línea de la factura retrasada');
       ok(!q('.pp-av[data-pp="cobro"][data-id="c4-b"]'), 'una pendiente sale en Avisos');
-      igual(ppCifras().pasado, n0 + 1, 'no cuenta en «Se ha pasado»'); igual(qa('.pp-cifra').length, 5, 'una sexta cifra');
+      igual(ppCifras().pasado, n0 + 1, 'no cuenta en «Se ha pasado»'); igual(qa('.pp-top .pt-t').length, 4, 'una quinta tarjeta');
       ok(l.classList.contains('sinprog') && /Factura 2026-028 · 380 €/.test(l.querySelector('.pp-nm b').textContent) && new RegExp(NOMBRE).test(l.querySelector('.pp-nm i').textContent), 'la línea no dice su factura, importe y cliente: ' + l.textContent);
       igual(l.querySelector('.pp-est').textContent, 'Retrasada 15 días · sin cobrar', 'su estado');
       ok(l.querySelector('.pp-cu.rojo') && /5 nov/.test(l.querySelector('.pp-cu').textContent), 'la fecha de vencimiento en rojo');
@@ -263,8 +263,6 @@
       // the switch «Tareas» doesn't hide it
       await M.personal.set({ avTareas: true }); await M.personal.render(); ok(lin(), 'con «Tareas» encendido no sale');
       await M.personal.set({ avTareas: false }); await M.personal.render(); ok(lin(), 'con «Tareas» apagado no sale');
-      // the figure «Se ha pasado» filters it in
-      await ppClic('.pp-cifra[data-k="pasado"]'); ok(lin(), 'con el filtro «Se ha pasado» no sale'); await ppClic('.pp-cifra[data-k="pasado"]');
       // its click opens «Cobros»
       lin().click(); await hasta(() => q('.detail[data-dlg="editclient"] #ecp-cobros:not([hidden])'), 3000, '«Cobros» al pulsar la línea'); M._in.closeDetail();
       // paid, it goes
@@ -392,7 +390,7 @@
         const m1 = [...mide('.co-e.ok', tema), ...mide('.co-e.pend', tema), ...mide('.co-e.tarde', tema), ...mide('.co-e.sin', tema), ...mide('.co-fe', tema), ...mide('.co-mas', tema), ...mide('.co-t th', tema)];
         M._in.closeDetail();
         await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
-        const m2 = [...mide(`.pp-bw[data-c="${CLIENTE}"] .pp-cob`, tema), ...mide('.pp-ing', tema), ...mide('.pp-av[data-pp="cobro"] .pp-est', tema), ...mide('.pp-av[data-pp="cobro"] .pp-cu', tema)];
+        const m2 = [...mide(`.pp-bw[data-c="${CLIENTE}"] .pp-cob`, tema), ...mide('.pt-t[data-t="cob"] :is(.pt-n,.pt-z,.pt-c>span,.pt-fn>span,.pt-fn small)', tema), ...mide('.pp-av[data-pp="cobro"] .pp-est', tema), ...mide('.pp-av[data-pp="cobro"] .pp-cu', tema)];
         paginaCerrada(); await vistaCliente(true); M._in.render(); await espera(80);
         const m3 = [...mide('.co-ce.ok', tema), ...mide('.co-ce.pend', tema), ...mide('.co-ce.rojo', tema), ...mide('.co-vp', tema), ...mide('.co-vp .rojo', tema), ...mide('.co-vl .n', tema), ...mide('.co-vh span', tema), ...mide('.co-vprox', tema)];
         await vistaCliente(false);
@@ -435,10 +433,10 @@
       ok(await M._in.idbGet('cfacturas', pdfAqui), 'el PDF perdido aquí no vuelve del archivo');
       // the sums leave out a client that doesn't exist
       await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
-      const suma0 = (q('.pp-clientes .pp-ing') || {}).textContent || '';
+      const suma0 = q('.pt-t[data-t="cob"]').textContent; ok(/\d €/.test(suma0), 'la tarjeta «Por cobrar» sin sumas: ' + suma0);
       await M._in.idbPut('cobros', 'c8-huerfano', { id: 'c8-huerfano', cliente: 'nadie-c8', periodo: '2026-10', importe: 999, factura: '', emitida: '2026-10-01', vence: '2026-12-01', cobrada: '', pdf: '', at: new Date().toISOString() }); await CB().leer(true);
       await M.personal.render();
-      igual((q('.pp-clientes .pp-ing') || {}).textContent || '', suma0, 'las sumas cuentan un cobro de un cliente que no existe');
+      igual(q('.pt-t[data-t="cob"]').textContent, suma0, 'las sumas cuentan un cobro de un cliente que no existe');
       paginaCerrada(); await M._in.idbDel('cobros', 'c8-huerfano'); await CB().leer(true);
       // a stable order: writing a row without dates doesn't move it
       const T = M.personal._p, e = { id: T.nuevoId('es'), tipo: 'esporadico', txt: 'Esporádico C8', creada: new Date().toISOString(), at: new Date().toISOString() };
@@ -484,9 +482,9 @@
       ok(contraste(W.getComputedStyle(td).borderTopColor, W.getComputedStyle(card).backgroundColor) > 1.15, 'en oscuro los separadores no se ven');
       delete D.documentElement.dataset.theme; if (tema0) D.documentElement.dataset.theme = tema0;
       M._in.closeDetail();
-      // the sums apart from the selector
+      // the sums are no longer in this header (al día a propósito, D-911)
       await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
-      const ing = q('.pp-clientes .pp-ing'); ok(ing && !ing.closest('.pp-phl') && ing.parentElement.classList.contains('pp-phr'), 'las sumas van pegadas al selector');
+      ok(!q('.pp-ing') && q('.pp-clientes .pp-phr') && !/€/.test(q('.pp-clientes .pp-phr').textContent), 'las sumas siguen en la cabecera de Clientes');
       // the line of a block lights alone
       ok(!deRegla(/\.pp-bw:hover/, 'background') && deRegla(/\.pp-cob:hover/, 'background'), 'al pasar por la línea se ilumina el bloque');
       paginaCerrada();
@@ -535,13 +533,13 @@
       await M._in.idbPut('tareas', e.id, e); await paginaAbierta(); T.abrirCard(e.id); const bm = await hasta(() => q('.pp-ep-cob [data-co="nuevo-ses"]'), 3000, '«+ Cobro»');
       ok(!bm.disabled, '«+ Cobro» apagado sin sesiones');   // siempre se pulsa: un cobro libre (D-377, a propósito; antes, apagado y en --faint)
       T.salirEsp(false); T.st.cvista = 'mensuales';   // its page leaves «Esporádicos» on (D-377)
-      // the sums to their own line when they don't fit with «1 · 2 · 5»; the line of a block with air
+      // the line of a block with air; «1 · 2» in its line when it is narrow
       await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
       const blq = q(`.pp-bw[data-c="${CLIENTE}"] .tj-b`), lin = q(`.pp-bw[data-c="${CLIENTE}"] .pp-cob`);   // al día a propósito: el bloque es la tarjeta (D-768)
       ok(lin && lin.querySelector('svg').getBoundingClientRect().top >= blq.getBoundingClientRect().bottom, 'la línea se mete bajo el bloque: ' + (lin && lin.querySelector('svg').getBoundingClientRect().top) + ' ' + blq.getBoundingClientRect().bottom);
       fr.style.width = '1100px'; await espera(300); await M.personal.render(); await espera(60);
-      const hr = q('.pp-clientes > .pp-phr'), ing = hr.querySelector('.pp-ing'), fila = hr.querySelector('.pp-pfn'), phl = hr.querySelector('.pp-phl');
-      ok(hr.getBoundingClientRect().width <= 740 ? (W.getComputedStyle(ing).order === '3' && Math.abs(fila.getBoundingClientRect().top - phl.getBoundingClientRect().top) < 12) : true, 'las sumas no bajan a su línea o «1 · 2 · 5» se cae');
+      const hr = q('.pp-clientes > .pp-phr'), fila = hr.querySelector('.pp-pfn'), phl = hr.querySelector('.pp-phl');
+      ok(Math.abs(fila.getBoundingClientRect().top - phl.getBoundingClientRect().top) < 12, '«1 · 2» se cae a otra línea');
       fr.style.width = w0; await espera(300); paginaCerrada();
       // «Tus pagos» narrow: the date under the number, no «·» hanging
       await vistaCliente(true); M._in.render(); await espera(80);

@@ -950,7 +950,8 @@
     if (M.personal) { M.personal._test.olvidar(); if (M.personal.abierta()) await M.personal.render(); }
     W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));   // the posts' calendar reads its sessions again (D-219)
   }
-  const ppCifras = () => Object.fromEntries(qa('.pp-cifra').map(b => [b.dataset.k, +b.querySelector('b').textContent]));
+  const ppCifras = () => ({ ...M.personal._p.calcular(M.personal._p.D).cifras });   // lo que cuenta cada grupo de Avisos; al día a propósito (D-907: las cinco cifras ya no están en la página)
+  const ptT = t => q(`.pp-top .pt-t[data-t="${t}"]`), ptN = t => ptT(t).querySelector('.pt-n').textContent;
   const ppGrupo = c => q(`.pp-grupo[data-cat="${c}"]`);
   const ppLineas = c => { const g = ppGrupo(c); return g ? [...g.querySelectorAll('.pp-av')].map(a => a.dataset.slot || a.dataset.tid || a.dataset.pp) : []; };
   const relojEn = iso => M._test.reloj(Date.parse(iso));
@@ -1030,20 +1031,16 @@
       await ppClic('.pp-grupo[data-cat="falta"] .pp-mas');
       igual(ppLineas('falta').length, 11, '«N más» no las enseña todas');
       ok(ppLineas('falta').includes('r10') && /se programa a mano/.test(q('.pp-av[data-slot="r10"]').textContent), 'el reel sin programar no está en Falta programar (D-181)');
-      // una cifra filtra solo Avisos
-      await ppClic('.pp-cifra[data-k="espera"]');
-      igual(qa('.pp-grupo').map(g => g.dataset.cat), ['espera'], 'la cifra no filtra Avisos');
-      ok(q('.pp-clientes .tj') && q('.pp-tabs [data-p="tareas"]'), 'la cifra cambió Clientes o Tareas');
-      await ppClic('.pp-cifra[data-k="espera"]');
+      // una tarjeta filtra solo Avisos (al día a propósito, D-909: antes, las cinco cifras)
+      await ppClic('.pt-t[data-t="esp"]');
+      igual(qa('.pp-grupo').map(g => g.dataset.cat), ['espera'], 'la tarjeta no filtra Avisos');
+      ok(q('.pp-clientes .tj') && q('.pp-tabs [data-p="tareas"]'), 'la tarjeta cambió Clientes o Tareas');
+      await ppClic('.pt-t[data-t="esp"]');
       igual(qa('.pp-grupo').length, 4, 'pulsarla otra vez no lo enseña todo');
-      // Mes y la semana siguiente; Se ha pasado no cambia
-      await ppClic('.pp-periodo [data-m="mes"]');
-      igual(ppCifras(), { pasado: 2, hoy: 1, man: 1, espera: 3, falta: 12 }, 'las cifras del mes');
-      await ppClic('.pp-periodo [data-m="semana"]'); await ppClic('.pp-periodo .pp-sig');
-      igual(q('.pp-rango').textContent, '17 – 23 nov', 'la semana siguiente');
-      igual(ppCifras(), { pasado: 2, hoy: 1, man: 1, espera: 2, falta: 1 }, 'las cifras de la semana siguiente');
-      q('.pp-rango').dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true })); await M.personal.render();
-      igual(q('.pp-rango').textContent, '10 – 16 nov', 'el doble clic no vuelve a esta semana');
+      // Mes y la semana siguiente, que ya solo pide el iPhone (D-907: la página no tiene «Semana · Mes»); Se ha pasado no cambia
+      ok(!q('.pp-periodo') && !q('.pp-cifras'), 'siguen las cifras o el periodo');
+      igual((await M.personal.datos({ modo: 'mes', desp: 0 })).cifras, { pasado: 2, hoy: 1, man: 1, espera: 3, falta: 12 }, 'las cifras del mes');
+      igual((await M.personal.datos({ modo: 'semana', desp: 1 })).cifras, { pasado: 2, hoy: 1, man: 1, espera: 2, falta: 1 }, 'las cifras de la semana siguiente');
       // una línea abre su publicación en su tablero
       q('.pp-av[data-slot="r1"]').click(); await hasta(() => !M.personal.abierta() && dialogo() && dialogo().dataset.slot === 'r1', 4000, 'que se abra la publicación');
     } finally { paginaCerrada(); relojVuelve(); }
@@ -1171,7 +1168,7 @@
       igual([g.w, g.h, g.blob.type, !!g.mini], [1600, 1067, 'image/jpeg', true], 'la foto no se rebajó');
       ok(!q('.toasts .toast'), 'salió un mensaje: ' + (q('.toasts .toast') || {}).textContent);
       soltar(q('.pp-nueva')); await hasta(() => M.personal.estado().nueva.fotos === 1, 6000, 'la foto en «Nueva tarea»');
-      soltar(q('.pp-cifras')); soltar(q('.appbar .tabs')); await espera(600);
+      soltar(q('.pp-dia')); soltar(q('.appbar .tabs')); await espera(600);
       igual(bandeja(), b0, 'una foto llegó a la bandeja');
       const inp = q('[data-pp="nueva"]'); inp.value = 'Nueva con foto'; inp.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo();
       await hasta(async () => (await M.personal.tareas()).some(k => k.txt === 'Nueva con foto' && k.fotos && k.fotos.length === 1), 3000, 'la tarea nueva con su foto');
@@ -1210,8 +1207,8 @@
       await ppClic('.pp-tabs [data-p="clientes"]');
       ok(q('.pp-in').classList.contains('sin-rail') && Math.abs(q('.pp-clientes').getBoundingClientRect().width - q('.pp-top').getBoundingClientRect().width) < 2, 'Clientes no coge todo el ancho');
       await ppClic('.pp-clientes [data-pp="plegar"]');
-      q('.pp-cifra:not(:disabled)') && q('.pp-cifra:not(:disabled)').click(); await M.personal.render();
-      ok(q('.pp-rail .pp-avisos') && q('.pp-in').classList.contains('solo-rail'), 'la cifra no abre Avisos');
+      await ppClic('.pt-t.abre');
+      ok(q('.pp-rail .pp-avisos') && q('.pp-in').classList.contains('solo-rail'), 'la tarjeta no abre Avisos');
       igual(W.getComputedStyle(q('.pp-grupos')).columnWidth, '380px', 'solo Avisos no va en columnas');
       await ppClic('.pp-tabs [data-p="clientes"]');
       await ppClic('.pp-pfn [data-n="1"]');
@@ -1293,7 +1290,7 @@
       b.click(); await espera(60);
       await hasta(() => !M._in.switching() && M._in.S && M._in.S.key === `${CLIENTE}-${MES}`, 6000, 'que vuelva el tablero');
       await espera(200);
-      ok(M.personal.abierta() && q('.pp-cifra'), '«Usar aquí» cerró la página');
+      ok(M.personal.abierta() && q('.pp-top'), '«Usar aquí» cerró la página');
       b.remove();
       await M.open(`${CLIENTE}-${MES}`);
       ok(!M.personal.abierta(), 'abrir un tablero con window.MESA no cerró la página');
@@ -1334,9 +1331,9 @@
     try {
       await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
       await hasta(() => M.controles, 4000, 'controles.js');
-      const marca = q('.pp-cifras'); marca.dataset.prueba = '1';
+      const marca = q('.pp-top'); marca.dataset.prueba = '1';
       await M.personal.render();
-      ok(q('.pp-cifras') === marca, 'el repaso redibujó la página sin cambios');
+      ok(q('.pp-top') === marca, 'el repaso redibujó la página sin cambios');
       q('[data-pp="ncli"]').click(); await espera(60);
       ok(dqPop(), 'no se abrieron sus clientes');   // al día a propósito (D-871): su globo, no un desplegable
       await M.personal.tarea({ txt: 'Llega mientras se elige' });   // algo cambia
@@ -1360,21 +1357,19 @@
     } finally { paginaCerrada(); }
   });
 
-  prueba('PP17', 'Una cifra elegida que baja a 0 sigue pulsándose para quitar el filtro (D-180)', async () => {
-    await tablero([pub(1)]); await sinTareas();
+  prueba('PP17', 'Una tarjeta elegida que baja a 0 sigue pulsándose para quitar el filtro (D-180; al día a propósito, D-909: antes, una cifra)', async () => {
+    await tablero([pub(1, 'Foto', 12)]); await sinTareas();
     try {
-      const t = await M.personal.tarea({ txt: 'Vencida sola', fecha: '2026-09-20' });
-      await paginaAbierta();
-      q('.pp-avisos [data-pp="avtareas"]').click(); await M.personal.render();
-      await ppClic('.pp-cifra[data-k="pasado"]');
-      igual(M.personal.estado().filtro, 'pasado', 'no se eligió la cifra');
-      await M.personal.hecha(t.id); await M.personal.render();
-      const c = q('.pp-cifra[data-k="pasado"]');
-      ok(c.querySelector('b').textContent === '0' && !c.disabled, 'la cifra elegida en 0 no se puede pulsar');
-      await ppClic('.pp-cifra[data-k="pasado"]');
+      relojEn('2026-11-10T10:00:00+01:00'); await paginaAbierta();
+      await ppClic('.pt-t[data-t="prog"]');
+      igual([M.personal.estado().filtro, ppLineas('falta')], ['prog', ['r1']], 'no se eligió la tarjeta');
+      await porAprobar(['r1'], 'pp17'); M.setEstado('r1', 'aprobado'); M.setEstado('r1', 'programado'); await M.flush(); await M.personal.render();
+      ok(ptN('prog') === '0' && ptT('prog').classList.contains('on') && ptT('prog').dataset.pp, 'la tarjeta elegida en 0 no se puede pulsar');
+      igual([q('.pp-grupo'), q('.pp-orden').textContent], [null, 'Nada por programar'], 'Avisos no dice que no queda nada');
+      await ppClic('.pt-t[data-t="prog"]');
       igual(M.personal.estado().filtro, null, 'el filtro no se quita');
-      ok(q('.pp-cifra[data-k="pasado"]').disabled, 'en 0 y sin elegir se pulsa');
-    } finally { paginaCerrada(); await sinTareas(); }
+      ok(!ptT('prog').dataset.pp && !ptT('prog').querySelector('button'), 'en 0 y sin elegir se pulsa');
+    } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
   prueba('PP18', '«1 · 2» es lo más por fila (al día a propósito, D-758: antes, hasta 5): si no caben (320 px por tarjeta, D-771), va una, sin que nada se corte ni se salga (D-180)', async () => {

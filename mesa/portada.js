@@ -188,12 +188,14 @@
     if (l.some(x => x.k)) { p.desplegar('tareas'); p.st.vista = 'lista'; p.st.tcli = p.st.hq === 'pers' ? p.PERS : null; } else { p.desplegar('avisos'); p.st.filtro = null; }
     p.pintar(); p.irA(enPag(l.some(x => x.k) ? '.pp-tareas [data-tg="pasado"]' : '.pp-grupo[data-cat="pasado"]'));
   }
-  function clic(k, el) {
+  // Al cobrar una, la siguiente ocupa su sitio: un doble clic, o la tecla Intro sin soltar, no la cobran
+  let tCobro = -1e9;
+  function clic(k, el, e) {
     const p = P();
     if (k === 'pt-prog') filtrar('prog');
     else if (k === 'pt-esp') filtrar('esp');
     else if (k === 'pt-cob') { if (I().finanzas) I().finanzas.ir('ingresos'); }
-    else if (k === 'pt-cobrar') p.cobrar(el.dataset.id);
+    else if (k === 'pt-cobrar') { const t = performance.now(), seguida = (e && e.detail > 1) || t - tCobro < 500; tCobro = t; if (!seguida) p.cobrar(el.dataset.id); }
     else if (k === 'pt-retr') verRetrasadas();
     else if (k === 'pt-hoy') {
       if (G) return cerrar(true);

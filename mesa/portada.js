@@ -6,12 +6,12 @@
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.1', M = window.MESA, D = document;
+  const VERSION = '1.2', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
   // ---------- las cuentas ----------
-  // `d`: { hoy, man, items, pubs, hs, hechas, mas(día, n), ve(ids), contestado(x), espera(x) }. `items`, todo lo de `cosas`, sin periodo; `pubs`,
+  // `d`: { hoy, man, items, pubs, hs, hechas, mas(día, n), ve(ids), contestado(x), pide(x), espera(x) }. `items`, todo lo de `cosas`, sin periodo; `pubs`,
   // todas las publicaciones, también lo publicado y lo cancelado, con su estado puesto (`estadoPub`). Lo que es
   // una cosa (una tarea, una sesión, una reunión o un entregable de campaña; nunca una publicación) lleva además `pers`, `ult` y `txt`
   const COSA = { tarea: 1, sesion: 1, centrega: 1 };
@@ -49,7 +49,9 @@
     toca: x => x.k === 'no' || x.k === 'pa',   // de una semana, lo que está por hacer: lo mismo que `porHacer`
     // todo lo «En revisión» que no ha pasado, menos lo que el cliente ya contestó en su web; y los entregables de campaña por aprobar
     esperan: d => d.items.filter(x => (x.tipo === 'post' && x.e === 'aprobar' && x.cat !== 'pasado' && !d.contestado(x)) || (x.tipo === 'centrega' && x.cat === 'espera')),
-    // cada cliente una vez, con los días de lo que más lleva esperando (null, no se sabe): el que más, primero
+    // a las que el cliente pide cambios: en «No aprobado», o recién pedidos en su web y la Mesa aún la tiene «En revisión» (D-926)
+    piden: d => d.items.filter(x => x.tipo === 'post' && x.cat !== 'pasado' && (x.e === 'noaprobado' || (x.e === 'aprobar' && d.pide(x)))),
+    // cada cliente una vez, con los días de lo que más lleva esperando (null, aún no la tiene): el que más, primero
     porCliente(d, l) {
       const m = new Map();
       for (const x of l) { const n = d.espera(x); for (const c of x.clientes) { const y = m.get(c); if (y === undefined || (n != null && (y == null || n > y))) m.set(c, n); } }
@@ -80,7 +82,9 @@
     d = {
       hoy, man: R.man, items: R.entero().map(cosa).sort((a, b) => a.ts - b.ts), pubs: R.pubs, hs: R.hs, hechas, mas: p.addD, ve: ids => p.ve(ids, 'pub'),
       contestado: x => !!(M.web && M.web.contestado && x.clientes.some(c => M.web.contestado(c, x.s.id))),
-      espera: x => { const t = x.tipo === 'post' ? p.desde(x, 'aprobar') : null; return t ? Math.max(0, p.difD(X.localDay(t), hoy)) : null; }
+      pide: x => !!(M.web && M.web.pide && x.clientes.some(c => M.web.pide(c, x.s.id))),   // en una colaboración, cualquiera de los dos
+      tiene: x => (x.tipo === 'post' ? X.espera.tiene(x.clientes, x.s.id, x.copias) || VUELVE.get(idEsp(x)) || null : null),   // desde cuándo la tiene el cliente por aprobar; null, aún no la tiene (D-923)
+      espera: x => { const t = d.tiene(x); return t ? Math.max(0, p.difD(X.localDay(t), hoy)) : null; }
     };
     hecho.set(R, d); return d;
   }
@@ -90,7 +94,7 @@
     pl = (n, uno, dos) => `${n} ${n === 1 ? uno : dos}`, nombre = id => (P().cliDe(id) || { name: '' }).name || '';
   const DE = [['todo', 'Todo'], ['trab', 'Trabajo'], ['pers', 'Personal']], INI = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
   // `abre`: qué hace al pulsarla, en cualquier sitio de la tarjeta; su título es el botón de verdad (el teclado y VoiceOver)
-  const tarjeta = (k, t, der, cuerpo, { abre = '', on = null, ayuda = '', ventana = false } = {}) => `<section class="pt-t${abre ? ' abre' : ''}${on ? ' on' : ''}" data-t="${k}"${abre ? ` data-pp="${abre}"` : ''}><div class="pt-h"><h2${abre ? '' : ' tabindex="-1"'}>${abre ? `<button type="button" class="pt-abre" data-pp="${abre}" data-k="b"${on == null ? '' : ` aria-pressed="${on}"`}${ventana ? ' aria-haspopup="dialog"' : ''} title="${ayuda}">${t}</button>` : t}</h2>${der || ''}</div>${cuerpo}</section>`;
+  const tarjeta = (k, t, der, cuerpo, { abre = '', ayuda = '', ventana = false } = {}) => `<section class="pt-t${abre ? ' abre' : ''}" data-t="${k}"${abre ? ` data-pp="${abre}"` : ''}><div class="pt-h"><h2${abre ? '' : ' tabindex="-1"'}>${abre ? `<button type="button" class="pt-abre" data-pp="${abre}" data-k="b"${ventana ? ' aria-haspopup="dialog"' : ''} title="${ayuda}">${t}</button>` : t}</h2>${der || ''}</div>${cuerpo}</section>`;
   const cifra = (n, t, z) => `<p class="pt-c"><b class="pt-n">${n}</b><span>${t}</span>${z ? `<span class="pt-z">${z}</span>` : ''}</p>`;
 
   function hoyHTML(R) {
@@ -112,11 +116,11 @@
   }
 
   function espHTML(R) {
-    const p = P(), d = datos(R), l = cuentas.esperan(d), cl = cuentas.porCliente(d, l), on = p.st.filtro === 'esp', caben = cl.length > 3 ? 2 : 3;   // con más de tres clientes, dos con su nombre y los demás con su foto: la tarjeta no crece
+    const p = P(), d = datos(R), l = cuentas.esperan(d), cl = cuentas.porCliente(d, l), caben = cl.length > 3 ? 2 : 3;   // con más de tres clientes, dos con su nombre y los demás con su foto: la tarjeta no crece
     const txt = c => `${nombre(c.id)}${c.dias == null ? '' : c.dias ? `, ${pl(c.dias, 'día', 'días')}` : ', hoy'}`;
     return tarjeta('esp', 'Esperando al cliente', '', (l.length ? cifra(l.length, 'sin visto bueno') : cifra('Nada', 'por aprobar'))
       + `<div class="pt-q">${cl.map((c, i) => `<span data-c="${esc(c.id)}" title="${esc(txt(c))}">${p.avatar(c.id, 'xs')}${i < caben ? `<span>${esc(txt(c))}</span>` : `<span class="pt-voz">${esc(txt(c))}</span>`}</span>`).join('')}</div>`,
-    l.length || on ? { abre: 'pt-esp', on, ayuda: on && !p.st.plg.avisos ? 'Ver todos los avisos' : 'Ver en Avisos lo que espera' } : {});
+    l.length || cuentas.piden(d).length ? { abre: 'pt-esp', ventana: true, ayuda: 'Ver lo que espera' } : {});
   }
 
   // Los cobros se leen aparte: hasta que llegan, la tarjeta sin cifras; si no se pueden leer, lo dice, y nunca «Nada por cobrar»
@@ -136,14 +140,6 @@
         : `<p class="pt-d"><span>${c.mes.length ? 'Todo cobrado este mes' : 'Ninguna factura pendiente'}</span></p>`), abre);
   }
   const html = R => hoyHTML(R) + progHTML(R) + espHTML(R) + cobHTML(R);
-
-  // ---------- lo que se ve en Avisos con una tarjeta pulsada ----------
-  // Cada fila, con la marca de siempre (lo de hoy y lo de mañana sin programar, D-190, D-222 y D-300): `cosas` solo la da en su grupo
-  function avisos(f, R) {
-    const m = P().marcaDe;
-    if (f === 'esp') { const d = datos(R); return { cat: 'espera', t: 'Esperando al cliente', nada: 'Nada por aprobar', l: cuentas.esperan(d).map(x => ({ ...x, marca: m(x), cat: 'espera', mano: false, pronto: true, lleva: d.espera(x) || 0 })) }; }
-    return null;
-  }
 
   // ---------- el globo de un filtro, con una rueda ----------
   // Cuelga de su botón, dentro de #mesa y fuera de la página: un dato que llega la vuelve a dibujar y él sigue abierto y donde iba. Girar
@@ -300,19 +296,117 @@
         if (!D.activeElement || D.activeElement === D.body) { const v = enPag('.pt-ven .pt-v'); if (v) v.focus({ preventScroll: true }); }   // «La semana siguiente» se va cuando no queda nada
       },
       fotos: R => cuentas.semana(datos(R), V.sem).map(x => x.x.s && (x.x.s.photos || [])[0])
+    },
+    // ---- inicio-mesa · lote 4 ----
+    esp: {
+      nombre: 'Esperando al cliente',
+      de: () => { if (M.web && M.web.leerRespuestas) M.web.leerRespuestas(); return {}; },   // lo que han dicho, al día
+      html(R) {
+        const d = datos(R), l = porSalida(cuentas.esperan(d)), c = porSalida(cuentas.piden(d)), no = sinLeer();
+        return venCab('Esperando al cliente') + `<div class="pt-vb" data-k="lista">${no ? `<p class="pt-en" role="status">${esc(no)}</p>` : ''}`
+          + `<h3 class="pt-eg">Sin visto bueno <span>${l.length}</span></h3>${l.map(x => filaEspera(x, d)).join('') || '<p class="pt-ev">Nadie tiene nada por aprobar.</p>'}`
+          + (c.length ? `<h3 class="pt-eg">Pide cambios <span>${c.length}</span></h3>${c.map(x => filaPide(x, d)).join('')}` : '') + '</div>';
+      },
+      clic(k, el, e) { if (k === 'pt-vcop') copiar(el); else if (k === 'pt-vapr') aprobar(el, e); },
+      fotos: R => { const d = datos(R); return [...cuentas.esperan(d), ...cuentas.piden(d)].map(x => x.s && (x.s.photos || [])[0]); }
     }
   };
 
+  // ---------- la ventana «Esperando al cliente» (D-922 a D-927) ----------
+  const porSalida = l => [...l].sort((a, b) => (a.ts || Date.parse(a.dia)) - (b.ts || Date.parse(b.dia)));
+  // «sáb 19», y el mes si no es el de hoy
+  const elDia = dia => `${DIA3[P().dow(dia)]} ${dia.slice(0, 7) === I().hoy().slice(0, 7) ? +dia.slice(8) : P().corto(dia)}`;
+  const idEsp = x => (x.tipo === 'post' ? `${x.B.key}|${x.s.id}` : `${x.c.id}|${x.e.id}`), suNombre = x => (x.tipo === 'post' ? I().shortLabel(x.s.name, x.s.type) || x.s.type : x.e.nombre || 'Entregable');
+  // si lo que han dicho los clientes no se ha podido leer, se dice: no es que nadie haya dicho nada (D-927)
+  function sinLeer() {
+    const w = M.web && M.web.lectura && M.web.estado && M.web.estado().proyecto ? M.web.lectura() : null; if (!w || !w.mal) return '';
+    const X = I(), dia = w.at && X.localDay(new Date(w.at).toISOString()), hora = w.at && X.localTime(new Date(w.at).toISOString()), at = w.at ? ` Lo que ves es de ${dia === X.hoy() ? 'las' : `el ${elDia(dia)} a las`} ${hora}.` : '';
+    return w.mal === 'mira' ? 'Lo que contestan los clientes lo lee la otra ventana de la Mesa.' : w.mal === 'sesion' ? 'No has entrado en la web de los clientes: aquí no se ve si han contestado.' : 'No se ha podido leer si los clientes han contestado.' + at;
+  }
+  function filaEsp(x, que, lineas, botones) {
+    const f = x.tipo === 'post' && M.files[(x.s.photos || [])[0]], n = suNombre(x);
+    return `<article class="pt-ef" data-k="ef-${esc(idEsp(x))}" data-id="${esc(idEsp(x))}"><span class="pt-pf">${f && f.thumbUrl ? `<img src="${f.thumbUrl}" alt="" loading="lazy" decoding="async">` : x.tipo === 'post' ? P().ICO.foto : P().ICO.campana}</span>`
+      + `<div class="pt-ex"><h4>${esc(n)}</h4><p class="s">${esc(que)}</p>${lineas}</div><span class="pt-eb">${botones}</span></article>`;
+  }
+  const boton = (k, x, t, cls = 'btn2') => `<button type="button" class="${cls}" data-pp="${k}" data-id="${esc(idEsp(x))}" aria-label="${esc(`${t}: ${suNombre(x)}, ${x.clientes.map(nombre).join(' y ')}`)}">${t}</button>`;
+  const abrirla = x => (x.tipo === 'post' ? boton('abrir', x, 'Abrir la publicación', 'btn').replace(' data-id=', ` data-key="${esc(x.B.key)}" data-slot="${esc(x.s.id)}" data-id=`) : boton('campana', x, 'Abrir la campaña', 'btn').replace(' data-id=', ` data-cmp="${esc(x.c.id)}" data-id=`));
+  function filaEspera(x, d) {
+    const p = P(), X = I(), pronto = x.dia < p.addD(d.hoy, 4) ? ' class="amb"' : '', quien = x.clientes.map(nombre).join(' × ');
+    if (x.tipo !== 'post') return filaEsp(x, `${quien}, ${x.c.nombre || 'Campaña'}, para el ${elDia(x.dia)}`, `<p${pronto}>Entregable de una campaña</p>`, abrirla(x) + boton('pt-vapr', x, 'Marcar aprobada'));
+    const t = d.tiene(x), n = d.espera(x), re = x.copias.map(s => s.esperaCliente).filter(e => e && e.v === 'aprobar' && e.recordado).map(e => e.recordado).sort().pop(), dr = re && X.localDay(re);
+    const suya = x.clientes.map(c => ({ c, r: X.envDe(x.s, { client: c }) })), con = suya.filter(y => y.r && y.r.visible !== false && y.r.estado === 'por_aprobar');   // de una colaboración, quién la tiene si no la tienen los dos
+    const desde = t ? `${con.length && con.length < suya.length ? con.map(y => nombre(y.c)).join(' y ') + ' lo tiene' : 'Lo tiene'} desde ${n ? `el ${elDia(X.localDay(t))}, ${pl(n, 'día', 'días')}` : 'hoy'}` : suya.some(y => y.r) ? 'En su web no sale por aprobar' : X.espera.leido() ? 'Aún no se la has enviado' : 'No se ha podido leer si se la has enviado';
+    return filaEsp(x, `${quien}, sale el ${elDia(x.dia)}`, `<p${pronto}>${esc(desde)}</p>${t ? `<p class="s">${!dr ? 'Aún no se lo has recordado' : dr === d.hoy ? 'Se lo has recordado hoy' : `Se lo recordaste el ${elDia(dr)}`}</p>` : ''}`,
+      (t ? boton('pt-vcop', x, 'Copiar recordatorio', 'btn') : abrirla(x)) + boton('pt-vapr', x, 'Marcar aprobada'));
+  }
+  // lo que escribe el cliente entra como texto. De una colaboración, lo último, y de quién es
+  function filaPide(x, d) {
+    const X = I(), p = P(), m = x.clientes.map(c => ({ c, m: M.web && M.web.motivo && M.web.motivo(c, x.s.id) })).filter(y => y.m).sort((a, b) => (a.m.hora < b.m.hora ? 1 : -1))[0];
+    const cu = m && new Date(m.m.hora).toISOString(), dia = m && X.localDay(cu), va = m && `${dia === d.hoy ? 'hoy' : dia === p.addD(d.hoy, -1) ? 'ayer' : 'el ' + elDia(dia)} a las ${X.localTime(cu)}`, quien = m && x.clientes.length > 1 ? esc(nombre(m.c)) + ' ' : '';
+    return filaEsp(x, `${x.clientes.map(nombre).join(' × ')}, sale el ${elDia(x.dia)}`,
+      m && m.m.motivo ? `<p class="mot">«${esc(m.m.motivo)}»</p><p class="s">${quien ? quien + 'lo' : 'Lo'} escribió ${va}</p>` : m ? `<p class="s">${quien ? quien + 'los' : 'Los'} pidió ${va}, sin escribir nada</p>` : sinLeer() || !(M.web && M.web.lectura) ? '' : M.web.lectura().leyendo ? '<p class="s">Leyendo lo que ha escrito…</p>' : x.clientes.every(c => M.web.mirado(c, x.s.id)) ? '<p class="s">No ha escrito nada en su web</p>' : '', abrirla(x));
+  }
+  const laDe = id => { const d = datos(P().calcular(P().D)); return cuentas.esperan(d).find(x => idEsp(x) === id); };
+  const avisa = (t, o) => { if (!I().root().classList.contains('client')) I().toast(t, o); };
+  // Copiar no escribe a nadie: deja el texto en el portapapeles y apunta el día. El nombre, como lo ve el cliente en su web
+  async function copiar(el) {
+    const X = I(), x = laDe(el.dataset.id); if (!x || x.tipo !== 'post') return;
+    const suyo = x.clientes.map(c => X.envDe(x.s, { client: c })).find(r => r && r.nombre), t = `Hola, tienes por aprobar «${suyo ? suyo.nombre : suNombre(x)}», que sale el ${elDia(x.dia)}. Lo ves en clientes.uribevisuals.studio. ¡Gracias!`;
+    try { await navigator.clipboard.writeText(t); } catch (e) { avisa('No se ha podido copiar el recordatorio. Vuelve a intentarlo.', { key: 'pt-cop' }); return; }
+    let n = 0; try { n = await X.espera.recordar(x.s.id); } catch (e) { /* se dice abajo */ }
+    avisa(n ? `Copiado: «${t}»` : 'Copiado, pero no se ha podido apuntar que se lo has recordado.', { key: 'pt-cop', ms: 6000 }); await P().refrescar();
+  }
+  // un entregable de campaña, de un estado a otro: un paso del ⌘Z de la página, como en su campaña
+  async function entregable(x, de, a) {
+    const K = I().camp, r0 = K.get(x.c.id), antes = r0 && JSON.parse(JSON.stringify(r0)), suyo = r => ((r && r.entregables) || []).find(y => y.id === x.e.id); if (I().locked || !suyo(antes) || suyo(antes).estado !== de) return null;
+    let n = null; try { n = await K.cambiar(x.c.id, r => { suyo(r).estado = a; return r; }); } catch (e) { return null; }
+    if (n) await P().hacerCamp(x.c.id, antes, n); return n;
+  }
+  // Al aprobar una, la siguiente ocupa su sitio: un doble clic, o la tecla sin soltar, no la aprueban. Con el teclado, el foco va a la siguiente
+  let tApr = -1e9; const APR = [], VAN = new Set(), VUELVE = new Map();                  // lo aprobado aquí, para ⌘Z: { n: su turno, volver }
+  const SU_WEB = { red: 'En su web sigue por aprobar: sube con el próximo envío.', sesion: 'No has entrado en la web de los clientes: sube con el próximo envío.', cambios: 'Tiene más cambios sin enviar: su web cambia cuando se los envíes.', cliente: 'El cliente acaba de contestar en su web: míralo en su tablero.' };
+  async function aprobar(el, e) {
+    const ya = (e && e.detail > 1) || performance.now() - tApr < 700; tApr = performance.now(); if (ya || VAN.has(el.dataset.id)) return;   // VAN: las que aún se están guardando
+    const id = el.dataset.id; VAN.add(id); try { await aprobarla(id); } finally { VAN.delete(id); }
+  }
+  async function aprobarla(id) {
+    const p = P(), X = I(), x = laDe(id); if (!x) return; const t0 = datos(p.calcular(p.D)).tiene(x);   // desde cuándo la tenía: al deshacer, mientras su web vuelve, sigue diciéndolo (VUELVE)
+    const filas = [...venEl().querySelectorAll('.pt-ef')], sig = filas[filas.findIndex(f => f.dataset.id === id) + 1], sigId = sig && sig.querySelector('[data-pp="pt-vapr"]') ? sig.dataset.id : null, key = 'pt-apr-' + id;
+    const foco = () => { const a = D.activeElement, v = venEl(); if (v && (!a || a === D.body)) ((sigId && v.querySelector(`.pt-ef[data-id="${window.CSS.escape(sigId)}"] [data-pp="pt-vapr"]`)) || v.querySelector('.pt-v')).focus({ preventScroll: true }); };
+    if (x.tipo !== 'post') {
+      if (!(await entregable(x, 'aprobar', 'aprobado'))) { avisa('No se ha podido aprobar. Vuelve a intentarlo.', { key }); await p.refrescar(); return; }
+      const paso = p.H.u[p.H.u.length - 1]; await p.refrescar(); foco();
+      avisa('Aprobada.', { action: 'Deshacer', ms: 6000, key, onAction: async () => { if (p.H.u[p.H.u.length - 1] === paso) await p.deshacer(false); else await entregable(x, 'aprobado', 'aprobar'); await p.refrescar(); } });
+      return;
+    }
+    const o = await X.espera.aprobar(x.B.key, x.s.id);
+    if (!o.ok) { avisa({ cambio: 'Ya no está «En revisión».', guardar: 'No se ha podido guardar: sigue «En revisión». Vuelve a intentarlo.', mira: 'La Mesa está abierta en otro sitio: pulsa «Usar aquí».' }[o.error] || 'No se ha podido aprobar. Vuelve a intentarlo.', { key }); await p.refrescar(); return; }
+    let vuelta = false;
+    const volver = async () => {
+      if (vuelta) return true; vuelta = true; const i = APR.indexOf(yo); if (i >= 0) APR.splice(i, 1);
+      const v = await X.espera.volver(o.paso);
+      if (!v.ok) {
+        if (v.error === 'cambio' || v.error === 'no existe') { avisa('Ha cambiado desde entonces: míralo en su tablero.', { key }); return false; }
+        vuelta = false; if (i >= 0) APR.splice(i, 0, yo); avisa(v.error === 'mira' ? 'La Mesa está abierta en otro sitio: sigue aprobada.' : 'No se ha podido deshacer: sigue aprobada.', { action: 'Deshacer', ms: 8000, key, onAction: volver }); return false;   // se puede repetir
+      }
+      if (M.web && M.web.estadoYa) { if (t0) VUELVE.set(id, t0); M.web.estadoYa(v.s, v.B, x.clientes).catch(() => 'red').then(w => { VUELVE.delete(id); if (w) avisa('Vuelve a «En revisión». ' + (w === 'cambios' || w === 'cliente' ? SU_WEB[w] : 'En su web sigue aprobada: cambia con el próximo envío.'), { key, ms: 7000 }); return p.refrescar(); }).catch(() => 0); }
+      await p.refrescar(); return true;
+    }, yo = { n: X.zN(), volver, que: suNombre(x) }; APR.push(yo); if (APR.length > 30) APR.shift();
+    const dilo = (t, ms) => avisa(t, { action: 'Deshacer', ms, key, onAction: volver });
+    dilo(o.medio ? 'Aprobada. Su colaboración se pone al día al abrir el otro tablero.' : 'Aprobada.', 6000);
+    if (M.web && M.web.estadoYa) M.web.estadoYa(o.s, o.B, x.clientes).then(w => { if (w && !vuelta) dilo('Aprobada. ' + SU_WEB[w], 8000); });   // su web, sola y al momento (D-925); si no puede, se dice
+    await p.refrescar(); foco();
+  }
+  // ⌘Z en la página: la última aprobación, si se hizo después del último paso de las tareas
+  function z() { const a = APR[APR.length - 1], u = P().H.u[P().H.u.length - 1]; if (!a || (u && (u.n || 0) > a.n)) return false; a.volver().then(ok => { if (ok) { toastFuera(); avisa(`Deshecho: «${a.que}» vuelve a «En revisión».`, { ms: 4000, key: 'pt-apr' }); } }); return true; }
+  const toastFuera = () => I().root().querySelectorAll('.toasts .toast').forEach(t => { if (/^pt-apr-/.test(t.dataset.msg || '')) t.remove(); });
+  // ---- /inicio-mesa · lote 4 ----
+
   // ---------- los clics ----------
   const enPag = sel => P().page && P().page.querySelector(sel);
-  function filtrar(k) {                        // la tarjeta manda en Avisos: otra vez, lo quita; con Avisos plegado, lo abre
-    const p = P(), on = p.st.filtro !== k || !!p.st.plg.avisos; p.st.filtro = on ? k : null; if (on) p.desplegar('avisos');
-    p.pintar(); p.refrescar();                 // las fotos de lo que sale más tarde, que aún no se han leído
-    if (on) p.irA(enPag('.pp-rail'));
-  }
   function verRetrasadas() {                   // la Lista, en «Se ha pasado»; si solo son entregables de campaña, que ahí no salen, los de Avisos
     const p = P(), l = cuentas.retrasadas(datos(p.calcular(p.D))).filter(cuentas.de(p.st.hq));
-    if (l.some(x => x.k)) { p.desplegar('tareas'); p.st.vista = 'lista'; p.st.tcli = p.st.hq === 'pers' ? p.PERS : null; } else { p.desplegar('avisos'); p.st.filtro = null; }
+    if (l.some(x => x.k)) { p.desplegar('tareas'); p.st.vista = 'lista'; p.st.tcli = p.st.hq === 'pers' ? p.PERS : null; } else p.desplegar('avisos');
     p.pintar(); p.irA(enPag(l.some(x => x.k) ? '.pp-tareas [data-tg="pasado"]' : '.pp-grupo[data-cat="pasado"]'));
   }
   // Al cobrar una, la siguiente ocupa su sitio: un doble clic, o la tecla Intro sin soltar, no la cobran; si era la última, tampoco abre
@@ -323,7 +417,7 @@
   function clic(k, el, e) {
     const p = P();
     if (k === 'pt-prog') venAbrir('prog');
-    else if (k === 'pt-esp') filtrar('esp');
+    else if (k === 'pt-esp') venAbrir('esp');
     else if (k === 'pt-cob') { if (I().finanzas && !seguida(e)) I().finanzas.ir('ingresos'); }
     else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); }
     else if (k === 'pt-retr') verRetrasadas();
@@ -339,7 +433,6 @@
 #mesa .pt-t{position:relative;display:flex;flex-direction:column;padding:15px 18px 14px;container-type:inline-size;transition:box-shadow var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-t.abre{cursor:pointer}
 #mesa .pt-t.abre:hover{box-shadow:0 0 0 2px var(--line-strong)}
-#mesa .pt-t.abre.on{box-shadow:0 0 0 2px var(--acc-ink)}
 #mesa .pt-t.abre:active:not(:has(.pt-o:active)){transform:scale(.99)}
 #mesa .pt-t:has(.pt-abre:focus-visible){outline:2px solid var(--focus);outline-offset:3px}
 #mesa .pt-h{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:24px}
@@ -378,10 +471,6 @@
 #mesa .pt-o{position:relative;flex:none;display:grid;place-items:center;width:19px;height:19px;margin:0;padding:0;border:1.6px solid var(--mute);border-radius:50%;background:none;color:transparent;cursor:pointer;transition:border-color var(--d1) var(--ease),color var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-o::before{content:'';position:absolute;inset:-8px}#mesa .pt-o svg{width:12px;height:12px;stroke-width:3}#mesa .pt-o:hover{border-color:var(--ok);color:var(--ok)}
 #mesa .pt-t .pt-no{margin:14px 0 0;font-size:13.5px;line-height:1.4;color:var(--ink-2)}
-/* Avisos con una tarjeta pulsada: lo de hoy y lo de mañana sin programar lleva la marca de sus grupos (personal.js; D-190, D-222, D-300) */
-#mesa .pp-grupo[data-cat="espera"] .pp-av.sinprog{box-shadow:inset 3px 0 0 var(--chg)}#mesa .pp-grupo[data-cat="espera"] .pp-av.sinprog .pp-cu{color:var(--chg)}
-#mesa .pp-grupo[data-cat="espera"] .pp-av.pp-avhoy{background:var(--chg-soft)}#mesa .pp-grupo[data-cat="espera"] button.pp-av.pp-avhoy:hover{background:var(--chg-soft);box-shadow:inset 3px 0 0 var(--chg),inset 0 0 0 1px var(--chg)}
-#mesa .pp-grupo[data-cat="espera"] .pp-av.pp-avhoy :is(.pp-est,.pp-mano){color:var(--chg)}
 /* estrecha: el número baja, lo de la derecha se va debajo y del tercer cliente queda la foto; nada se corta */
 @container (max-width:300px){#mesa .pt-n{font-size:32px}#mesa .pt-w{gap:4px}#mesa .pt-pil{padding:3px 8px;font-size:11.5px}#mesa .pt-t .pt-b{margin:10px 0 8px}#mesa .pt-f{gap:8px;font-size:13.5px}#mesa .pt-fn{gap:5px}#mesa .pt-fn small{font-size:12px}
 #mesa .pt-q>span:nth-child(n+3)>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
@@ -426,6 +515,16 @@
 #mesa .pt-p.es .pt-po{color:color-mix(in srgb,var(--st-aprobar) 50%,var(--ink))}
 #mesa .pt-p.si{background:none;box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px var(--line)}#mesa .pt-p.si:hover{background:var(--bg-2)}#mesa .pt-p.si .pt-pf{opacity:.6}#mesa .pt-p.si :is(b,small,.pt-po){font-weight:400;color:var(--mute)}
 #mesa .pt-vn{margin:26px 0 0;text-align:center;font-size:14px;color:var(--mute)}
+/* «Esperando al cliente» (D-922): del alto de lo que lleva, hasta donde quepa */
+#mesa .pt-v[data-t="esp"]{max-width:920px;height:auto;max-height:100%}
+#mesa .pt-vb .pt-eg{margin:4px 0 3px;font-size:13.5px;font-weight:800;line-height:1.35;color:var(--ink)}#mesa .pt-eg span{margin-left:4px;font-weight:400;color:var(--mute)}#mesa .pt-ef+.pt-eg,#mesa .pt-ev+.pt-eg{margin-top:11px}
+#mesa .pt-ef{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+#mesa .pt-ef .pt-pf{flex:none;width:64px;height:80px;border-radius:9px}
+#mesa .pt-ex{flex:1;min-width:0;overflow-wrap:anywhere}#mesa .pt-ex :is(h4,p){margin:0;font-size:14.5px;font-weight:400;line-height:1.35;color:var(--ink)}
+#mesa .pt-ex h4{font-size:17px;font-weight:800;letter-spacing:-.01em}#mesa .pt-ex .s{font-size:13px;color:var(--mute)}#mesa .pt-ex .amb{color:var(--chg)}#mesa .pt-ex .mot{white-space:pre-line;color:var(--acc-ink)}
+#mesa .pt-eb{flex:none;display:flex;flex-wrap:wrap;gap:8px}#mesa .pt-eb :is(.btn,.btn2){min-height:36px;padding:0 14px;font-size:13.5px;white-space:nowrap}#mesa .pt-eb .btn2{border-color:transparent;background:var(--bg-2)}#mesa .pt-eb .btn2:hover{border-color:transparent;background:var(--bg-3)}
+#mesa .pt-vb .pt-ev{margin:0;padding:16px 0 14px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+#mesa .pt-vb .pt-en{margin:0 0 12px;padding:10px 13px;border-radius:10px;background:var(--bg-2);font-size:13.5px;line-height:1.4;color:var(--ink-2)}
 #mesa .pt-vl{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 19px;min-height:24px;margin:12px 0 0;font-size:13px;color:var(--mute)}#mesa .pt-vl span{display:inline-flex;align-items:center;gap:7px}
 #mesa .pt-vl i{box-sizing:border-box;width:16px;height:9px;border-radius:3px;background:var(--ok)}#mesa .pt-vl .es{background:var(--st-aprobar)}#mesa .pt-vl .no{background:none;border:1.6px solid var(--acc-ink)}#mesa .pt-vl .si{background:none;border:1.6px solid var(--line-strong)}
 #mesa .pt-vs{display:inline-flex;align-items:center;gap:6px;margin:-4px -8px -4px auto;padding:4px 8px;border:0;border-radius:var(--r-pill);background:none;font-size:13.5px;font-weight:600;color:var(--acc-ink);cursor:pointer;transition:background var(--d1) var(--ease)}#mesa .pt-vs:hover{background:var(--bg-2)}#mesa .pt-vs svg{width:15px;height:15px}
@@ -435,6 +534,7 @@
 #mesa .pt-pa{position:absolute;top:4px;left:7px}#mesa .pt-pa .pp-ava{width:18px;height:18px;font-size:7.5px;box-shadow:0 0 0 2px var(--bg-2)}}
 /* estrecha: los días, uno debajo de otro, y sus cosas en fila */
 @container (max-width:880px){#mesa .pt-v7{grid-template-columns:minmax(0,1fr);gap:16px}#mesa .pt-vd{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}#mesa .pt-vd h3{grid-column:1/-1}#mesa .pt-p{grid-template-columns:46px minmax(0,1fr);gap:3px 9px}#mesa .pt-pf{width:46px;height:58px}#mesa .pt-pa{position:static}#mesa .pt-pa .pp-ava{width:20px;height:20px;font-size:8px;box-shadow:none}}
+@container (max-width:640px){#mesa .pt-ef{flex-wrap:wrap;gap:10px 14px}#mesa .pt-ex{flex-basis:calc(100% - 78px)}#mesa .pt-eb{flex:1 1 100%;padding-left:78px}}
 @media (max-width:720px){#mesa .pt-ven{padding:12px}#mesa .pt-v{padding:16px 16px;border-radius:18px}}
 @media (prefers-reduced-motion:reduce){#mesa .pt-t,#mesa .pt-sel svg{transition:none}#mesa .pt-t.abre:active:not(:has(.pt-o:active)),#mesa :is(button.pt-pil,.pt-sel,.pt-o):active{transform:none}#mesa .pt-glo,#mesa .pt-glo.arriba{transform:none;transition:opacity .12s linear}#mesa .pt-glo .rcol>div{transition:none!important}}
 `;
@@ -443,7 +543,7 @@
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { html, avisos, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, globo: { abrir, cerrar, abierto: () => !!G } };
+    P().EXT.portada = { html, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, globo: { abrir, cerrar, abierto: () => !!G } };
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar
     repintar();

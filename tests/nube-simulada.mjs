@@ -2069,6 +2069,15 @@ await grupo('SF85 el buzón en el iPhone: con la Mesa libre la coge solo; en otr
     ok(llamadasDe(M1, 'mesa_buzon_ver').length === 1 && !M1.n.estado().buzon && (await fase(M1)) === 'mirando', 'SF85.16 un servidor sin buzón: el iPhone sigue igual y no insiste', resumen(M1)); }
 });
 
+// inicio-mesa, lote 4 (D-923): la espera de una publicación viaja entera en su tablero, de un ordenador al otro y vuelta
+await grupo('JT82 la espera de una publicación, con su envío y su recordatorio, entre dos aparatos', async () => {
+  const W = mundo(), S = W.S, sv = W.srv, E = { v: 'aprobar', desde: '2026-11-01T09:00:00.000Z', enviada: '2026-11-07T09:00:00.000Z' }, tab = e => ({ key: 'k1', slots: [{ id: 'r1', esperaCliente: e }] });
+  const A = W.nodo(DA); await W.abrir(A); A.alm.escribirLocal('boards', 'k1', tab(E)); await W.vivir(6, A); await W.correr(() => A.n.parar(), { max: 30 }); A.matar();
+  const B = W.nodo(DB); await W.abrir(B); await W.vivir(6, B); ok(mismo(B.alm.ver('boards', 'k1'), tab(E)), 'JT82.1 el otro ordenador la ve igual', { b: B.alm.ver('boards', 'k1'), t: S.turno });
+  const E2 = { ...E, recordado: '2026-11-08T09:00:00.000Z' }; B.alm.escribirLocal('boards', 'k1', tab(E2)); await W.vivir(6, B); await W.correr(() => B.n.parar(), { max: 30 }); B.matar();
+  const A2 = W.nodo(DA, { alm: A.alm }); await W.abrir(A2); await W.vivir(6, A2); ok(mismo(A2.alm.ver('boards', 'k1'), tab(E2)) && mismo(sv.valor('boards', 'k1'), tab(E2)), 'JT82.2 … y el recordatorio copiado allí llega aquí', { a: A2.alm.ver('boards', 'k1') });
+});
+
 console.log('NS0 al final');
 ok(usoDate === 0 && usoTemporizador === 0, 'NS0.5 el núcleo no usa Date, setTimeout ni setInterval (todo con el reloj que recibe)', { usoDate, usoTemporizador });
 terminado = true;

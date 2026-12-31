@@ -944,7 +944,7 @@
   // under the clients of the personal page: each campaign in progress, one line (D-392, D-952)
   const enMarcha = cli => { const X = K(); return X && X.listo() && cli ? X.vivas(cli).filter(c => !X.terminada(c)) : []; };
   function bloqueHTML(cli, quien) {
-    const l = enMarcha(cli).slice(0, 2), p = P(), D = p && p.D;
+    const l = enMarcha(cli), p = P(), D = p && p.D;
     return l.map(c => { const f = falta(c), n = cuenta(c, D); return `<button type="button" class="cmp-bl" data-pp="campana" data-cmp="${esc(c.id)}" aria-label="${esc([`${c.nombre}, campaña de ${quien}`, f.txt, n].filter(Boolean).join(', '))}" title="Abrir la campaña">${IC.campana}<span class="cmp-bt"><b>${esc(c.nombre)}</b> · campaña${f.txt ? ', ' + esc(f.txt) : ''}</span><span class="cmp-bc">${esc(n)}</span></button>`; }).join('');
   }
 
@@ -1437,6 +1437,6 @@
   #mesa .cmp-tl{height:120px}
 }
 @media (max-width:720px){#mesa .cmp-cab{flex-wrap:wrap}#mesa .cmp-t p{white-space:normal}}
-@media (prefers-reduced-motion:reduce){#mesa .cmp-linea,#mesa .cmp-pill,#mesa .cmp-vuelta,#mesa .pp-bw .cmp-bl,#mesa .pp-ep.cmp .cmp-oc,#mesa .cmp-pl .cmp-chv{transition:none}}
+@media (prefers-reduced-motion:reduce){#mesa .cmp-linea,#mesa .cmp-pill,#mesa .cmp-vuelta,#mesa .cmp-bl,#mesa .pp-ep.cmp .cmp-oc,#mesa .cmp-pl .cmp-chv{transition:none}}
 `;
 })();

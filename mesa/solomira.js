@@ -83,6 +83,7 @@
     ['.appbar .brand', 'ver'],                                     // el símbolo: la página personal
     ['.mescab .mescab-fl, .mescab button[data-mes]', 'ver'],       // los meses
     ['input.clientToggle', 'ver'],                                 // «Vista cliente»
+    ['.clf-b, .clf-b *', 'ver'],                                   // el nombre de un cliente, en Clientes: abre su fila (D-946)
     ['.pt-glo, .pt-glo *', 'ver'],                                 // la rueda de un filtro del inicio (portada.js, D-908)
     ['[data-tema]', 'ver'],                                        // el tema, en el menú del símbolo
     // el feed, la bandeja y la ventana de una publicación

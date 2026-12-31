@@ -527,21 +527,23 @@
       ['c', 'Que tenga', () => [['', 'Todos'], ['cob', 'Por cobrar'], ['sin', mes()], ['camp', 'Campaña']]],
       ['o', 'Orden', () => [['', 'Lo que urge'], ['nom', 'Nombre'], ['pes', 'Pestañas']]]
     ];
+    const mide = () => { const h = enPag('.pp-clientes .pp-phr'), w = h ? h.offsetWidth + 12 : 0; caja.style.width = w >= 660 ? Math.min(766, w) + 'px' : ''; };   // sin tapar Avisos, si caben las cinco
+    const todas = () => { if (!caja) return; mide(); lee(); for (const k in W) W[k].poner(); pie(); };   // también si la página se queda igual: las cifras de las demás dependen de esta
     const pie = () => { caja.querySelector('.pt-fn2').textContent = pl(cuantos({}), 'cliente', 'clientes'); caja.querySelector('.pt-fqu').disabled = !p.cfN(p.st.cf); };
     abrir({
       de: 'cli', ancla: botonCli, borde: () => { const s = enPag('.pp-clientes'); return s && s.querySelector('.pp-phr'); }, nombre: 'Filtrar los clientes', clase: 'pt-cfi', izq: true, alCerrar: () => p.pintar(),
       armar(pop) {
-        caja = pop; lee();
+        caja = pop; lee(); mide();
         pop.innerHTML = `<div class="pt-cfg">${RU.map(([k, t]) => `<div><h3>${t}</h3><div class="pt-frr" data-r="${k}"></div></div>`).join('')}</div><div class="pt-fpi"><button type="button" class="pt-fqu">Quitar filtros</button><span class="pt-fn2" role="status"></span></div>`;
         for (const [k, t, ops] of RU) {
-          const una = k === 'o', w = W[k] = ruedaVarias({ nombre: t, una, marcas: () => [].concat(p.st.cf[k]).filter(Boolean), alTocar: v => p.cfPon({ [k]: una ? v : mete(p.st.cf[k], v) }), opciones: () => ops().map(([v, x]) => ({ v, t: x, ...(una ? {} : { n: cuantos({ [k]: v ? [v] : [] }) }) })) });
+          const una = k === 'o', w = W[k] = ruedaVarias({ nombre: t, una, marcas: () => [].concat(p.st.cf[k]).filter(Boolean), alTocar: v => { p.cfPon({ [k]: una ? v : mete(p.st.cf[k], v) }); todas(); }, opciones: () => ops().map(([v, x]) => ({ v, t: x, ...(una ? {} : { n: cuantos({ [k]: v ? [v] : [] }) }) })) });
           if (!w) { pop.innerHTML = '<p class="pt-no">No se ha cargado la lista. Recarga la Mesa.</p>'; caja = null; return null; }
           pop.querySelector(`[data-r="${k}"]`).append(w.el); w.armar();
         }
-        pop.querySelector('.pt-fqu').addEventListener('click', () => { sinFiltroCli(); W.t.el.focus({ preventScroll: true }); });
+        pop.querySelector('.pt-fqu').addEventListener('click', () => { sinFiltroCli(); todas(); W.t.el.focus({ preventScroll: true }); });
         pie(); return W.t.el;
       },
-      poner() { if (!caja) return; lee(); for (const k in W) W[k].poner(); pie(); },
+      poner: todas,
       tecla: e => { const w = Object.values(W).find(x => x && x.el === D.activeElement); return !!w && w.tecla(e); }
     });
     p.pintar();

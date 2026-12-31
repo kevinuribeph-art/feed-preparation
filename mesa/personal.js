@@ -554,7 +554,7 @@
       const d = m.k === 'cobro' && /(\d+ días?) tarde$/.exec(m.txt);
       t = d ? `Factura retrasada ${nb(d[1])}` : m.k === 'espera' && /^Su visto bueno/.test(m.txt) ? 'Espera su visto bueno' : m.txt.replace(/^Sin programar desde/, 'Falta programar desde').replace(/, sin publicar$/, ' sin publicar') + (m.cola ? ', ' + m.cola : '');
     }
-    return { txt: [tag, t].filter(Boolean).join(' · '), k: g === 'espera' ? 'az' : g === 'aldia' ? '' : m.tarde ? 'red' : 'ter' };
+    return { txt: [tag, t].filter(Boolean).join(' · '), k: g === 'espera' && m.txt !== 'No lo aprobó' ? 'az' : g === 'aldia' ? '' : m.tarde ? 'red' : 'ter' };
   }
   // its payment that matters most (the core's, D-235): its whole amount and, under it, what happens with it; `todo`, the core's line, with its IVA
   function cobroDe(cid) {
@@ -563,7 +563,7 @@
     const { r, e } = x, dia = d => (d === hoy ? 'hoy' : nb('el ' + fechaCorta(d, hoy)));
     return { k: L.k, todo: L.txt, imp: +r.importe > 0 ? nb(eurM(r.importe)) : '', txt: L.k === 'tarde' ? `retrasada ${nb(cuantos(e.dias, 'día', 'días'))}` : L.k === 'pend' ? (r.vence ? 'vence ' + dia(r.vence) : 'pendiente') : L.k === 'sin' ? 'sin emitir' + (r.tarde ? ', con retraso' : '') : 'cobrada ' + dia(r.cobrada) };
   }
-  const mesesDeFila = f => f.meses.filter(m => f.pide || m.B || (m.ent && m.ent.n)), INI7 = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], fraseMes = f => `calendario de ${f.crea} de ${f.c.name}`;
+  const mesesDeFila = f => f.meses.filter(m => f.pide || m.B || (m.ent && m.ent.n)), fraseMes = f => `calendario de ${f.crea} de ${f.c.name}`;
   // Its button is its name; its payment and «Crear enero» are others beside it, never inside. `o`, what each has of its own: the avatar, `bt`
   // (its button's attributes), `cob(c, id)` → [tag, attributes] of the payment, and `crea(f, phrase)`, the attributes of «Crear enero»
   function filaHTML(f, u, o) {
@@ -571,7 +571,7 @@
     const pie = (f.pide && !f.esp ? `<span class="clf-s" aria-hidden="true">${f.cont ? 'Entrega' : 'Sale'} <b>${esc(f.sig || 'nada todavía')}</b></span>` : '')
       + mm.map((m, i) => (i && f.crea ? '' : `<span class="${i ? 'clf-r' : 'clf-i'}" aria-hidden="true">${esc(m.cto)} <b class="${m.k}">${esc(m.txt)}</b></span>`)).join('')
       + (f.crea ? `<button type="button" class="clf-cr" ${o.crea(f, fraseMes(f))} aria-label="${esc(`Crear ${f.crea} de ${f.c.name}`)}" title="${esc(`Copia «${fraseMes(f)}», para pedírselo a Claude`)}">Crear ${f.crea}</button>` : '');
-    const med = (f.pide ? `<div class="clf-d" aria-hidden="true">${f.dias.map(x => `<i class="${x.k}" title="${esc(x.txt)}"><span>${INI7[dow(x.d)]} ${+x.d.slice(8)}</span></i>`).join('')}</div>` : '') + (pie ? `<div class="clf-p">${pie}</div>` : '');
+    const med = (f.pide ? `<div class="clf-d" aria-hidden="true">${f.dias.map(x => `<i class="${x.k}" title="${esc(x.txt)}"><span>${INI[dow(x.d)]} ${+x.d.slice(8)}</span></i>`).join('')}</div>` : '') + (pie ? `<div class="clf-p">${pie}</div>` : '');
     return `<div class="clf-n">${o.av(id)}<div class="clf-q"><button type="button" class="clf-b" ${o.bt || ''} aria-label="${esc(filaVoz(f, u))}" title="${esc(f.c.name)}"><b class="tj-n">${esc(f.c.name)}</b></button><span class="clf-u ${q.k}" aria-hidden="true">${esc(q.txt)}</span></div></div>`
       + (med ? `<div class="clf-m">${med}</div>` : '')
       + (c ? `<${ct} class="clf-c ${c.k || ''}" ${ca}>${c.mal ? '<span>No se pudieron leer sus cobros.</span>' : `${c.imp ? `<b>${esc(c.imp)}</b> ` : ''}<span>${esc(c.txt)}</span>`}</${ct}>` : '');
@@ -588,7 +588,6 @@ ${r} .tj-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
 ${r} .tj-s{display:flex;align-items:flex-start;gap:5px;margin-top:1px;font-size:13.5px;font-weight:400;line-height:1.35;color:var(--ink-2)}
 ${r} .tj-s svg{flex:none;width:14px;height:14px;margin-top:2px;stroke-width:2.4}
 ${r} .tj-s>span{min-width:0}
-${r} .tj-s.ok svg{color:var(--ok)}${r} .tj-s.falta{color:var(--acc-ink)}
 ${r} .tj-v{flex:none;display:flex;color:var(--mute)}${r} .tj-v svg{width:16px;height:16px}
 ${r}{--clf-az:#38649A;--clf-tx:var(--panel-2);--clf-v:var(--line2)}
 :root[data-theme="dark"] ${r}{--clf-az:#7FA6D6;--clf-tx:#15110E;--clf-v:var(--bg-3)}
@@ -629,10 +628,10 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 `;
   const TJ = { av: id => avatar(id), der: ICO.der };
   // a client's row on the page: a click anywhere opens it, as its card always did; its payment and «Crear enero», what they say
-  const CLF = { av: id => avatar(id), cob: (c, id, nombre) => (c.mal ? ['div', 'role="status"'] : ['button', `type="button" data-pp="cobro" data-c="${esc(id)}" aria-label="${esc(`Cobros de ${nombre}: ${c.todo}`)}" title="${esc(c.todo)}"`]), crea: (f, t) => `data-pp="pt-ccr" data-c="${esc(f.c.id)}" data-t="${esc(t)}"` };
-  function bloque(x) {
+  const CLF = { av: id => avatar(id), cob: (c, id, nombre) => (c.mal ? ['div', ''] : ['button', `type="button" data-pp="cobro" data-c="${esc(id)}" aria-label="${esc(`Cobros de ${nombre}: ${c.todo}`)}" title="${esc(c.todo)}"`]), crea: (f, t) => `data-pp="pt-ccr" data-c="${esc(f.c.id)}" data-t="${esc(t)}"` };
+  function bloque(x, i) {
     const f = x.f, m = f.meses[0], id = esc(f.c.id);
-    return `<div class="pp-bw clf" ${f.esp ? `data-pp="esp" data-id="${id}"` : `data-pp="cliente"${m.B && !f.cont ? ` data-key="${esc(m.B.key)}"` : ''}`} data-c="${id}">${filaHTML(f, x.u, CLF)}</div>`;
+    return `<div class="pp-bw clf" ${f.esp ? `data-pp="esp" data-id="${id}"` : `data-pp="cliente"${m.B && !f.cont ? ` data-key="${esc(m.B.key)}"` : ''}`} data-c="${id}">${i ? filaHTML(f, x.u, CLF) : filaHTML(f, x.u, { ...CLF, cob: (c, y, n) => (c.mal ? ['div', 'role="status"'] : CLF.cob(c, y, n)) })}</div>`;   // unread payments: every row says it, only the first one is announced
   }
   const cabPlg = (k, t, n, pl) => `<button type="button" class="pp-fold" data-pp="plegar" data-p="${k}" aria-expanded="${!pl}" title="${pl ? 'Desplegar' : 'Plegar'} ${t.toLowerCase()}"><b>${t}</b>${n ? `<span>${n}</span>` : ''}</button>`;
   // that of Tareas (D-938), in two: its triangle folds and its name opens its window
@@ -864,7 +863,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const f = st.cf, t = kind === 'esporadicos' ? 'esp' : 'men';
     cfPoner({ t: !f.t.length || f.t.includes(t) ? f.t : [...f.t, t], e: !est || !f.e.length || f.e.includes(est) ? f.e : [...f.e, est], u: [], c: [] });
   }
-  const cvistaPoner = v => cestPoner(v, '');   // passed to a monthly one
+  const cvistaPoner = (v, est) => cestPoner(v, est || '');   // passed to a monthly one
   // its button, beside the title: with something changed, how many and an × that puts it as it starts
   function cfBoton() {
     const n = cfN(st.cf), t = n ? cuantos(n, 'filtro', 'filtros') : '', on = !!(EXT.portada && EXT.portada.globo.de() === 'cli');
@@ -1113,7 +1112,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   function clientesHTML(l) {
     if (soloEsp()) return espHTML(l);
     const c = M.campanasUI ? l.map(x => M.campanasUI.bloqueHTML(x.id, x.f.c.name)).join('') : '';
-    return `<div class="pp-pc">${l.length ? `<div class="clf-g">${l.map(x => bloque(x)).join('')}</div>` : NADIE}${c ? `<div class="clf-cs">${c}</div>` : ''}</div>`;
+    return `<div class="pp-pc">${l.length ? `<div class="clf-g">${l.map(bloque).join('')}</div>` : NADIE}${c ? `<div class="clf-cs">${c}</div>` : ''}</div>`;
   }
   function pagina(R) {
     const T = cliTodos(R), L = T.filter(x => pasaCF(x, st.cf)).sort(cfOrden);
@@ -1158,7 +1157,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     ultimo = html;
     // what is being typed survives the drawing: the new task's text, the caret, the focus
     const a = document.activeElement, enPag = a && page.contains(a);
-    const clave = enPag ? (a.matches('.clf-b') ? `.clf[data-c="${CSS.escape(a.closest('.clf').dataset.c)}"] .clf-b` : a.dataset.pp ? `[data-pp="${a.dataset.pp}"]${a.dataset.id ? `[data-id="${CSS.escape(a.dataset.id)}"]` : ''}${a.dataset.k ? `[data-k="${CSS.escape(a.dataset.k)}"]` : ''}${a.dataset.c != null ? `[data-c="${CSS.escape(a.dataset.c)}"]` : ''}${a.dataset.v ? `[data-v="${CSS.escape(a.dataset.v)}"]` : ''}${a.dataset.r ? `[data-r="${CSS.escape(a.dataset.r)}"]` : ''}${a.dataset.n ? `[data-n="${CSS.escape(a.dataset.n)}"]` : ''}${a.dataset.p ? `[data-p="${CSS.escape(a.dataset.p)}"]` : ''}` : null) : null;
+    const clave = enPag ? (a.dataset.cmp && a.dataset.pp === 'campana' ? `[data-pp="campana"][data-cmp="${CSS.escape(a.dataset.cmp)}"]` : a.matches('.clf-b') ? `.clf[data-c="${CSS.escape(a.closest('.clf').dataset.c)}"] .clf-b` : a.dataset.pp ? `[data-pp="${a.dataset.pp}"]${a.dataset.id ? `[data-id="${CSS.escape(a.dataset.id)}"]` : ''}${a.dataset.k ? `[data-k="${CSS.escape(a.dataset.k)}"]` : ''}${a.dataset.c != null ? `[data-c="${CSS.escape(a.dataset.c)}"]` : ''}${a.dataset.v ? `[data-v="${CSS.escape(a.dataset.v)}"]` : ''}${a.dataset.r ? `[data-r="${CSS.escape(a.dataset.r)}"]` : ''}${a.dataset.n ? `[data-n="${CSS.escape(a.dataset.n)}"]` : ''}${a.dataset.p ? `[data-p="${CSS.escape(a.dataset.p)}"]` : ''}` : null) : null;
     const CA = [false, true].map(v => { const i = campoN(v); return { v, txt: i ? i.value : v ? st.nuevaV.txt || '' : '', sel: i && a === i ? [i.selectionStart, i.selectionEnd] : null }; });   // the page's and its window's (D-939)
     const venK = enPag && a.closest('.pt-ven'), venS = venK ? `.pt-ven[data-k="${venK.dataset.k}"] ` : '';   // in a window, its own: the same task may be in the Lista under it (D-938)
     const y = page.scrollTop;
@@ -3372,8 +3371,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-tk.ses:not(.hecha) .pp-tt{font-weight:600}#mesa .pp-tk.ses:not(.hecha) .pp-tses{color:var(--ty-ses-ink)}   /* D-226: a session stands out among the tasks; in Semana and Mes, with its background too (D-938) */
 /* the sporadic clients (E2, D-207): «Mensuales · Esporádicos» next to the title, their blocks, «+ Esporádico» */
 #mesa .pp-phl{display:inline-flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
-#mesa .cpmenu .pp-mest{display:inline-flex;align-items:center;gap:2px}#mesa .cpmenu .pp-mest svg{width:14px;height:14px;margin-right:-4px}#mesa .cpmenu.pp-mests button{padding-right:32px;position:relative}#mesa .cpmenu.pp-mests button[aria-checked="true"]{font-weight:var(--w-on)}#mesa .cpmenu.pp-mests button[aria-checked="true"] .pp-mck{position:absolute;right:10px;top:50%;width:14px;height:14px;margin-top:-7px;background:var(--acc-ink);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}#mesa .cpmenu.pp-estq{width:292px;min-width:0;padding:14px;gap:10px}#mesa .pp-estq-t{margin:0;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:-.02em}#mesa .pp-estq-p{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-2)}#mesa .pp-estq-m{width:100%;box-sizing:border-box;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);font:400 13px var(--font);color:var(--ink)}#mesa .pp-estq-m:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}#mesa .pp-estq-b{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}#mesa .cpmenu.pp-estq .pp-estq-b button{justify-content:center;min-height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 14px}#mesa .cpmenu.pp-estq .pp-estq-b .btn{background:var(--acc);color:var(--on-acc)}#mesa .cpmenu.pp-estq .pp-estq-b .btn:hover{background:var(--acc-hover)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2{border:1px solid var(--line);background:var(--panel-2)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2:hover{border-color:var(--line-strong);background:var(--bg)}#mesa .pp-cest{display:inline-flex;margin-left:8px;vertical-align:middle}#mesa .pp-cest .mx-sel{min-height:32px;height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 30px 0 13px;background:var(--bg-2);border-color:transparent}   /* the segmented controls' track beside it */
-#mesa .mx-cuentas .mx-o[aria-disabled="true"] .mx-precio{color:inherit}   /* a state with nobody: its 0, in the same grey (D-759) */
+#mesa .cpmenu .pp-mest{display:inline-flex;align-items:center;gap:2px}#mesa .cpmenu .pp-mest svg{width:14px;height:14px;margin-right:-4px}#mesa .cpmenu.pp-mests button{padding-right:32px;position:relative}#mesa .cpmenu.pp-mests button[aria-checked="true"]{font-weight:var(--w-on)}#mesa .cpmenu.pp-mests button[aria-checked="true"] .pp-mck{position:absolute;right:10px;top:50%;width:14px;height:14px;margin-top:-7px;background:var(--acc-ink);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}#mesa .cpmenu.pp-estq{width:292px;min-width:0;padding:14px;gap:10px}#mesa .pp-estq-t{margin:0;font-size:13px;font-weight:800;color:var(--ink);letter-spacing:-.02em}#mesa .pp-estq-p{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink-2)}#mesa .pp-estq-m{width:100%;box-sizing:border-box;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel);font:400 13px var(--font);color:var(--ink)}#mesa .pp-estq-m:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}#mesa .pp-estq-b{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}#mesa .cpmenu.pp-estq .pp-estq-b button{justify-content:center;min-height:32px;border-radius:var(--r-pill);font-weight:600;padding:0 14px}#mesa .cpmenu.pp-estq .pp-estq-b .btn{background:var(--acc);color:var(--on-acc)}#mesa .cpmenu.pp-estq .pp-estq-b .btn:hover{background:var(--acc-hover)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2{border:1px solid var(--line);background:var(--panel-2)}#mesa .cpmenu.pp-estq .pp-estq-b .btn2:hover{border-color:var(--line-strong);background:var(--bg)}   /* the segmented controls' track beside it */
 #mesa .pp-esn{margin:6px 0 2px 8px}
 #mesa .pp-bw{display:flex;flex-direction:column;min-width:0;border-radius:var(--r-md);transition:background var(--d1) var(--ease)}
 #mesa .pp-cmas:disabled,#mesa .pp-cmas:disabled:hover,#mesa .pp-cmas:disabled:active{color:var(--faint);background:none;cursor:default;transform:none}

@@ -963,6 +963,16 @@
     W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
     await enMovilPagina(async () => { W.MESA._test.reloj(Date.parse(IM1_HOY)); (await hasta(() => W.document.querySelector('#movil .tab[data-ir="clientes"]'), 6000, 'Clientes')).click(); await hasta(() => W.document.querySelector('#movil .cli.clf .clf-d'), 6000, 'las tarjetas'); await espera(200); await mira('#movil .clis *', 'iPhone'); });
   }));
+
+  prueba('JT137', 'Lo de la revisión en frío del lote 7: en la ventana que solo mira, el nombre abre su cliente; pasar a mensual deja ver al cliente con su estado; las cifras de las demás ruedas se ponen al día aunque la lista no cambie; «No lo aprobó», en terracota como su día; todas las campañas en marcha, y el foco, en la suya (D-946, D-947, D-950, D-952)', IM7_CON(async () => {
+    await im7Seis(); im7Cf({ t: ['men'], e: ['pausa'], u: ['espera'] }); await im7Filtro(); igual([im7Lista().length, im7N('u', 'Todos')], [0, 1], 'antes'); await im7Pon('e', 'Leads'); igual([im7Lista().length, im7Et(), im7N('u', 'Todos')], [0, '2 filtros', 2], 'la lista igual, las cifras no'); im7P().EXT.portada.cerrar();
+    im7Cf({ t: ['esp'], e: ['lead'], u: ['hoy'] }); im7P().cvistaPoner('mensuales', 'activo'); igual([im7P().st.cf.t, im7P().st.cf.e, im7P().st.cf.u], [['esp', 'men'], ['lead', 'activo'], []], 'pasado a mensual');
+    const pas = (await (await W.fetch('sesiones.js?jt137')).text()).match(/cvistaPoner\([^)]*\)/g); igual(pas, ["cvistaPoner('mensuales', est)"], 'quien lo pasa');
+    const ent = [{ nombre: 'Uno', d: 0, estado: 'pendiente' }]; ok((await M.campanas.cargar(['b', 'c'].map(x => ({ id: 'ca-jt7' + x, cliente: CLIENTE2, nombre: 'Campaña ' + x, ancla: { fecha: '2026-11-26' }, entregables: ent })))).ok, 'más campañas'); im7Cf({}); await M.personal.render(); const cs = () => qa('.pp-clientes .clf-cs button'); igual(cs().length, 3, 'las tres');
+    const id = cs()[2].dataset.cmp; cs()[2].focus(); im7P().st.fila = 2; im7P().pintar(); await espera(30); igual(D.activeElement && D.activeElement.dataset.cmp, id, 'el foco');
+    im7P().st.fila = 1; await jwRamo(CLIENTE, { vence: '2026-11-05', cobrada: '2026-11-04' }); await tablero([jwP(1, 'Foto', 12)]); await jwPon({ r1: 'noaprobado' }); await im1Abre(); { const c = im7F().querySelector('.clf-u'); igual([im1SinNb(c), c.className, im7Dias(im7F()).includes('f')], ['No lo aprobó', 'clf-u ter', true], 'no aprobado'); }
+    im7P().st.fila = 1; await M.personal.render(); M._test.soloMira(true, { quien: 'otra ventana' }); try { await espera(60); im7F().querySelector('.clf-b').click(); await hasta(() => !M.personal.abierta(), 3000, 'solo mira: su nombre no abre'); } finally { M._test.soloMira(false); }
+  }));
   // ---- /inicio-mesa · lote 7 ----
 
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

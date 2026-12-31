@@ -591,7 +591,7 @@
 #movil .cifra:active:not(:disabled){transform:scale(.97)}
 #movil .cifra{transition:transform var(--d1) var(--ease),background var(--d1) var(--ease)}
 #movil .mas{display:block;width:100%;min-height:var(--tap);color:var(--acc-ink);font-weight:400;font-size:15px}
-#movil .cli:disabled{opacity:.6}
+
 #movil .av{background:var(--ink-2);color:var(--bg);overflow:hidden}
 #movil .av[style]{color:#fff}
 #movil .av img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1700,7 +1700,7 @@
   // all paid, or unread: nothing to open, so it isn't a button
   function cliFila(f, u, P) {
     const id = f.c.id, abre = abreCli(f), off = abre === 'disabled', l = lineasDe(id, true);
-    const b = P.filaHTML(f, u, { av: x => av(x, true), bt: off ? 'disabled' : '', cob: (c, x, nombre) => (c.mal || c.k === 'ok' ? ['div', c.mal ? 'role="status"' : ''] : ['button', `type="button" data-a="cobros" data-c="${esc(x)}" aria-label="${esc(`Cobros de ${nombre}: ${c.todo}`)}"`]), crea: (x, t) => `data-a="crearmes" data-t="${esc(t)}"` });
+    const b = P.filaHTML(f, u, { av: x => av(x, true), bt: off ? 'disabled' : '', cob: (c, x, nombre) => (c.mal || c.k === 'ok' ? ['div', ''] : ['button', `type="button" data-a="cobros" data-c="${esc(x)}" aria-label="${esc(`Cobros de ${nombre}: ${c.todo}`)}"`]), crea: (x, t) => `data-a="crearmes" data-t="${esc(t)}"` });
     return `<div class="mv-clw"><div class="cli clf" data-c="${esc(id)}"${off ? '' : ' ' + abre}>${b}</div>${l.length ? `<div class="mv-clx tj-x2">${cmpLineas(l)}</div>` : ''}</div>`;
   }
   // a sporadic client's card in «Clientes» (D-386, D-786): the core's, as the Mac's — its group, its words and its two boxes —, with its

@@ -123,13 +123,14 @@
       geBtn('Reunión').click(); const d = await geSesDlg(); igual([d.querySelector('h3').textContent, d.querySelector('#pp-ns-fecha').value], ['Nueva reunión', '2026-11-05'], '«Reunión» de Semana sin su día'); M._in.closeDetail(); await espera(80);
       // Mes, con el filtro de un cliente
       await M.personal.tarea({ txt: 'Para el filtro GE3', fecha: '2026-11-27', cliente: CLIENTE });
-      await M.personal.set({ vista: 'mes', tmes: 0, tcli: CLIENTE }); await espera(120);
+      await M.personal.set({ vista: 'mes', tmes: 0, tf: { q: [CLIENTE], t: [], noh: false } });   // al día a propósito (D-942): el filtro de la ventana
+      await espera(120);
       await geAbre(await hasta(() => q('.pp-md[data-day="2026-11-12"]'), 2000, 'el día 12 en Mes'), 'Mes no abre la ventana de un día vacío');
       await geEscribe('Tarea del mes GE3');
       const t2 = await geTarea('Tarea del mes GE3'); igual([t2.fecha, t2.cliente], ['2026-11-12', CLIENTE], 'la tarea de Mes con el filtro');
       await hasta(() => qa('.dv .dv-f').some(f => f.textContent.includes('Tarea del mes GE3')), 2000, 'la tarea no sale en la lista de la ventana de Mes');
       geBtn('Sesión').click(); const ds = await geSesDlg(); igual(ds.querySelector('#pp-ns-fecha').value, '2026-11-12', '«Sesión» de Mes sin su día'); ok(ds.querySelector(`.pp-ns-cli [data-c="${CLIENTE}"]`), '«Sesión» de Mes sin el cliente del filtro');
-      M._in.closeDetail(); await espera(80); await M.personal.set({ tcli: null, vista: 'lista' });
+      M._in.closeDetail(); await espera(80); await M.personal.set({ tf: { q: [], t: [], noh: false }, vista: 'lista' });
       // la campaña
       paginaCerrada(); await cnTableros(); await sinTareas(); await M._test.campBorrarTodo(); relojEn('2027-01-10T10:00:00+01:00');
       await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp, 8000, 'campanas.js');

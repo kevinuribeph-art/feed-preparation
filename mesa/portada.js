@@ -1,12 +1,12 @@
-// portada.js · 1.3 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
-// y Avisos (encargo «Inicio de la Mesa», D-906 a D-937). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
+// portada.js · 1.4 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
+// y Avisos (encargo «Inicio de la Mesa», D-906 a D-944). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
 // desde el primer dibujo y aquí se pinta lo de dentro. Si no llega, el resto de la página sale igual (vigia.js, personal.js `cabeza`).
 //
 // Qué es un aviso, qué falta y de quién es algo lo dice personal.js (`cosas`, `estadoPub`, `ve`) y, los cobros, el núcleo: aquí se agrupa y
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.3', M = window.MESA, D = document;
+  const VERSION = '1.4', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
@@ -176,11 +176,13 @@
   // Cuelga de su botón, dentro de #mesa y fuera de la página: un dato que llega la vuelve a dibujar y él sigue abierto y donde iba. Girar
   // elige en el momento; pulsar una opción, Intro, Esc o un clic fuera, lo cierran con lo que se ve en el centro.
   //   { de, ancla: () => el botón, nombre, opciones, valor, alMover(v), alCerrar() }
+  // Uno con más cosas dentro (D-942): { de, ancla, nombre, clase, izq (se alinea por la izquierda), armar(pop) → dónde va el foco, poner(): lo de
+  // ahora, tras cada dibujo de la página, tecla(e) → si era suya, alCerrar() }. Ese no se cierra al pulsar dentro, y el tabulador da la vuelta
   let G = null;
   function colocar() {
     if (!G) return; const n = G.o.ancla(), A = I().anchura; if (!n) return cerrar();
     const r = n.getBoundingClientRect(), w = G.pop.offsetWidth, h = G.pop.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8, sobre = r.bottom + 6 + h > vh - m && r.top - 6 - h >= m;
-    G.pop.style.left = Math.round(Math.max(A.barra() + m, Math.min(r.right - w, vw - m - w))) + 'px';
+    G.pop.style.left = Math.round(Math.max(A.barra() + m, Math.min(G.o.izq ? r.left : r.right - w, vw - m - w))) + 'px';
     G.pop.style.top = Math.round(sobre ? r.top - 6 - h : r.bottom + 6) + 'px'; G.pop.classList.toggle('arriba', sobre);
   }
   const elige = v => { if (!G || v == null || v === G.v) return; G.v = v; G.o.alMover(v); };
@@ -189,6 +191,13 @@
   const alMarco = () => setTimeout(() => { if (G && D.activeElement && D.activeElement.tagName === 'IFRAME') cerrar(); }, 0);   // un clic en la barra de Finanzas: esta página no lo ve
   function tecla(e) {
     if (!G) return; const c = G.c, k = e.key;
+    if (G.o.armar) {
+      const cede = (M.controles && M.controles.abierto && M.controles.abierto()) || I().root().querySelector('.lock'); if (cede) return;
+      if (k === 'Escape' && !e.isComposing) cerrar(true);
+      else if (k === 'Tab') { const l = [...G.pop.querySelectorAll('button:not([disabled]),input,[tabindex="0"]')], i = l.indexOf(D.activeElement); if (l.length) l[(i + (e.shiftKey ? l.length - 1 : 1) + (i < 0 && e.shiftKey ? 1 : 0)) % l.length].focus(); }
+      else if (!(G.o.tecla && G.o.tecla(e))) return;
+      e.preventDefault(); e.stopImmediatePropagation(); return;
+    }
     if (k === 'Escape' || k === 'Enter' || k === ' ' || k === 'Tab') cerrar(true);
     else if (c && (k === 'ArrowDown' || k === 'ArrowUp')) c.mover(k === 'ArrowDown' ? 1 : -1);
     else if (c && (k === 'Home' || k === 'End')) c.ir(k === 'Home' ? 0 : c.opciones().length - 1);
@@ -197,17 +206,18 @@
   }
   function abrir(o) {
     cerrar(); const root = I().root && I().root(); if (!root || root.classList.contains('client')) return false;
-    const pop = D.createElement('div'), RC = window.RuedaComun; pop.className = 'pt-glo'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', o.nombre);
-    pop.innerHTML = RC ? '<span class="pt-gb" aria-hidden="true"></span>' : '<p class="pt-no">No se ha cargado la lista. Recarga la Mesa.</p>';
+    const pop = D.createElement('div'), RC = window.RuedaComun; pop.className = 'pt-glo' + (o.clase ? ' ' + o.clase : ''); pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', o.nombre);
+    pop.innerHTML = o.armar ? '' : RC ? '<span class="pt-gb" aria-hidden="true"></span>' : '<p class="pt-no">No se ha cargado la lista. Recarga la Mesa.</p>';
     root.append(pop); const g = G = { pop, o, de: o.de, v: o.valor, c: null, ya: false };
-    if (RC) {
+    if (o.armar) g.foco = o.armar(pop);
+    else if (RC) {
       const c = g.c = RC.columna({ nombre: o.nombre, opciones: o.opciones, valor: o.valor, alMover: () => { if (G === g && g.ya) elige(c.visto()); }, quieto: () => P().pocoMov() });
       pop.append(c.el); c.colocar(o.valor); g.ya = true;
       pop.addEventListener('click', e => { const s = e.target.closest('[data-i]'); if (s && G === g) { g.toca = c.opciones()[+s.dataset.i].v; cerrar(true); } });
     }
     colocar(); pop.getBoundingClientRect(); pop.classList.add('on');
     D.addEventListener('pointerdown', fuera, true); D.addEventListener('scroll', mueve, true); window.addEventListener('resize', mueve); window.addEventListener('blur', alMarco); window.addEventListener('keydown', tecla, true);
-    if (g.c) g.c.el.focus({ preventScroll: true });
+    const f = g.foco || (g.c && g.c.el); if (f) f.focus({ preventScroll: true });
     return true;
   }
   // foco: vuelve a su botón. mudo: la página se va, y no hay nada que elegir
@@ -219,24 +229,32 @@
     if (!mudo && g.o.alCerrar) g.o.alCerrar();
     const n = foco && !mudo && g.o.ancla(); if (n) n.focus({ preventScroll: true });
   }
-  const tras = enInicio => { if (G) { if (enInicio && G.o.ancla()) colocar(); else cerrar(false, true); } if (V) { if (enInicio) fotos(); else venCerrar(false, true); } };
+  const tras = enInicio => { if (G) { if (enInicio && G.o.ancla()) { if (G.o.poner) G.o.poner(); colocar(); } else cerrar(false, true); } if (V) { if (enInicio) fotos(); else venCerrar(false, true); } };
 
   // ---------- la ventana encima (D-916) ----------
   // La de una tarjeta: sale de ella y vuelve a ella. Va en el html de la página (`ventana`, que pide personal.js), así que un dato que llega la
   // vuelve a dibujar en su sitio, abierta y donde iba. Una nueva es una entrada de VENTANAS, con el nombre (`data-t`) de su tarjeta:
-  //   { nombre, de(): lo suyo al abrirla (queda en V), html(R): cabecera y cuerpo, clic(k, el, e): sus `pt-v…`, fotos(R): ids de sus miniaturas }
-  // V = { k, R (lo último dibujado), …lo suyo }. Se abre con venAbrir(k) y se cierra con venCerrar(foco, mudo); un `pt-v…` nuevo se apunta en solomira.js
+  //   { nombre, de(o): lo suyo al abrirla (queda en V), html(R): cabecera y cuerpo, clic(k, el, e): sus `pt-v…`, fotos(R): ids de sus miniaturas,
+  //     sale(): de dónde sale y a dónde vuelve el foco, si no es de su tarjeta; encima: se abre sobre la que haya, que sigue debajo (D-943) }
+  // V = { k, bajo (la de debajo), R (lo último dibujado), …lo suyo }: la de arriba. Se abre con venAbrir(k, o) y se cierra con venCerrar(foco, mudo); un `pt-v…`
+  // nuevo se apunta en solomira.js
   let V = null; const pedidas = new Set();
-  const venEl = () => enPag('.pt-ven:not(.pt-sale)');
-  const ventana = R => (V && (V.R = R) ? `<div class="pt-ven" data-k="ven"><div class="pt-fon" data-pp="pt-vcer" data-k="fondo"></div><section class="pt-v" data-t="${V.k}" role="dialog" aria-modal="true" aria-label="${VENTANAS[V.k].nombre}" tabindex="-1">${VENTANAS[V.k].html(R)}</section></div>` : '');
+  const venEl = () => (P().page ? [...P().page.querySelectorAll('.pt-ven:not(.pt-sale)')].pop() : null) || null;
+  const abierta = k => { for (let v = V; v; v = v.bajo) if (v.k === k) return true; return false; };
+  function ventana(R) {
+    const l = [], arriba = V; for (let v = V; v; v = v.bajo) l.unshift(v);
+    try { return l.map(v => { V = v; v.R = R; return `<div class="pt-ven" data-k="ven-${v.k}"${v === arriba ? '' : ' inert'}><div class="pt-fon" data-pp="pt-vcer" data-k="fondo"></div><section class="pt-v" data-t="${v.k}" role="dialog" aria-modal="true" aria-label="${VENTANAS[v.k].nombre}" tabindex="-1">${VENTANAS[v.k].html(R)}</section></div>`; }).join(''); } finally { V = arriba; }
+  }
   // su cabecera: el título, con ‹ y › si se recorre por fechas (doble clic en él, vuelve a hoy), y cerrar
-  const venCab = (t, por) => `<header class="pt-vh">${por ? `<button type="button" class="pt-vi" data-pp="pt-vnav" data-n="-1" aria-label="${por} anterior" title="${por} anterior">${P().ICO.der}</button><h2 data-pp="pt-vhoy" tabindex="0" aria-live="polite" title="Doble clic o Intro: volver a hoy">${t}</h2><button type="button" class="pt-vi" data-pp="pt-vnav" data-n="1" aria-label="${por} siguiente" title="${por} siguiente">${P().ICO.der}</button>` : `<h2>${t}</h2>`}<button type="button" class="pt-vx" data-pp="pt-vcer" data-k="x" aria-label="Cerrar" title="Cerrar">${P().ICO.x}</button></header>`;
+  const venX = () => `<button type="button" class="pt-vx" data-pp="pt-vcer" data-k="x" aria-label="Cerrar" title="Cerrar">${P().ICO.x}</button>`;
+  const venCab = (t, por, mas = '') => `<header class="pt-vh">${por ? `<button type="button" class="pt-vi" data-pp="pt-vnav" data-n="-1" aria-label="${por} anterior" title="${por} anterior">${P().ICO.der}</button><h2 data-pp="pt-vhoy" tabindex="0" aria-live="polite" title="Doble clic o Intro: volver a hoy">${t}</h2><button type="button" class="pt-vi" data-pp="pt-vnav" data-n="1" aria-label="${por} siguiente" title="${por} siguiente">${P().ICO.der}</button>` : `<h2>${t}</h2>`}${mas}${venX()}</header>`;
   // de dónde sale: un poco hacia su tarjeta
-  const haciaSu = (v, k) => { const t = enPag(`.pt-t[data-t="${k}"]`); if (!t) return ''; const a = t.getBoundingClientRect(), b = v.getBoundingClientRect(); return `translate(${Math.round((a.left + a.width / 2 - b.left - b.width / 2) * .12)}px,${Math.round((a.top + a.height / 2 - b.top - b.height / 2) * .12)}px) `; };
+  const suSitio = k => (VENTANAS[k].sale ? VENTANAS[k].sale() : enPag(`.pt-t[data-t="${k}"]`));
+  const haciaSu = (v, k) => { const t = suSitio(k); if (!t) return ''; const a = t.getBoundingClientRect(), b = v.getBoundingClientRect(); return `translate(${Math.round((a.left + a.width / 2 - b.left - b.width / 2) * .12)}px,${Math.round((a.top + a.height / 2 - b.top - b.height / 2) * .12)}px) `; };
   function venEntra(el) {
     const v = el.querySelector('.pt-v'), quieto = P().pocoMov(); if (!v.animate) return;
     el.querySelector('.pt-fon').animate([{ opacity: 0 }, { opacity: 1 }], 180);
-    v.animate(quieto ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: haciaSu(v, V.k) + 'scale(.95)', opacity: 0 }, { opacity: 1, offset: .55 }, { transform: 'none', opacity: 1 }], quieto ? 120 : { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    v.animate(quieto ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: haciaSu(v, V.k) + 'scale(.95)', opacity: 0 }, { opacity: 1, offset: .55 }, { transform: 'none', opacity: 1 }], quieto ? 120 : { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished.then(() => { if (G) colocar(); }, () => {});   // un filtro abierto mientras llegaba, a su sitio
   }
   // La página se vuelve a dibujar sin ella en el momento, y lo que se va es una copia que no se pulsa: desde donde estaba, también a medio abrir
   function venSale(el, k) {
@@ -248,25 +266,27 @@
       n.querySelector('.pt-fon').animate([{ opacity: fon }, { opacity: 0 }], o); n.querySelector('.pt-v').animate([de, { transform: hacia, opacity: 0 }], o).finished.catch(() => {}).then(() => n.remove());
     };
   }
-  function venAbrir(k) {
-    const p = P(), root = I().root(); if (!VENTANAS[k] || !p.st.on || !p.page || root.classList.contains('client')) return false;
+  function venAbrir(k, o) {
+    const p = P(), root = I().root(); if (!VENTANAS[k] || !p.st.on || !p.page || root.classList.contains('client') || abierta(k)) return false;
     cerrar(false, true); p.page.querySelectorAll('.pt-sale').forEach(n => n.remove()); pedidas.clear();
     if (!V) window.addEventListener('keydown', venTecla, true);
-    V = { k, ...VENTANAS[k].de() }; p.cerrada(); p.pintar();
+    V = { k, bajo: (VENTANAS[k].encima && V) || null, ...(VENTANAS[k].de ? VENTANAS[k].de(o || {}) : {}) }; p.cerrada(); p.pintar();
     const el = venEl(); if (!el) { venCerrar(false, true); return false; }
     el.querySelector('.pt-v').focus({ preventScroll: true }); venEntra(el); return true;
   }
-  // foco: vuelve al título de su tarjeta. mudo: la página se va, o ya se ha dibujado sin ella
+  // Cierra la de arriba. foco: vuelve al título de su tarjeta, o a donde se abrió. mudo: la página se va, o ya se ha dibujado sin ella: todas
   function venCerrar(foco, mudo) {
-    if (!V) return; const k = V.k, el = venEl(), sale = !mudo && el ? venSale(el, k) : null;
-    V = null; window.removeEventListener('keydown', venTecla, true); if (el && mudo) el.remove(); if (mudo) return;
-    P().cerrada(); P().pintar(); if (sale) sale();
-    const t = foco && enPag(`.pt-t[data-t="${k}"] h2`); if (t) (t.querySelector('button') || t).focus({ preventScroll: true });
+    if (!V) return; const { k, bajo } = V, el = venEl(), sale = !mudo && el ? venSale(el, k) : null;
+    V = mudo ? null : bajo; if (!V) window.removeEventListener('keydown', venTecla, true);
+    if (mudo) { if (P().page) P().page.querySelectorAll('.pt-ven').forEach(n => n.remove()); return; }
+    P().cerrada(); P().pintar(); if (sale) sale(); if (!foco) return;
+    const s = suSitio(k), t = s && s.matches('.pt-t') ? s.querySelector('h2 button') || s.querySelector('h2') : s || (V && venEl() && venEl().querySelector('.pt-v')); if (t) t.focus({ preventScroll: true });
   }
-  // Esc la cierra y el tabulador no sale de ella. Lo que se abra encima (la rueda de un filtro, una tarjeta grande, un menú) tiene antes sus teclas
+  // Esc la cierra y el tabulador no sale de ella. Lo que se abra encima (la rueda de un filtro, una tarjeta grande, un menú) y lo que se esté arrastrando tienen antes sus teclas
   function venTecla(e) {
-    const el = venEl(), root = I().root(); if (!V || !el || G || P().CARD || root.querySelector('.cpmenu, .detail:not([hidden]), .pp-ov, .pp-dq, .lock')) return;
+    const el = venEl(), root = I().root(); if (!V || !el || G || P().CARD || P().st.arr || (M.controles && M.controles.abierto && M.controles.abierto()) || root.querySelector('.cpmenu, .detail:not([hidden]), .pp-ov, .pp-dq, .dv:not([hidden]), .av-pop, .lock')) return;
     if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); venCerrar(true); return; }
+    if (e.key === 'Enter' && D.activeElement && D.activeElement.matches('[data-pp="trango"]')) { e.preventDefault(); if (V.k === 'tareas') { const s = P().st; if (s.vista === 'mes') s.tmes = 0; else s.tsem = 0; P().pintar(); } return; }
     if (e.key === 'Enter' && D.activeElement === el.querySelector('.pt-vh h2') && VENTANAS[V.k].clic) { e.preventDefault(); VENTANAS[V.k].clic('pt-vhoy', D.activeElement, { detail: 2 }); return; }   // en el título, como el doble clic
     if (e.key !== 'Tab') return;
     const v = el.querySelector('.pt-v'), l = [...v.querySelectorAll('button:not([disabled]),input,select,a[href],[tabindex="0"]')].filter(n => n.getClientRects().length), a = D.activeElement, i = l.indexOf(a);
@@ -323,8 +343,8 @@
         else if (k === 'pt-vhac') V.hacer = !V.hacer;
         else if (k === 'pt-vcli') { const c = el.dataset.c; V.cli = V.cli.includes(c) ? V.cli.filter(x => x !== c) : [...V.cli, c]; }
         else return;
-        p.pintar(); if (V.sem !== sem) { const b = enPag('.pt-ven .pt-vb'); if (b) b.scrollTop = 0; }
-        if (!D.activeElement || D.activeElement === D.body) { const v = enPag('.pt-ven .pt-v'); if (v) v.focus({ preventScroll: true }); }   // «La semana siguiente» se va cuando no queda nada
+        p.pintar(); if (V.sem !== sem) { const b = venEl() && venEl().querySelector('.pt-vb'); if (b) b.scrollTop = 0; }
+        if (!D.activeElement || D.activeElement === D.body) { const v = venEl() && venEl().querySelector('.pt-v'); if (v) v.focus({ preventScroll: true }); }   // «La semana siguiente» se va cuando no queda nada
       },
       fotos: R => cuentas.semana(datos(R), V.sem).map(x => x.x.s && (x.x.s.photos || [])[0])
     },
@@ -340,7 +360,39 @@
       },
       clic(k, el, e) { if (k === 'pt-vcop') copiar(el); else if (k === 'pt-vapr') aprobar(el, e); },
       fotos: R => { const d = datos(R); return [...cuentas.esperan(d), ...cuentas.piden(d)].map(x => x.s && (x.s.photos || [])[0]); }
+    },
+    // ---- inicio-mesa · lote 6 ----
+    // lo suyo (la semana o el mes, el campo y el filtro) está en el `st` de personal.js, que dibuja los días y «Sin fecha» (tareasHTML)
+    tareas: {
+      nombre: 'Tareas', sale: () => enPag('[data-pp="pt-tar"]'),
+      de(o) { const s = P().st; s.vista = o.vista === 'mes' ? 'mes' : 'semana'; s.tsem = s.tmes = 0; return {}; },   // siempre por hoy
+      html(R) {
+        const p = P(), s = p.st; s.tf.q = s.tf.q.filter(x => x === p.PERS || x === p.TRAB || p.cliOk(x));   // uno que se ha borrado no se queda filtrando
+        const z = p.tareasHTML(R, null, true), t = esc(May(p.tramoV(R.hoy).t)), n = retrasadas(datos(R)).length, por = s.vista === 'mes' ? 'Mes' : 'Semana', et = etiqueta();
+        const seg = [['semana', 'Semana'], ['mes', 'Mes']].map(([v, x]) => `<button type="button" class="${s.vista === v ? 'on' : ''}" data-pp="tvista" data-v="${v}" aria-pressed="${s.vista === v}">${x}</button>`).join('');
+        const ir = (d, x) => `<button type="button" class="pt-vi ${d < 0 ? 'pp-ant' : 'pp-sig'}" data-pp="tnav" data-d="${d}" data-n="${d}" aria-label="${por} ${x}" title="${por} ${x}">${p.ICO.der}</button>`;
+        return `<header class="pt-vh pt-vht"><h2>Tareas</h2><div class="seg pt-vs2" role="group" aria-label="Por semana o por mes">${seg}</div>`
+          + `<span class="pt-bf${et ? ' act' : ''}"><button type="button" class="pt-bfb" data-pp="pt-vfil" aria-haspopup="dialog" aria-expanded="${!!(G && G.de === 'filtro')}" aria-label="Filtrar${et ? ': ' + esc(et) : ''}" title="${et ? esc(et) : 'Filtrar'}">${p.ICO.filtro}${et ? `<span>${esc(et)}</span>` : ''}</button>${et ? `<button type="button" class="pt-bfx" data-pp="pt-vfqx" aria-label="Quitar el filtro" title="Quitar el filtro">${p.ICO.x}</button>` : ''}</span>`
+          + `<span class="pt-vnv">${ir(-1, 'anterior')}<b class="pp-rango" data-pp="trango" role="button" tabindex="0" aria-live="polite" title="Doble clic o Intro: volver a hoy">${t}</b>${ir(1, 'siguiente')}</span>${venX()}</header>`
+          + `<div class="pt-vt">${z.nueva}${n ? `<button type="button" class="pt-vre" data-pp="pt-retr" title="Ver lo que se ha pasado"><b>Retrasadas</b> <span>${n}</span>${p.ICO.der}</button>` : ''}</div>`
+          + `<div class="pt-vb pt-vtc" data-k="lista">${z.sin}<div class="pt-vdd">${z.cuerpo}</div></div>`;
+      },
+      clic(k) {
+        if (k === 'pt-vfil') { if (G) cerrar(true); else filtroAbrir(); }
+        else if (k === 'pt-vfqx') { cerrar(false, true); sinFiltro(); const b = botonFiltro(); if (b) b.focus({ preventScroll: true }); }
+      }
+    },
+    retr: {
+      nombre: 'Retrasadas', encima: true, sale: () => enPag('.pt-v[data-t="tareas"] [data-pp="pt-retr"]') || (V ? null : enPag('.pt-t[data-t="hoy"] [data-pp="pt-retr"]') || enPag('.pt-t[data-t="hoy"]')),
+      html(R) {
+        const d = datos(R), l = retrasadas(d), n = l.filter(x => x.k).length;
+        return venCab('Retrasadas', '', l.length > 1 ? `<span class="pt-rn">${l.length} sin hacer</span>` : '')
+          + `<div class="pt-vb" data-k="lista">${l.map(x => filaRetr(x, d)).join('') || '<p class="pt-ev">No queda ninguna.</p>'}</div>`
+          + (n > 1 ? `<footer class="pt-rp"><button type="button" class="pt-rt" data-pp="pt-rtod"${l.length > n ? ' title="Las de una campaña se cambian de una en una"' : ''}>Pasar las ${n} a hoy</button></footer>` : '');
+      },
+      clic(k, el, e) { if (/^pt-r/.test(k)) alRetr(k, el, e); }
     }
+    // ---- /inicio-mesa · lote 6 ----
   };
 
   // ---------- la ventana «Esperando al cliente» (D-922 a D-927) ----------
@@ -433,13 +485,139 @@
   const toastFuera = () => I().root().querySelectorAll('.toasts .toast').forEach(t => { if (/^pt-apr-/.test(t.dataset.msg || '')) t.remove(); });
   // ---- /inicio-mesa · lote 4 ----
 
+  // ---- inicio-mesa · lote 6 ----
+  // ---------- la rueda que marca varias (D-941) ----------
+  // Girar es mirar; pulsar una opción (o Intro o espacio, la del centro) la marca o la quita. La primera es «todas», lo que vale sin ninguna marcada. rueda.js,
+  // tal cual: aquí va lo que ella no hace en el Mac. ↑ y ↓ giran, y Inicio y Fin; el segundo clic de uno doble no marca a la vecina, que la rueda ya ha puesto bajo
+  // el ratón; y, para un lector de pantalla, «seleccionada» es la marcada y no la del centro.
+  //   { nombre, opciones(): [{ v, t (texto), ico (HTML), n (cuántas) }], marcas(): [v…], alTocar(v) } → { el, armar(): ya en la página, poner(): lo de ahora, sin
+  //   moverla, tecla(e): true si era suya } · Sus estilos, .pt-rv
+  function ruedaVarias(o) {
+    const RC = window.RuedaComun; if (!RC) return null;
+    const lee = () => o.opciones().map(x => ({ v: x.v, txt: x.t, n: x.n, antes: `<b class="pt-cas">${P().ICO.hecho}</b>${x.ico || ''}<em></em>` }));
+    let c = null, l = lee();
+    const marca = () => { if (!c) return; const m = o.marcas(); [...c.el.children].forEach((f, i) => { const x = l[i], si = m.length ? m.includes(x.v) : !i, em = f.querySelector('em'); f.classList.toggle('on', si); f.setAttribute('aria-selected', String(si)); if (x.n != null) { em.textContent = x.n; f.setAttribute('aria-label', `${x.txt}, ${x.n}`); } }); };
+    c = RC.columna({ nombre: o.nombre, opciones: l, valor: l[0] && l[0].v, alMover: marca, quieto: () => P().pocoMov() });
+    c.el.classList.add('pt-rv'); c.el.setAttribute('aria-multiselectable', 'true');
+    const poner = () => { const n = lee(), igual = n.length === l.length && n.every((x, i) => x.v === l[i].v && x.txt === l[i].txt); l = n; if (!igual) c.poner(l, c.visto()); marca(); };
+    const toca = i => { if (l[i]) { o.alTocar(l[i].v); poner(); } };
+    c.el.addEventListener('click', e => { if (e.detail > 1) e.stopImmediatePropagation(); }, true);
+    c.el.addEventListener('click', e => { const f = e.target.closest('[data-i]'); if (f) toca(+f.dataset.i); });
+    const tecla = e => {
+      const k = e.key; if (e.metaKey || e.ctrlKey || e.altKey) return false;
+      if (k === 'ArrowDown' || k === 'ArrowUp') c.mover(k === 'ArrowDown' ? 1 : -1); else if (k === 'Home' || k === 'End') c.ir(k === 'Home' ? 0 : l.length - 1);
+      else if (k === 'Enter' || k === ' ') { if (!e.repeat) { const v = c.valor(); toca(l.findIndex(x => x.v === v)); } } else return false;
+      return true;
+    };
+    return { el: c.el, armar: () => { c.colocar(l[0] && l[0].v); marca(); }, poner, tecla, medir: c.medir };
+  }
+
+  // ---------- el filtro de la ventana de tareas (D-942) ----------
+  const TIPOS = [['tarea', 'Tareas', 'tarea'], ['sesion', 'Sesiones', 'sesion'], ['reunion', 'Reuniones', 'reunion'], ['camp', 'Campañas', 'campana']];
+  const botonFiltro = () => enPag('.pt-v[data-t="tareas"] [data-pp="pt-vfil"]');
+  const quienF = x => (x === P().PERS ? 'Personal' : x === P().TRAB ? 'Trabajo' : nombre(x));
+  // lo elegido, en pocas palabras: hasta dos por su nombre, y más, cuántos
+  function etiqueta() {
+    const f = P().st.tf, u = [], y = (l, un) => (l.length === 1 ? l[0] : l.length === 2 ? `${l[0]} y ${un ? l[1].toLowerCase() : l[1]}` : '');
+    if (f.q.length) u.push(y(f.q.map(quienF)) || (f.q.some(x => x === P().PERS || x === P().TRAB) ? `${f.q.length} elegidos` : `${f.q.length} clientes`));
+    if (f.t.length) u.push(y(TIPOS.filter(t => f.t.includes(t[0])).map(t => t[1]), true) || `${f.t.length} tipos`);
+    if (f.noh) u.push('Sin lo hecho'); return u.map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join(', ');
+  }
+  const pon = f => { P().st.tf = { ...P().st.tf, ...f }; P().pintar(); }, sinFiltro = () => pon({ q: [], t: [], noh: false });
+  const mete = (l, v) => (!v ? [] : l.includes(v) ? l.filter(x => x !== v) : [...l, v]);
+  function filtroAbrir() {
+    const p = P(), ico = i => `<span class="pt-ric">${p.ICO[i]}</span>`; let q = null, t = null, caja = null;
+    const lee = () => p.cosasV(V && V.R ? V.R : p.calcular(p.D)), cuantas = (C, f) => C.dentro.filter(k => p.pasaV(k, { ...p.st.tf, ...f })).length;
+    const quienes = C => { const con = new Set([...C.l.filter(k => !k.hecha), ...C.dentro].flatMap(k => p.clis(k))), R = p.calcular(p.D); return [...R.filas.map(f => f.c.id), ...p.esps().map(e => e.id)].filter(c => con.has(c) || p.st.tf.q.includes(c)); };
+    const pie = C => { const n = cuantas(C, {}), v = caja.querySelector('[data-f="noh"]'); v.setAttribute('aria-checked', String(p.st.tf.noh)); caja.querySelector('.pt-fn2').textContent = pl(n, 'cosa', 'cosas'); };
+    let C = null;
+    abrir({
+      de: 'filtro', ancla: botonFiltro, nombre: 'Filtrar las tareas', clase: 'pt-fil', izq: true, alCerrar: () => p.pintar(),
+      armar(pop) {
+        caja = pop; C = lee();
+        pop.innerHTML = `<div class="pt-fr"><h3>De quién</h3><div class="pt-frr" data-r="q"></div></div><div class="pt-fr"><h3>Qué</h3><div class="pt-frr" data-r="t"></div></div>`
+          + `<div class="pt-fno"><button type="button" role="checkbox" aria-checked="false" data-f="noh"><b class="pt-cas">${p.ICO.hecho}</b>Esconder lo hecho</button></div><div class="pt-fpi"><button type="button" class="pt-fqu" data-f="nada">Quitar filtros</button><span class="pt-fn2" role="status"></span></div>`;
+        q = ruedaVarias({ nombre: 'De quién', marcas: () => p.st.tf.q, alTocar: v => pon({ q: mete(p.st.tf.q, v) }), opciones: () => [{ v: '', t: 'Todos', ico: ico('reunion'), n: cuantas(C, { q: [] }) }, { v: p.TRAB, t: 'Trabajo', ico: ico('maletin') }, { v: p.PERS, t: 'Personal', ico: ico('cliente') }, ...quienes(C).map(c => ({ v: c, t: nombre(c), ico: p.avatar(c, 'xs') }))].map(x => ({ n: cuantas(C, { q: [x.v] }), ...x })) });
+        t = ruedaVarias({ nombre: 'Qué', marcas: () => p.st.tf.t, alTocar: v => pon({ t: mete(p.st.tf.t, v) }), opciones: () => [{ v: '', t: 'Todo', ico: '', n: cuantas(C, { t: [] }) }, ...TIPOS.map(([v, x, i]) => ({ v, t: x, ico: ico(i), n: cuantas(C, { t: [v] }) }))] });
+        if (!q) { pop.innerHTML = '<p class="pt-no">No se ha cargado la lista. Recarga la Mesa.</p>'; return null; }
+        for (const [k, r] of [['q', q], ['t', t]]) { pop.querySelector(`[data-r="${k}"]`).append(r.el); r.armar(); }
+        pop.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; if (b.dataset.f === 'noh') pon({ noh: !p.st.tf.noh }); else { sinFiltro(); q.el.focus({ preventScroll: true }); } });
+        pie(C); return q.el;
+      },
+      poner() { if (!q) return; C = lee(); q.poner(); t.poner(); pie(C); },
+      tecla: e => { const r = [q, t].find(x => x && x.el === D.activeElement); return !!r && r.tecla(e); }
+    });
+    p.pintar();
+  }
+
+  // ---------- la ventana «Retrasadas» (D-943) ----------
+  // Las que cuentan la pastilla de Hoy y la línea de la ventana de tareas, cada una con su filtro: la que lleva más tiempo, primero
+  const queCuentan = () => { const p = P(); return abierta('tareas') ? x => p.pasaV(x.k || { tipo: 'centrega', cliente: x.clientes[0], hecha: false }) : cuentas.de(p.st.hq); };
+  const retrasadas = d => cuentas.retrasadas(d).filter(queCuentan()).sort((a, b) => (a.ult || a.dia).localeCompare(b.ult || b.dia) || (a.hora || '99').localeCompare(b.hora || '99'));
+  const idRetr = x => (x.k ? x.k.id : idEsp(x));
+  function filaRetr(x, d) {
+    const p = P(), u = x.ult || x.dia, n = p.difD(u, d.hoy), id = ` data-id="${esc(idRetr(x))}"`, varios = x.k && u > x.dia, cl = x.clientes.map(nombre).filter(Boolean).join(' y '), t = x.txt || 'Sin título';
+    const cuando = varios ? `${p.rangoT(x.k)}, acabó ${n === 1 ? 'ayer' : `hace ${n} días`}` : n === 1 ? 'Ayer' : `${May(elDia(u))}, hace ${n} días`, quien = x.pers ? 'Personal' : cl + (x.c && x.c.nombre ? `, ${x.c.nombre}` : '');
+    const b = (v, txt, ico = '', ay = txt) => `<button type="button" class="pt-rb" data-pp="pt-rdia"${id} data-v="${v}" aria-label="${esc(`${ay}: ${t}`)}">${ico}${txt}</button>`;
+    return `<article class="pt-rf" data-k="r-${esc(idRetr(x))}"${id}><button type="button" class="pt-o" data-pp="pt-rok"${id} title="Hecha" aria-label="${esc(`Hecha: ${t}`)}">${p.ICO.hecho}</button>`
+      + `<div class="pt-rx"><button type="button" class="pt-rti" data-pp="${x.k ? 'tver' : 'campana'}"${x.k ? ` data-tid="${esc(x.k.id)}"` : ` data-cmp="${esc(x.c.id)}"`}${id} title="${esc(t)}">${x.tipo === 'sesion' ? `<i>${p.ICO[x.k.sesion && x.k.sesion.clase === 'reunion' ? 'reunion' : 'sesion']}</i>` : x.k ? '' : `<i>${p.ICO.campana}</i>`}<span>${esc(t)}</span></button>`
+      + `<p><b>${esc(cuando)}</b>${x.hora && !varios ? ` a las ${esc(x.hora)}` : ''}${quien ? ` · ${esc(quien)}` : ''}</p></div>`
+      + `<span class="pt-rbs">${b('hoy', 'Hoy', '', 'Pasar a hoy')}${b('man', 'Mañana', '', 'Pasar a mañana')}${b('otro', 'Otro día', p.ICO.fecha)}${x.tipo === 'tarea' ? b('sin', 'Sin fecha', p.ICO.sinFecha, 'Dejar sin fecha') : ''}<button type="button" class="pt-rb pt-rq" data-pp="pt-rdel"${id} title="Borrar" aria-label="${esc(`Borrar: ${t}`)}">${p.ICO.borrar}</button></span></article>`;
+  }
+  // Un entregable, con lo que haga `fn` en su registro: un paso del ⌘Z de la página, como en su campaña. null, si no es el que se veía o no se ha podido
+  async function enEntregable(id, vale, fn) {
+    const [c, e] = id.split('|'), K = I().camp, r0 = K.get(c), antes = r0 && JSON.parse(JSON.stringify(r0)), suyo = r => ((r && r.entregables) || []).find(y => y.id === e); if (I().locked || !suyo(antes) || !vale(suyo(antes))) return null;
+    let n = null; try { n = await K.cambiar(c, r => { fn(suyo(r), r); return r; }); } catch (x) { return null; }
+    if (n) await P().hacerCamp(c, antes, n); return n;
+  }
+  const alDia = (dia, hoy) => (!dia ? 'sin fecha' : dia === hoy ? 'a hoy' : dia === P().addD(hoy, 1) ? 'a mañana' : `al ${elDia(dia)}`);
+  // Tareas, sesiones y reuniones a un día ('', sin fecha), en una sola escritura: o todas o ninguna, y un solo paso de ⌘Z. Se leen otra vez justo antes: una que
+  // otra ventana acaba de borrar o de hacer no vuelve ni se toca. Lo de varios días empieza ese día y dura lo mismo (moverInicio)
+  async function pasar(ids, dia) {
+    const p = P(), hoy = I().hoy(); await p.cargarTK();
+    const l = ids.map(i => p.TK.get(i)).filter(r => r && !r._b && !r.hecha && r.fecha && (r.tipo === 'tarea' || (r.tipo === 'sesion' && dia))), antes = l.map(r => p.copia(r));
+    if (!l.length) { avisa(ids.length === 1 ? 'Ya no está: se ha hecho o borrado en otro sitio.' : 'Ya no queda ninguna.', { key: 'pt-ret' }); await p.refrescar(); return; }
+    const ok = await p.hacer(antes.map(r => { const x = p.copia(r); if (dia) p.moverInicio(x, dia); else p.moverInicio(x, '', ''); x.at = p.ahoraISO(); return { id: x.id, despues: x }; }));
+    if (!ok) { await p.refrescar(); return; }   // no se ha guardado ninguna: ya lo dice `hacer`
+    const paso = p.H.u[p.H.u.length - 1], n = l.length, luego = antes.map(r => { const t = p.TK.get(r.id); return t && p.copia(t); }); p.pintar(); if (M.web && M.web.tocado) M.web.tocado();
+    avisa(n > 1 ? `Pasadas ${n} ${alDia(dia, hoy)}.` : dia ? `«${l[0].txt}» pasa ${alDia(dia, hoy)}.` : `«${l[0].txt}» se queda sin fecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, antes, luego) });
+  }
+  // «Deshacer»: el paso de ⌘Z, si sigue siendo el último; si no, solo lo que cambió ese paso y sigue como lo dejó: lo que se le haya hecho después se queda
+  async function volver(paso, antes, luego) {
+    const p = P(); if (paso && p.H.u[p.H.u.length - 1] === paso) { await p.deshacer(false); return; }
+    if (p.H.r.includes(paso)) return;          // ya deshecho con ⌘Z
+    await p.cargarTK(); const j = JSON.stringify, l = antes.map((r, i) => { const t = p.TK.get(r.id), y = luego[i]; if (!t || t._b || !y) return null; const x = p.copia(t), dia = j([t.fecha, t.fin]) === j([y.fecha, y.fin]), ks = ['fecha', 'hora', 'fin', 'entrega', 'hecha'].filter(k => (dia || k === 'hecha') && j(r[k]) !== j(y[k]) && j(t[k]) === j(y[k])); for (const k of ks) if (r[k] === undefined) delete x[k]; else x[k] = r[k]; x.at = p.ahoraISO(); return ks.length ? { id: x.id, despues: x } : null; }).filter(Boolean);
+    if (l.length) await p.hacer(l); p.pintar(); if (M.web && M.web.tocado) M.web.tocado();
+  }
+  // Al quitar una, la siguiente ocupa su sitio: un doble clic, o la tecla sin soltar, no la tocan. Con el teclado, el foco va a la siguiente
+  let tRet = -1e9, velo = false;
+  async function alRetr(k, el, e) {
+    const ya = (e && e.detail > 1) || performance.now() - tRet < 450; tRet = performance.now(); if (ya) return;
+    const p = P(), id = el.dataset.id, ent = !!id && id.includes('|'), hoy = I().hoy(), filas = [...venEl().querySelectorAll('.pt-rf')], i = filas.findIndex(f => f.dataset.id === id), sig = filas[i + 1] || filas[i - 1], sigId = sig && sig.dataset.id;
+    const foco = () => { tRet = performance.now(); const a = D.activeElement, v = venEl(); if (V && V.k === 'retr' && v && (!a || a === D.body)) ((sigId && v.querySelector(`.pt-rf[data-id="${window.CSS.escape(sigId)}"] .pt-rti`)) || v.querySelector('.pt-v')).focus({ preventScroll: true }); };
+    // un entregable: lo que se le hace, su aviso y su vuelta atrás
+    const enSu = async (fn, txt) => {
+      const c0 = id.split('|')[0], x0 = ((I().camp.get(c0) || {}).entregables || []).find(y => y.id === id.split('|')[1]), n = await enEntregable(id, y => y.estado !== 'hecho' && y.estado !== 'aprobado', fn);
+      if (!n) { avisa('No se ha podido guardar. Vuelve a intentarlo.', { key: 'pt-ret' }); await p.refrescar(); return; }
+      const paso = p.H.u[p.H.u.length - 1]; await p.refrescar();
+      avisa(txt(x0.nombre || 'Entregable'), { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: async () => { if (p.H.u[p.H.u.length - 1] === paso) await p.deshacer(false); else avisa('Ha cambiado algo después: deshazlo con ⌘Z o en su campaña.', { key: 'pt-ret' }); await p.refrescar(); } });
+    };
+    const dia = d => (ent ? enSu(y => { delete y.d; y.fecha = d; }, t => `«${t}» pasa ${alDia(d, hoy)}.`) : pasar([id], d));
+    if (k === 'pt-rtod') { await pasar(retrasadas(datos(p.calcular(p.D))).filter(x => x.k).map(x => x.k.id), hoy); foco(); return; }
+    if (k === 'pt-rok') {
+      if (ent) await enSu(y => { y.estado = 'hecho'; }, t => `«${t}», hecho.`);
+      else { const r = p.TK.get(id), antes = r && p.copia(r); if (r && (await p.marcar(id, true))) { const paso = p.H.u[p.H.u.length - 1], luego = p.copia(p.TK.get(id)); p.pintar(); avisa(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, [antes], [luego]) }); } else await p.refrescar(); }
+    } else if (k === 'pt-rdel') { if (ent) await enSu((y, r) => { r.entregables = r.entregables.filter(z => z !== y); }, t => `«${t}», borrado.`); else await p.eliminar(id); }
+    else if (k === 'pt-rdia') {
+      const v = el.dataset.v; if (v === 'otro') { p.pedirFecha(el.getBoundingClientRect(), { valor: '', alCerrar: () => { const b = venEl() && venEl().querySelector(`.pt-rf[data-id="${window.CSS.escape(id)}"] [data-v="otro"]`); if (b && (!D.activeElement || D.activeElement === D.body)) b.focus({ preventScroll: true }); } }, x => { if (x) dia(x).then(foco); }); return; }
+      await dia(v === 'hoy' ? hoy : v === 'man' ? p.addD(hoy, 1) : '');
+    }
+    foco();
+  }
+  // ---- /inicio-mesa · lote 6 ----
+
   // ---------- los clics ----------
   const enPag = sel => P().page && P().page.querySelector(sel);
-  function verRetrasadas() {                   // la Lista, en «Se ha pasado»; si solo son entregables de campaña, que ahí no salen, los de Avisos
-    const p = P(), l = cuentas.retrasadas(datos(p.calcular(p.D))).filter(cuentas.de(p.st.hq));
-    if (l.some(x => x.k)) { p.desplegar('tareas'); p.st.vista = 'lista'; p.st.tcli = p.st.hq === 'pers' ? p.PERS : null; } else { p.desplegar('avisos'); p.st.avf = ''; }
-    p.pintar(); p.irA(enPag(l.some(x => x.k) ? '.pp-tareas [data-tg="pasado"]' : '.pp-grupo[data-cat="pasado"]'));
-  }
   // Al cobrar una, la siguiente ocupa su sitio: un doble clic, o la tecla Intro sin soltar, no la cobran; si era la última, tampoco abre
   // Ingresos encima del «Deshacer». Con el teclado, el foco va al título de la tarjeta, nunca al círculo de la siguiente
   let tCobro = -1e9;
@@ -451,10 +629,11 @@
     else if (k === 'pt-esp') venAbrir('esp');
     else if (k === 'pt-cob') { if (I().finanzas && !seguida(e)) I().finanzas.ir('ingresos'); }
     else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); }
-    else if (k === 'pt-retr') verRetrasadas();
+    else if (k === 'pt-tar') venAbrir('tareas');
+    else if (k === 'pt-retr') venAbrir('retr');
     else if (k === 'pt-avf') { p.st.avf = p.st.avf === el.dataset.v ? '' : el.dataset.v; p.pintar(); }
     else if (k === 'pt-avn') { p.st.avn = !p.st.avn; p.pintar(); }
-    else if (k === 'pt-vcer') venCerrar(true);
+    else if (k === 'pt-vcer') { if (velo && el.matches('.pt-fon')) velo = false; else venCerrar(true); }   // con un filtro abierto, un clic fuera cierra solo el filtro
     else if (V && VENTANAS[V.k].clic) VENTANAS[V.k].clic(k, el, e);
     else if (k === 'pt-hoy') {
       if (G) return cerrar(true);
@@ -602,6 +781,45 @@
 /* estrecha: los días, uno debajo de otro, y sus cosas en fila */
 @container (max-width:880px){#mesa .pt-v7{grid-template-columns:minmax(0,1fr);gap:16px}#mesa .pt-vd{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}#mesa .pt-vd h3{grid-column:1/-1}#mesa .pt-p{grid-template-columns:46px minmax(0,1fr);gap:3px 9px}#mesa .pt-pf{width:46px;height:58px}#mesa .pt-pa{position:static}#mesa .pt-pa .pp-ava{width:20px;height:20px;font-size:8px;box-shadow:none}}
 @container (max-width:640px){#mesa .pt-ef{flex-wrap:wrap;gap:10px 14px}#mesa .pt-ex{flex-basis:calc(100% - 78px)}#mesa .pt-eb{flex:1 1 100%;padding-left:78px}}
+/* la de tareas (D-938): la semana o el mes, y «Sin fecha» a la izquierda */
+#mesa .pt-v[data-t="tareas"]{max-height:840px}
+#mesa .pt-vht{gap:8px 16px}#mesa .pt-vs2{flex:none;padding:3px;background:var(--bg-2)}#mesa .pt-vs2 button{min-height:26px;padding:0 13px;font-size:13.5px}#mesa .pt-vs2 button.on{font-weight:600;background:var(--bg-3)}
+#mesa .pt-bf{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;height:30px;margin-left:-6px;border-radius:15px;color:var(--ink2,var(--ink-2))}#mesa .pt-bf.act{background:var(--acc-soft);color:var(--acc-ink)}
+#mesa :is(.pt-bfb,.pt-bfx){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;margin:0;padding:0 7px;border:0;border-radius:15px;background:none;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;color:inherit;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+#mesa .pt-bfb svg{flex:none;width:16px;height:16px}#mesa .pt-bf.act .pt-bfb{min-width:0;padding:0 3px 0 9px}#mesa .pt-bfb span{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}#mesa .pt-bfx{flex:none;min-width:26px;padding:0}#mesa .pt-bfx svg{width:13px;height:13px}
+#mesa .pt-bf:not(.act) .pt-bfb:is(:hover,[aria-expanded="true"]){background:var(--bg-3);color:var(--ink)}#mesa .pt-bf.act :is(.pt-bfb,.pt-bfx):hover{background:color-mix(in srgb,var(--acc) 16%,transparent)}
+#mesa .pt-vnv{flex:none;display:inline-flex;align-items:center;gap:4px;margin:0 auto}#mesa .pt-vnv .pt-vi{margin:0}#mesa .pt-vnv .pp-ant svg{rotate:180deg}#mesa .pt-vnv b{min-width:124px;padding:3px 6px;border-radius:8px;font-size:15px;font-weight:600;text-align:center;white-space:nowrap;cursor:default;-webkit-user-select:none;user-select:none}
+#mesa .pt-vht .pt-vx{margin-left:0}
+#mesa .pt-vt{flex:none;display:flex;gap:12px;margin:0 0 12px}#mesa .pt-vt .pp-nueva{flex:1;min-width:0;height:38px;margin:0;padding:0 4px 0 13px;border-color:transparent;border-radius:12px;background:var(--bg-2)}#mesa .pt-vt .pp-nin{font-size:14px}#mesa .pt-vt .pp-nueva:focus-within{border-color:var(--pp-escr)}
+#mesa .pt-vre{flex:none;display:inline-flex;align-items:center;gap:7px;height:38px;margin:0;padding:0 12px 0 14px;border:0;border-radius:12px;background:var(--acc);font:inherit;font-size:13.5px;white-space:nowrap;color:var(--on-acc);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pt-vre b{font-weight:800}#mesa .pt-vre svg{width:15px;height:15px}#mesa .pt-vre:hover{background:var(--acc-hover)}
+#mesa .pt-vtc{display:grid;grid-template-columns:176px minmax(0,1fr);gap:22px;align-content:stretch}#mesa .pt-vdd{min-width:0}
+#mesa :is(.pt-bfb,.pt-bfx,.pt-vre):active{transform:scale(.96)}#mesa :is(.pt-bfb,.pt-bfx,.pt-vre,.pt-vnv b):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@container (max-width:1100px){#mesa .pt-vtc{grid-template-columns:148px minmax(0,1fr);gap:14px}#mesa .pt-vtc .pp-sem{gap:7px}#mesa .pt-vtc .pp-fi:not(.pp-fb){gap:5px;padding:6px 7px;font-size:12.5px}}
+@container (max-width:836px){#mesa .pt-vtc{grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}#mesa .pt-vtc .pp-sin{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));align-items:start;padding-bottom:6px}#mesa .pt-vtc .pp-sin h3{grid-column:1/-1;position:static}#mesa .pt-vtc .pp-sem{gap:12px}#mesa .pt-vht{flex-wrap:wrap}#mesa .pt-vht h2{order:-2}#mesa .pt-vht .pt-vx{order:-1;margin-left:auto}#mesa .pt-vht .pt-vs2{margin-right:0}#mesa .pt-vht .pt-vnv{margin-right:0}
+#mesa .pt-vht::before{content:'';flex-basis:100%;height:0;margin-top:-8px}}
+@container (max-width:560px){#mesa .pt-vnv b{min-width:96px}#mesa .pt-bfb span{max-width:90px}}
+/* su filtro (D-942): dos ruedas que marcan varias, una encima de otra. .pt-rv, la rueda, vale en cualquier sitio */
+#mesa .pt-cas{flex:none;display:grid;place-items:center;box-sizing:border-box;width:17px;height:17px;border:1.6px solid var(--line-strong);border-radius:5px;color:transparent}#mesa .pt-cas svg{width:11px;height:11px;stroke-width:3.2}#mesa :is(.on,[aria-checked="true"])>.pt-cas,#mesa .on>.r-antes>.pt-cas{border-color:var(--acc);background:var(--acc);color:var(--on-acc)}
+#mesa .pt-rv.rcol{--fila:34px;position:relative;box-sizing:border-box;height:114px;padding:40px 0;overflow:hidden scroll;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;outline:none;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-mask-image:linear-gradient(transparent,#000 15%,#000 85%,transparent);mask-image:linear-gradient(transparent,#000 15%,#000 85%,transparent)}#mesa .pt-rv.rcol::-webkit-scrollbar{display:none}
+#mesa .pt-rv.rcol>div{display:flex;align-items:center;justify-content:flex-start;gap:7px;height:34px;padding:0 9px;scroll-snap-align:center;font-size:14px;font-weight:400;line-height:1.2;color:var(--ink-2)}#mesa .pt-rv.rcol>.on{font-weight:600;color:var(--ink)}
+#mesa .pt-rv .r-antes{display:contents;font-style:normal}#mesa .pt-rv span:last-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .pt-rv em{order:3;flex:none;font-style:normal;font-size:12.5px;font-weight:400;color:var(--mute)}
+#mesa .pt-ric{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--bg-3);color:var(--ink-2)}#mesa .pt-ric svg{width:12px;height:12px}#mesa .pt-rv .pp-ava{width:20px;height:20px;font-size:8px}
+#mesa .pt-fil{width:360px;max-width:calc((100vw - var(--md-barra, 0px)) - 16px);padding:14px 16px 12px;border-radius:16px;transform-origin:top left}#mesa .pt-fil.arriba{transform-origin:bottom left}
+#mesa .pt-fr{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:8px}#mesa .pt-fr+.pt-fr{margin-top:5px}#mesa .pt-fr h3{margin:0;font-size:13px;font-weight:600;color:var(--ink)}
+#mesa .pt-frr{position:relative}#mesa .pt-frr::before{content:'';position:absolute;left:0;right:0;top:40px;height:34px;border-radius:10px;background:var(--bg-3)}#mesa .pt-frr:has(.rcol:focus-visible)::before{box-shadow:inset 0 0 0 2px var(--focus)}#mesa .pt-frr .pt-ric{background:var(--bg-2)}#mesa .pt-frr[data-r="t"] .pt-ric{width:18px;background:none}#mesa .pt-frr[data-r="t"] .pt-ric svg{width:15px;height:15px}
+#mesa .pt-fno{margin-top:8px;padding:6px 0;border-block:1px solid var(--line)}#mesa .pt-fno button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;margin:0;padding:0;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;text-align:left;color:var(--ink-2);cursor:pointer}#mesa .pt-fno [aria-checked="true"]{font-weight:600;color:var(--ink)}
+#mesa .pt-fpi{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:13px;color:var(--mute)}#mesa .pt-fqu{margin:0 0 0 -8px;padding:5px 8px;border:0;border-radius:8px;background:none;font:inherit;font-weight:600;color:var(--acc-ink-p);cursor:pointer}
+#mesa .pt-fqu:hover{background:var(--bg-2)}#mesa .pt-fno button:hover{color:var(--ink)}#mesa :is(.pt-fno button,.pt-fqu):focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+/* «Retrasadas» (D-943) */
+#mesa .pt-v[data-t="retr"]{max-width:780px;height:auto;max-height:100%}#mesa .pt-v[data-t="retr"] .pt-vh h2{color:var(--acc-ink)}#mesa .pt-rn{margin-left:12px;font-size:13px;color:var(--mute)}
+#mesa .pt-v[data-t="retr"] .pt-vb{max-height:520px}
+#mesa .pt-rf{display:flex;align-items:center;gap:13px;min-height:62px;padding:7px 0;box-sizing:border-box;border-top:1px solid var(--line)}#mesa .pt-rf:first-child{border-top:0}
+#mesa .pt-rx{flex:1;min-width:0}#mesa .pt-rx p{margin:1px 0 0;font-size:13px;line-height:1.35;color:var(--mute)}#mesa .pt-rx p b{font-weight:400;color:var(--acc-ink)}
+#mesa .pt-rti{display:flex;align-items:center;gap:6px;max-width:100%;margin:0;padding:0;border:0;border-radius:6px;background:none;font:inherit;font-size:15.5px;font-weight:600;line-height:1.35;text-align:left;color:var(--ink);cursor:pointer}#mesa .pt-rti span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .pt-rti:hover span{text-decoration:underline;text-underline-offset:3px}#mesa .pt-rti i{flex:none;display:grid;color:var(--ink-2)}#mesa .pt-rti svg{width:16px;height:16px}
+#mesa .pt-rbs{flex:none;display:flex;gap:5px}#mesa .pt-rb{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;margin:0;padding:0 11px;border:0;border-radius:10px;background:var(--bg-2);font:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;color:var(--ink);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pt-rb svg{width:15px;height:15px;color:var(--ink-2)}#mesa .pt-rb:hover{background:var(--bg-3)}#mesa .pt-rq{width:32px;padding:0}
+#mesa .pt-rp{flex:none;padding-top:10px;border-top:1px solid var(--line)}#mesa .pt-rt{margin:0 0 0 -8px;padding:5px 8px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--acc-ink);cursor:pointer}#mesa .pt-rt:hover{background:var(--bg-2)}
+#mesa .pt-rb:active{transform:scale(.96)}#mesa :is(.pt-rb,.pt-rti,.pt-rt):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@container (max-width:640px){#mesa .pt-rf{flex-wrap:wrap;gap:8px 13px}#mesa .pt-rx{flex-basis:calc(100% - 40px)}#mesa .pt-rbs{flex:1 1 100%;flex-wrap:wrap;padding-left:32px}}
 @media (max-width:720px){#mesa .pt-ven{padding:12px}#mesa .pt-v{padding:16px 16px;border-radius:18px}}
 @media (prefers-reduced-motion:reduce){#mesa .pt-t,#mesa .pt-sel svg{transition:none}#mesa .pt-t.abre:active:not(:has(.pt-o:active)),#mesa :is(button.pt-pil,.pt-sel,.pt-o):active{transform:none}#mesa .pt-glo,#mesa .pt-glo.arriba{transform:none;transition:opacity .12s linear}#mesa .pt-glo .rcol>div{transition:none!important}}
 `;
@@ -668,7 +886,8 @@
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { html, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, globo: { abrir, cerrar, abierto: () => !!G } };
+    P().EXT.portada = { html, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G }, ruedaVarias };
+    window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar
     repintar();

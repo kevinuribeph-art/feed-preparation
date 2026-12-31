@@ -1261,7 +1261,7 @@
       await hasta(() => bar(a.id), 3000, 'la barra');
       igual([b, a, s].map(x => heDias(`.pp-fi[data-tid="${x.id}"]`)), [['2026-11-09,2026-11-10,2026-11-11'], ['2026-11-10,2026-11-11,2026-11-12,2026-11-13'], ['2026-11-11,2026-11-12']], 'una barra por cada una, con sus días');
       igual([b, a, s].map(x => heCarril(bar(x.id))), ['0', '1', '2'], 'sus carriles');
-      ok(Math.abs(heCaja(bar(a.id)).left - (heCaja(cel('2026-11-10')).left + 6)) < 3 && Math.abs(heCaja(bar(a.id)).right - (heCaja(cel('2026-11-13')).right - 6)) < 3, 'la barra no va de su primer día a su último');
+      ok(Math.abs(heCaja(bar(a.id)).left - heCaja(cel('2026-11-10')).left) < 3 && Math.abs(heCaja(bar(a.id)).right - heCaja(cel('2026-11-13')).right) < 3, 'la barra no va de su primer día a su último');
       ok([b, a, s].every(x => heEnSuHueco(bar(x.id), cel, '.pp-car')), 'una barra fuera del hueco de sus días (se monta sobre lo de debajo)');
       igual(['2026-11-09', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'].map(d => { const c = cel(d).querySelector('.pp-car'); return c ? c.style.getPropertyValue('--pn') : '0'; }), ['1', '3', '2', '0', '0'], 'el sitio que guarda cada día');
       const fu = cel('2026-11-12').querySelector(`.pp-fi[data-tid="${u.id}"]`), fw = cel('2026-11-15').querySelector(`.pp-fi[data-tid="${w.id}"]`);
@@ -1439,19 +1439,16 @@
       const bar = id => q(`.pp-sem > .pp-fb[data-tid="${id}"]`), cel = d => q(`.pp-sd[data-day="${d}"]`);
       await hasta(() => bar(v.id) && bar(x.id), 3000, 'las barras');
       ok(bar(v.id).classList.contains('sigue-i') && bar(v.id).querySelector('.pp-ck'), 'la que empezó antes de la semana, sin casilla en su primera pieza que se ve');
-      const ck = heCaja(bar(v.id).querySelector('.pp-ck')), cu = heCaja(cel('2026-11-09').querySelector(`.pp-fi[data-tid="${u.id}"] .pp-ck`));
-      ok(Math.abs(ck.left - cu.left) < 1.5, `la casilla de la pieza cortada no va donde la de las fichas de su día: ${ck.left} frente a ${cu.left}`);
+      { const ck = heCaja(bar(v.id).querySelector('.pp-ck')), pz = heCaja(bar(v.id)), cu = heCaja(cel('2026-11-09').querySelector(`.pp-fi[data-tid="${u.id}"] .pp-ck`)), fu = heCaja(cel('2026-11-09').querySelector(`.pp-fi[data-tid="${u.id}"]`)); ok(Math.abs((pz.right - ck.right) - (fu.right - cu.right)) < 1.5, 'la casilla de la pieza cortada no va donde la de las fichas de su día'); }   // al día a propósito (D-938): a la derecha, sobre su cliente
       const avx = bar(x.id).querySelector('.pp-ava'), tx = bar(x.id).querySelector('.pp-tt');
-      ok(avx && heCaja(avx).left - heCaja(tx).right < 10 && heCaja(avx).right < heCaja(bar(x.id)).left + heCaja(bar(x.id)).width / 2, 'las iniciales no van junto al nombre');
-      const hoyS = W.getComputedStyle(cel('2026-11-12'), '::after');
-      ok(hoyS.boxShadow !== 'none' && hoyS.zIndex === '1' && hoyS.pointerEvents === 'none', 'el marco de hoy no va por encima de las barras: ' + hoyS.boxShadow);
+      ok(avx && Math.abs(heCaja(bar(x.id)).right - heCaja(avx).right - 9) < 2 && heCaja(tx).right <= heCaja(avx).left, 'las iniciales no van al final de la barra');   // al día a propósito (D-938), como en las fichas
+      { const n = e => W.getComputedStyle(e.querySelector('.pp-sh b')).color; ok(n(cel('2026-11-12')) !== n(cel('2026-11-13')), 'hoy no se distingue'); }   // al día a propósito (D-938): su número, en el acento, sin marco
       bar(v.id).querySelector('.pp-ck').click();
       await hasta(async () => (await caRec(v.id)).hecha, 3000, 'la casilla de la pieza cortada no marca la tarea');
       await M.personal.deshacer(); await hasta(async () => !(await caRec(v.id)).hecha, 3000, '⌘Z no la desmarcó');
       // Mes: no checkbox, also on the first piece seen
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render(); await espera(60);
       ok(!q('.pp-mgrid > .pp-mb .pp-ck'), 'el Mes con casilla');
-      ok(W.getComputedStyle(q('.pp-md[data-day="2026-11-12"]'), '::after').zIndex === '1', 'el marco de hoy del Mes no va por encima de las barras');
       // the board: the circle on the first piece seen; the cut piece's text where a chip's
       paginaCerrada(); M._in.render(); await caCal(); W.document.dispatchEvent(new W.CustomEvent('mesa-tareas'));
       const pz = id => qa(`.side > .cal .cgrid > .chip.cbar[data-tk="${id}"]`), dia = d => q(`.side > .cal .cday[data-day="${d}"]`);
@@ -1481,14 +1478,14 @@
       await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render(); await espera(60);
       await hasta(() => heDias(`.pp-sem > .pp-fb[data-tid="${c.id}"]`).length === 1, 3000, 'una barra a lo ancho');
       M.controles.abierto = () => ({ de: q('.pp-tareas') });   // what the calendar of a date says while it is open over the page
-      fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await espera(150);
+      fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await espera(150);   // desde D-938, filas de cuatro a 900 o menos
       igual(heDias(`.pp-sem > .pp-fb[data-tid="${c.id}"]`).length, 1, 'con el calendario abierto, se redibujó (lo cerraría)');
       M.controles.abierto = C0;
       await hasta(() => heDias(`.pp-sem > .pp-fb[data-tid="${c.id}"]`).length === 2, 2000, 'al cerrarse, las barras no se cortan por las filas de cuatro');
       fr.style.width = w0; await hasta(() => W.innerWidth > 720, 3000, 'la ventana ancha'); await hasta(() => heDias(`.pp-sem > .pp-fb[data-tid="${c.id}"]`).length === 1, 3000, 'al ensanchar');
       // letting go on today: its own ring
       const hoyS = q('.pp-sd[data-day="2026-11-12"]'); hoyS.classList.add('pp-dropd');
-      igual(W.getComputedStyle(hoyS, '::after').display, 'none', 'soltando sobre hoy, el marco de hoy encima de su aro');
+      ok(/inset/.test(W.getComputedStyle(hoyS).boxShadow), 'soltando sobre hoy, sin su aro');
       hoyS.classList.remove('pp-dropd');
       // the board: the same on its calendar, and its fade over today's ring
       paginaCerrada(); M._in.render(); await caCal();

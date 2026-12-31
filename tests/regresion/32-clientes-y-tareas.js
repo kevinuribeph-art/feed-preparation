@@ -96,7 +96,7 @@
       igual([M.personal.arrastre.vale(t.id, 'notas'), await M.personal.arrastre.soltar(t.id, 'notas'), (await caRec(t.id)).tipo], [false, null, 'tarea'], '«Notas» sigue valiendo');
       const n = await M.personal.tarea({ tipo: 'nota', txt: 'Sin hacer JU5', cliente: CLIENTE2 }); await M.personal.render(); igual(cir(), [CLIENTE2], 'con una sin hacer, su círculo');
       await ppClic(`.pp-tc[data-c="${CLIENTE2}"]`); ok(juSuelta(n.id) && !taFila(t.id), 'con su círculo, lo suyo');
-      await ppClic('[data-pp="tvista"][data-v="semana"]'); igual(M.personal.estado().tcli, CLIENTE2, 'cambiar de vista suelta su círculo'); ok(!q(`.pp-tareas [data-nid="${n.id}"]`), 'la nota sale en Semana');
+      await ppClic('[data-pp="pt-tar"]'); igual(M.personal.estado().tcli, CLIENTE2, 'abrir su ventana suelta su círculo'); ok(q(`.pp-sin [data-nid="${n.id}"]`) && !q(`.pp-sem [data-nid="${n.id}"]`) && q(`.pp-sem [data-tid="${t.id}"]`), 'la nota, en «Sin fecha», y el círculo de la Lista no filtra la ventana');   // al día a propósito (D-938, D-942)
       ok((await caRec(h.id)).hecha && (await M.personal.notasMovil()).hechas.some(x => x.id === h.id), 'la nota hecha se perdió');
     } finally { await juFin(); }
   });

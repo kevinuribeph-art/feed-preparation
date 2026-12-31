@@ -67,9 +67,9 @@
       // Semana y Mes: atenuada en su día, sin contador
       await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render();
       ok(q(`.pp-sd[data-day="2026-11-10"] .pp-fi.hecha[data-tid="${a.id}"]`), 'Semana: la hecha no va atenuada en su día');
-      ok(!xcCont(), 'Semana: sale el contador');
+      ok(q('.pt-v .pp-sd') && !q('.pt-v [data-pp="hhoy"]'), 'Semana: sale el contador');   // al día a propósito (D-938): en su ventana; debajo, la Lista sigue con el suyo
       await M.personal.set({ vista: 'mes', tmes: 0 }); await M.personal.render();
-      ok(q(`.pp-md[data-day="2026-11-10"] .pp-mt.hecha[data-tid="${a.id}"]`) && !xcCont(), 'Mes');
+      ok(q(`.pp-md[data-day="2026-11-10"] .pp-mt.hecha[data-tid="${a.id}"]`) && !q('.pt-v [data-pp="hhoy"]'), 'Mes');
       // al día siguiente, nada
       await M.personal.set({ vista: 'lista' }); relojEn('2026-11-11T10:00:00+01:00'); await M.personal.render();
       ok(!xcCont() && !taFila(a.id), 'al día siguiente');

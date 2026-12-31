@@ -822,9 +822,9 @@
       igual(orden('.pp-tk[data-tid]'), [t3.id, t2.id, t1.id], 'el orden del día en la Lista');
       ok(/09:00/.test(q(`.pp-tk[data-tid="${t2.id}"]`).textContent), 'la Lista no enseña la hora');
       igual(q(`.pp-tk[data-tid="${t2.id}"]`).className.includes('mk-hoy'), q(`.pp-tk[data-tid="${t3.id}"]`).className.includes('mk-hoy'), 'la hora pasada cambia la marca de hoy');
-      await ppClic('[data-pp="tvista"][data-v="semana"]');
+      await ppClic('[data-pp="pt-tar"]');   // al día a propósito (D-938): Semana, en su ventana
       ok(q(`.pp-fi[data-tid="${t2.id}"] em`) && q(`.pp-fi[data-tid="${t2.id}"] em`).textContent === '09:00', 'Semana no enseña la hora');
-      await ppClic('[data-pp="tvista"][data-v="lista"]');
+     
       igual((await M.personal.datos({ avTareas: true })).items.filter(x => x.k && [t1.id, t2.id].includes(x.k.id)).map(x => x.k.id), [t2.id, t1.id], 'los avisos del iPhone no van por la hora');   // al día a propósito (D-930): en el Mac, las tareas no van en Avisos
       const L = await M.personal.lista();
       igual([t2.id, t1.id, t3.id].map(id => L.find(x => x.id === id).hora), ['09:00', '18:00', ''], 'el iPhone no recibe la hora');
@@ -867,7 +867,7 @@
     await tablero([pub(1)]); await sinTareas();
     const hay = async id => !!(await M.personal.tareas()).find(x => x.id === id);
     try {
-      await paginaAbierta(); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]'); await ppClic('[data-pp="tvista"][data-v="lista"]');
+      await paginaAbierta(); await seListo(); await ppClic('.pp-tabs [data-p="tareas"]');
       const n = await M.personal.tarea({ tipo: 'nota', txt: 'Una nota' }), t = await M.personal.tarea({ txt: 'Una tarea', fecha: '2026-10-03', hora: '10:00' });
       await M.personal._p.cambiar(t.id, x => { x.subtareas = [{ id: 'stnh2a', txt: 'Paso' }]; x.detalles = 'Con detalles'; return x; }); await M.personal.render();   // su subtarea sin hacer: hecha, cerraría la tarea (D-380) y la llevaría a «Hechas hoy» (al día a propósito, D-411)
       nhCtx(q(`.pp-tareas [data-nid="${n.id}"]`)); nhElige('Eliminar'); await espera(150);
@@ -946,7 +946,7 @@
     await tablero([pub(1)]); await sinTareas();
     const rec = async id => (await M.personal.tareas()).find(k => k.id === id);
     try {
-      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]'); await ppClic('[data-pp="tvista"][data-v="lista"]');
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
       const t = await M.personal.tarea({ txt: 'Con fecha', fecha: '2026-10-05' }); await M.personal.render();
       ppRaton(q(`.pp-tk[data-tid="${t.id}"] .pp-tt`), 'click', 1); await espera(400);
       const tt = ppCard().querySelector('[data-pp="ct"]'); ppRaton(tt, 'click', 1); ppRaton(tt, 'click', 2); ppRaton(tt, 'dblclick', 2); await espera(350);
@@ -963,15 +963,15 @@
       ppTecla('Escape'); await espera(40); ppTecla('Escape'); await espera(80);
       // Semana: por la hora dentro del día
       const a = await M.personal.tarea({ txt: 'Tarde', fecha: '2026-10-01', hora: '18:00' }), b = await M.personal.tarea({ txt: 'Pronto', fecha: '2026-10-01', hora: '08:00' });
-      await ppClic('[data-pp="tvista"][data-v="semana"]');
+      await ppClic('[data-pp="pt-tar"]');   // al día a propósito (D-938): Semana, en su ventana
       igual(qa('.pp-fi[data-tid]').map(e => e.dataset.tid).filter(x => x === a.id || x === b.id), [b.id, a.id], 'Semana no ordena por la hora');
-      await ppClic('[data-pp="tvista"][data-v="lista"]');
+     
     } finally { if (q('.mx-calpop')) { ppTecla('Escape'); await espera(250); } paginaCerrada(); await sinTareas(); }
   });
   prueba('RV3', 'Arreglos de la revisión del lote 2 en las notas (D-385): la nota hecha de un cliente mensual ya no se ve en Tareas ni deja su círculo, y se guarda (al día a propósito, D-760); «Hechas» vuelve plegada al abrir la página; la tarjeta de una nota hecha no lleva el ojo', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
-      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]'); await ppClic('[data-pp="tvista"][data-v="lista"]');
+      await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
       const n = await M.personal.tarea({ tipo: 'nota', txt: 'Del cliente', cliente: CLIENTE }); await M.personal.notaHecha(n.id, true); await M.personal.render();
       ok(!q(`[data-pp="tcli"][data-c="${CLIENTE}"]`) && !q(`.pp-tareas [data-nid="${n.id}"]`) && (await M.personal.notasMovil()).hechas.some(x => x.id === n.id), 'con solo una nota hecha sale su círculo, o se perdió');
       const e0 = { id: 'esrv3', tipo: 'esporadico', txt: 'Esporádico RV3', creada: '2026-10-01T09:00:00.000Z', at: new Date().toISOString() };

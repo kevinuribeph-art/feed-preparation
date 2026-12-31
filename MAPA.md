@@ -149,7 +149,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   acción al día una vez al mes. `tools/comparar-sitio.mjs`: la tabla de cómo sirve un sitio, comparar dos y las huellas de lo
   servido. Hasta el cambio de DNS (con Kevin), `clientes.` sigue apuntando a Pages; Pages sigue publicando el portal siempre.
 
-## El inicio (D-906 a D-937)
+## El inicio (D-906 a D-944)
 - **`portada.js`** (async, detrás de `personal.js`; solo en `index.html`): las cuatro tarjetas de arriba, Hoy, Falta programar, Esperando al
   cliente y Por cobrar. Se engancha con `EXT.portada = { html(R), z(), clic(k, el, e), tras(enInicio), cerrar(), globo }`. `personal.js`
   pinta la fecha y el hueco de las cuatro (`cabeza`), así que nada se mueve al llegar; si no carga, lo dice (`.pt-mal`) y lo demás sale igual.
@@ -170,6 +170,15 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   desde cuándo la tiene el cliente (null, no la tiene); `leido()`, si se ha podido leer lo enviado. El dato: `esperaCliente = { v, desde, enviada?, recordado? }`.
   En `web.js`: `estadoYa(s, B, clis)` sube solo el estado y devuelve `''` o por qué no (`red`, `sesion`, `cambios`, `cliente`); `estadoZ`, lo mismo tras un
   ⌘Z; `motivo(cli, id)`, `pide(cli, id)`, `mirado(cli, id)` y `lectura()`: lo que escribió el cliente, si pide cambios, si ya se miró y cómo fue la lectura. Un paso de ⌘Z de la ventana lleva `esp`: solo esos mueven la web. `EXT.portada.z()`: el ⌘Z de la página deshace la última aprobación.
+- **La ventana de tareas (D-938 a D-942):** `VENTANAS.tareas`; se abre con `venAbrir('tareas', { vista })` o `MESA.personal.set({ vista: 'semana' | 'mes' })`, y
+  `{ vista: 'lista' }` la cierra. Sus días y su «Sin fecha» los dibuja `personal.js`: `_p.tareasHTML(R, null, true)` → `{ nueva, cuerpo, sin }`; lo que cuenta y enseña,
+  `_p.cosasV(R)` y `_p.pasaV(k, filtro)`; sus fechas, `_p.tramoV(hoy)`. Su estado, en `_p.st`: `vista`, `tsem`, `tmes`, `tf` (el filtro, `{ q, t, noh }`) y `nuevaV` (su
+  campo; el de la página, `nueva`). En qué campo o en qué lista se está, `enVen(el)`. Un selector de una fila dice siempre dónde: `.pp-tareas` (la Lista) o `.pt-v` (la ventana).
+- **Las ventanas, una encima de otra (D-943):** `V.bajo` es la de debajo (con `inert`); una entrada de `VENTANAS` con `encima: true` se abre sobre la que haya. Hoy, solo
+  «Retrasadas» (`retr`), que abren la pastilla de la tarjeta Hoy y la ventana de tareas; las filas salen de `retrasadas(d)` y lo que hacen, de `pasar(ids, día)` y `enEntregable(id, vale, fn)`.
+- **El arrastre (`calendario.js`, D-373, D-412, D-940):** en la ventana, los destinos son `PP_D` (los días y `.pp-sin`); en la Lista, `PP_Z`. Suelta con `_p.aplicarZona(id, zona, día)`.
+- **La rueda que marca varias (D-941):** `EXT.portada.ruedaVarias({ nombre, opciones(), marcas(), alTocar(v) })` → `{ el, armar(), poner(), tecla(e), medir() }`. `armar` va con el
+  hueco ya a la vista; `poner` la pone al día sin moverla; `tecla` devuelve si la tecla era suya. Va dentro de un globo hecho a mano: `globo.abrir({ …, armar, poner, tecla, clase, izq })`.
 - **El globo de un filtro:** `EXT.portada.globo.abrir({ de, ancla, nombre, opciones, valor, alMover, alCerrar })`, con la rueda de `rueda.js`, que
   desde D-913 carga también `index.html`. Cuelga de `#mesa` (`.pt-glo`), fuera de la página: un dato que llega la redibuja y él sigue abierto.
 - **Un clic:** `data-pp` con prefijo `pt-` va a `portada.js`. Cada uno nuevo, con su línea en la tabla de `solomira.js` (`ver` o `cambiar`).

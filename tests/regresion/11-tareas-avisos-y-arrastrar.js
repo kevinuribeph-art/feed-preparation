@@ -264,11 +264,11 @@
       });
       await M.personal.set({ vista: 'semana' }); await M.personal.render();
       for (const t of ['light', 'dark']) await enTema(t, async () => {
-        const fondo = bg(T), d = q('.pp-sd:not(.pas)'); ok(d && bg(d) !== fondo, `${t}: los días de Semana se funden con Tareas`);
-        const hov = taRegla(/\.pp-sd:hover/, T); ok(hov && rgbDe(hov).join() !== bg(d) && rgbDe(hov).join() !== fondo, `${t}: el día al pasar: ${hov}`);
+        const V = q('.pt-v'), h = q('.pp-sd:not(.pas) .pp-sh'); ok(h && parseFloat(cs(h).borderBottomWidth) >= 1 && rgbDe(cs(h).borderBottomColor).join() !== bg(V), `${t}: los días de Semana, sin su línea`);   // al día a propósito (D-938): en su ventana, cada día es su número y una línea
+        const hov = taRegla(/\.pp-sd:hover/, V); ok(hov && rgbDe(hov).join() !== bg(V), `${t}: el día al pasar: ${hov}`);
       });
       await M.personal.set({ vista: 'mes' }); await M.personal.render();
-      for (const t of ['light', 'dark']) await enTema(t, async () => { const d = q('.pp-md:not(.fuera)'); ok(d && bg(d) !== bg(T), `${t}: los días de Mes se funden con Tareas`); });
+      for (const t of ['light', 'dark']) await enTema(t, async () => { const d = q('.pp-md:not(.fuera)'), g = q('.pp-mesg'); ok(d && bg(d) !== bg(g) && W.getComputedStyle(q('.pp-mgrid')).columnGap === '1px', `${t}: los días de Mes, sin sus líneas`); });
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
@@ -374,12 +374,12 @@
       const t = await M.personal.tarea({ txt: 'Llamar al estudio', fecha: '2026-11-11', cliente: CLIENTE });
       await taSes('ss-ca3', { txt: 'Sesión de dos días', fecha: '2026-11-12', hora: '09:00', fin: { fecha: '2026-11-13', hora: '18:00' }, clientes: [CLIENTE] });
       await taAbrir({ vista: 'semana', tsem: 0 });
-      const aro = deRegla(/\.pp-fi:hover/, 'box-shadow', q('.pp-tareas')); ok(aro && /2px/.test(aro), 'sin el aro al pasar: ' + aro);
+      const pasa = taRegla(/^#mesa \.pp-fi:hover/, q('.pt-v')); ok(pasa && rgbDe(pasa).join() !== rgbDe(W.getComputedStyle(q('.pt-v .pp-fi')).backgroundColor).join(), 'nada al pasar por una ficha: ' + pasa);   // al día a propósito (D-938): su fondo, no un aro
       const m1 = await caArrastra(`.pp-sd[data-day="2026-11-11"] .pp-fi[data-tid="${t.id}"]`, '.pp-sd[data-day="2026-11-14"]');
       ok(/pp-dropd/.test(m1), 'el día no se marcó para soltar: ' + m1);
       igual(caArrastra.ult.op, '0.35', 'la ficha que se arrastra no se apaga en su sitio');
       const sd = W.getComputedStyle(q('#mesa')).getPropertyValue('--shadow-drag').trim(); ok(sd && caArrastra.ult.sombra && caArrastra.ult.sombra !== W.getComputedStyle(q('.pp-fi')).boxShadow, 'la copia que se arrastra sale plana: ' + caArrastra.ult.sombra);
-      const dr = taRegla(/\.pp-tareas \.pp-sd\.pp-dropd/, q('.pp-tareas')); ok(dr && rgbDe(dr).join() === rgbDe(W.getComputedStyle(q('#mesa')).getPropertyValue('--acc-soft').trim()).join(), 'el día donde cae no gana al día al pasar: ' + dr);
+      const dr = taRegla(/\.pp-sd,.*\.pp-dropd/, q('.pt-v')); ok(dr && rgbDe(dr).join() === rgbDe(W.getComputedStyle(q('#mesa')).getPropertyValue('--acc-soft').trim()).join(), 'el día donde cae no gana al día al pasar: ' + dr);
       igual((await caRec(t.id)).fecha, '2026-11-14', 'Semana: la tarea no se movió');
       await caArrastra('.pp-fi[data-tid="ss-ca3"]', '.pp-sd[data-day="2026-11-09"]', { coger: '.pp-sd[data-day="2026-11-13"]' });   // a bar (D-632), by its second day
       let r = await caRec('ss-ca3'); igual([r.fecha, r.hora, r.fin], ['2026-11-08', '09:00', { fecha: '2026-11-09', hora: '18:00' }], 'Semana: la sesión no se movió entera');
@@ -649,10 +649,10 @@
         await M.personal.set({ vista: 'lista', ttodas: true }); await M.personal.render(); mira(`Lista (${t})`, '.pp-tk', '.pp-tt', '.pp-tses'); await M.personal.set({ ttodas: false });   // la hecha de hoy, con «Todas» (al día a propósito, D-411)
         ok(q(`.pp-tk[data-tid="${vieja.id}"] .pp-tf.rojo`), `Lista (${t}): la fecha de la vencida no va en rojo`);
         await M.personal.set({ vista: 'semana' }); await M.personal.render(); mira(`Semana (${t})`, '.pp-fi', '.pp-tt', '.pp-tses');
-        const v = q(`.pp-fi[data-tid="${vieja.id}"] .pp-tt`); ok(v && rgbDe(cs(v).color).join() === red(), `Semana (${t}): la vencida no va en rojo`);
-        await M.personal.set({ vista: 'mes' }); await M.personal.render(); mira(`Mes (${t})`, '.pp-mt', null, 'svg');
+        const roja = e => e && cs(e).boxShadow !== 'none' && rgbDe(cs(e).backgroundColor).join() === rgbDe(cs(q('#mesa')).getPropertyValue('--red-soft').trim()).join(); ok(roja(q(`.pp-fi[data-tid="${vieja.id}"]`)), `Semana (${t}): la vencida no va en rojo`);   // al día a propósito (D-938): su fondo y su franja
+        await M.personal.set({ vista: 'mes' }); await M.personal.render(); mira(`Mes (${t})`, '.pp-mt', '.pp-mx', 'svg');
         const mh = q(`.pp-mt[data-tid="${ses.id}"] .pp-mh`); ok(mh && cs(mh).fontWeight === '400', `Mes (${t}): la hora de la sesión no va a 400, como en Lista y Semana`);
-        const vm = q(`.pp-mt[data-tid="${vieja.id}"]`); ok(vm && rgbDe(cs(vm).color).join() === red(), `Mes (${t}): la vencida no va en rojo`);
+        const vm = q(`.pp-mt[data-tid="${vieja.id}"]`); ok(roja(vm), `Mes (${t}): la vencida no va en rojo`);   // al día a propósito (D-938): su fondo y su franja
       });
     } finally { await M.personal.set({ vista: 'lista' }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });

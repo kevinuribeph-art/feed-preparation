@@ -1,12 +1,12 @@
-// portada.js · 1.4 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
-// y Avisos (encargo «Inicio de la Mesa», D-906 a D-944). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
+// portada.js · 1.8 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
+// y Avisos (encargo «Inicio de la Mesa», D-906 a D-944), «Tu día» (D-964 a D-974) y el menú del + de la barra (D-976 a D-980). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
 // desde el primer dibujo y aquí se pinta lo de dentro. Si no llega, el resto de la página sale igual (vigia.js, personal.js `cabeza`).
 //
 // Qué es un aviso, qué falta y de quién es algo lo dice personal.js (`cosas`, `estadoPub`, `ve`) y, los cobros, el núcleo: aquí se agrupa y
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.7', M = window.MESA, D = document;
+  const VERSION = '1.8', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 

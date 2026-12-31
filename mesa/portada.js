@@ -1354,6 +1354,7 @@
   const svgM = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, M_CIE = 340, M_FILA = 46, M_ANCHO = 222;
   const M_ICO = { mas: svgM('<path d="M12 6v12M6 12h12"/>'), mov: svgM('<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>'), gasto: svgM('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'), ingreso: svgM('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'), traspaso: svgM('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>') };   // Lucide credit-card, arrow-down, arrow-up, arrow-left-right
   const M_MESA = [['tarea', 'Tarea'], ['sesion', 'Sesión'], ['reunion', 'Reunión']], M_FIN = [['cobro', 'Cobro'], ['mov', 'Movimiento']], M_MOV = [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['traspaso', 'Traspaso']];
+  const M_NO = 'Esta ventana solo mira: pulsa «Usar aquí» para crear algo.';
   let B = null;
   const mFilas = () => (B ? [...B.el.querySelectorAll('.pt-mfi')] : []), enPausa = () => !!I().root().querySelector('.lock');
   const mIco = k => M_ICO[k] || { tarea: P().ICO.tarea, sesion: P().ICO.camara, reunion: P().ICO.reunion, cobro: P().ICO.euro }[k];
@@ -1379,8 +1380,8 @@
     Object.assign(me.style, { left: mx + 'px', top: my + 'px', transformOrigin: lado ? `0 ${y + h / 2 - my}px` : `${x + h / 2 - mx}px 0` });   // crece desde el +
   }
   function masAbrir(o) {
-    const root = I().root(), SM = I().soloMira; if (!root || root.classList.contains('client')) return false;
-    if (SM && SM.activo()) { SM.avisar(); return false; }
+    const root = I().root(); if (!root || root.classList.contains('client')) return false;
+    if (I().mira) { I().avisoTurno(M_NO); return false; }
     const s = [o.x, o.y, o.lado, I().anchura.barra()].join(); if (B && B.s !== s) masQuita();
     if (B && B.ab) return true;
     if (!B) {
@@ -1426,7 +1427,7 @@
   // Crear algo desde cualquier sitio de la Mesa: lo que hace cada fila del + (y cada «Crear» del buscador). `k`: tarea, sesion, reunion, cobro, gasto, ingreso
   // o traspaso. false: no se ha podido, y se dice (en pausa, ya lo dice ella). Lo que tenga a medias una publicación, una ficha, un diálogo o un editor no se pisa
   function crear(k) {
-    const X = I(), p = P(), SM = X.soloMira; if (SM && SM.activo()) { SM.avisar(); return false; }
+    const X = I(), p = P(); if (X.mira) { X.avisoTurno(M_NO); return false; }
     if (!M_MESA.some(x => x[0] === k)) { const si = !!(X.finanzas && X.finanzas.nuevo(k)); if (!si) X.toast('Un momento: Finanzas aún se está cargando.'); return si; }
     if (enPausa()) return false;
     if (p.CARD || (M.libre && M.libre.abierto && M.libre.abierto()) || (M.diseno && M.diseno.abierto && M.diseno.abierto()) || X.root().querySelector('.detail:not([hidden])')) { X.toast('Cierra antes lo que tienes abierto.'); return false; }

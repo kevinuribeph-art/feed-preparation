@@ -149,13 +149,17 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   acción al día una vez al mes. `tools/comparar-sitio.mjs`: la tabla de cómo sirve un sitio, comparar dos y las huellas de lo
   servido. Hasta el cambio de DNS (con Kevin), `clientes.` sigue apuntando a Pages; Pages sigue publicando el portal siempre.
 
-## El inicio (D-906 a D-918)
+## El inicio (D-906 a D-937)
 - **`portada.js`** (async, detrás de `personal.js`; solo en `index.html`): las cuatro tarjetas de arriba, Hoy, Falta programar, Esperando al
   cliente y Por cobrar. Se engancha con `EXT.portada = { html(R), z(), clic(k, el, e), tras(enInicio), cerrar(), globo }`. `personal.js`
   pinta la fecha y el hueco de las cuatro (`cabeza`), así que nada se mueve al llegar; si no carga, lo dice (`.pt-mal`) y lo demás sale igual.
 - **Las cuentas,** puras y sin pantalla, en `MESA.portada._r`: `faltan(d, dias)`, `porHacer`, `salen`, `esperan`, `porCliente`, `retrasadas`, `deHoy`,
   `deManana`, `de(q)` (Todo, Trabajo, Personal) y `cobros(l, hoy)`. y de la ventana, `lunes(dia)`, `semana(d, lunes)` y `toca(x)`. `d` sale de `MESA.portada.datos()`. Cuentan sobre `R.entero()` de `calcular`: todo lo
   que hay, sin periodo y con las tareas, aunque Avisos enseñe menos (D-908). Ninguna tarjeta filtra Avisos (D-928).
+- **Avisos (D-930 a D-937):** lo dibuja `portada.js`: `EXT.portada.avisos(R)` y `avisosN(R)` (cuántos, con el panel plegado). Sus cuentas, en `_r`: `avisos(d)` →
+  `{ p, h, m, r, s, f }` (se ha pasado, hoy, mañana, más adelante, sin prisa y lo que falta por programar, lo mismo que la tarjeta) y `junta(l)` (las historias de un
+  cliente en varios días, en una fila). Cada grupo, `.pp-grupo[data-cat]`: `pasado`, `hoy`, `man`, `prox`, `calma`; con «Programar», `falta`. Lo elegido y la nube
+  desplegada, en `st.avf` y `st.avn`. `R.items` y `R.cifras` no los usa: son del iPhone (`datos()`, con `avTareas`).
 - **La ventana encima (D-916):** `VENTANAS` de `portada.js`, una entrada por ventana: `{ nombre, de() (su tarjeta), html(R), clic(k, el, e), fotos(R) }`, con la
   cabecera de `venCab(título, porHacer)`. `EXT.portada.venAbrir(k)` y `venCerrar()`; `personal.js` la pinta al final de la página con
   `EXT.portada.ventana(R)`, así que un dato que llega la pone al día en su sitio. Lo suyo (`V`: semana, clientes, «Por hacer») vive solo mientras está

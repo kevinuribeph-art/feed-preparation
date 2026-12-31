@@ -464,7 +464,7 @@
     } finally { relojVuelve(); await sinTareas(); }
   });
 
-  prueba('GF2', 'Una tarea de varios días en la página personal del Mac (D-591): en la Lista, una fila con sus días («11 – 14 nov», «28 nov – 3 dic»), en rojo pasado su último día; en Avisos con «Tareas», en «Hoy y mañana» cada día que dura (su hora solo el primero) y en «Se ha pasado» desde el día siguiente al último; en Semana y Mes, una barra por sus días (D-632; hasta la 5.05, una ficha cada día), recta donde la cortan la semana o el mes; «hoy» es la columna, no la barra', async () => {
+  prueba('GF2', 'Una tarea de varios días en la página personal del Mac (D-591): en la Lista, una fila con sus días («11 – 14 nov», «28 nov – 3 dic»), en rojo pasado su último día; en los avisos del iPhone, en «Hoy» cada día que dura y en «Se ha pasado» desde el día siguiente al último (en los del Mac, no salen: D-930); en Semana y Mes, una barra por sus días (D-632; hasta la 5.05, una ficha cada día), recta donde la cortan la semana o el mes; «hoy» es la columna, no la barra', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-11-13T10:00:00+01:00');
     try {
       await paginaAbierta();
@@ -483,11 +483,11 @@
       igual(qa('.pp-tk').filter(e => e.dataset.tid === a.id).length, 1, 'una sola fila en la Lista');
       ok(fila(e.id) && !fila(e.id).querySelector('.pp-tf br') && !/09:00/.test(fecha(e.id)), 'en la Lista, sus días sin su hora (dos líneas como mucho): ' + fecha(e.id));
       // Avisos
-      ok(ppLineas('hoy').includes(a.id) && !ppLineas('pasado').includes(a.id), 'en «Hoy y mañana» un día de en medio: ' + json({ hoy: ppLineas('hoy'), pasado: ppLineas('pasado') }));
-      ok(ppLineas('pasado').includes(c.id), 'pasado su último día, no está en «Se ha pasado»');
-      const lin = q(`.pp-grupo[data-cat="hoy"] .pp-av[data-tid="${a.id}"]`); ok(lin && !/09:30/.test(lin.textContent), 'un día que no es el primero, con su hora: ' + (lin && lin.textContent));
-      relojEn('2026-11-14T10:00:00+01:00'); await M.personal.render(); ok(ppLineas('hoy').includes(a.id), 'su último día, fuera de «Hoy y mañana»');
-      relojEn('2026-11-15T10:00:00+01:00'); await M.personal.render(); ok(ppLineas('pasado').includes(a.id) && !ppLineas('hoy').includes(a.id), 'el día siguiente al último, fuera de «Se ha pasado»');
+      const avs = async c => (await M.personal.datos({ avTareas: true })).items.filter(x => x.k && x.cat === c).map(x => x.k.id);   // al día a propósito (D-930): en el Mac, las tareas no van en Avisos; el iPhone las lee de aquí
+      ok((await avs('hoy')).includes(a.id) && !(await avs('pasado')).includes(a.id) && !q(`.pp-avisos [data-tid="${a.id}"]`), 'un día de en medio');
+      ok((await avs('pasado')).includes(c.id), 'pasado su último día, no está en «Se ha pasado»');
+      relojEn('2026-11-14T10:00:00+01:00'); ok((await avs('hoy')).includes(a.id), 'su último día, fuera de «Hoy»');
+      relojEn('2026-11-15T10:00:00+01:00'); ok((await avs('pasado')).includes(a.id) && !(await avs('hoy')).includes(a.id), 'el día siguiente al último, fuera de «Se ha pasado»');
       relojEn('2026-11-13T10:00:00+01:00');
       // Semana: one bar over its days (D-632, al día a propósito: hasta la 5.05, una ficha cada día)
       await M.personal.set({ vista: 'semana', tsem: 0 }); await M.personal.render(); await espera(60);
@@ -552,7 +552,7 @@
       M.personal._p.cerrarCard(true); await espera(60);
       await M.personal.hecha(t.id, true); await M.personal.render();
       relojEn('2026-11-13T10:00:00+01:00'); await M.personal.render();
-      ok(!ppLineas('hoy').includes(t.id) && !ppLineas('pasado').includes(t.id), 'hecha, sigue en Avisos algún día');
+      ok(!(await M.personal.datos({ avTareas: true })).items.some(x => x.k && x.k.id === t.id && x.cat !== 'hechas' && !x.hecha), 'hecha, sigue en los avisos algún día');
     } finally { try { M.personal._p.cerrarCard(true); } catch (e) { /* */ } paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
@@ -688,8 +688,7 @@
       const b = await M.personal.tarea({ txt: 'Pasada GF7', fecha: '2026-11-20' }); await M.personal.editar(b.id, 'fin', '2026-11-25');
       await M.personal.set({ vista: 'lista', modo: 'semana', desp: 0, plg: { ...M.personal.estado().plg, tareas: false, clientes: false, avisos: false }, avTareas: true, ttodas: true, alcance: 'sem' }); await M.personal.render(); await espera(60);
       ok(q(`.pp-tk[data-tid="${a.id}"]`), 'con «Todas», la que empezó antes del alcance y sigue no está');
-      const cu = q(`.pp-grupo[data-cat="pasado"] .pp-av[data-tid="${b.id}"] .pp-cu`);
-      igual(cu && cu.textContent.replace(/\s+/g, ' ').trim(), '20 – 25 nov', 'en «Se ha pasado», sus días');
+      igual((await M.personal.datos({ avTareas: true })).items.filter(x => x.k && x.k.id === b.id).map(x => x.cat), ['pasado'], 'en los avisos del iPhone, «Se ha pasado»');   // al día a propósito (D-930): en el Mac, las tareas no van en Avisos
       igual(qa(`.tj[data-c="${CLIENTE}"] .tj-x:is(.ok,.falta)`).length, 0, 'su tarjeta cuenta una tarea como publicación');   // al día a propósito (D-768): las tareas no van en la tarjeta
       const ahora = new W.Date().toISOString(), z = { id: 'tkgf7viejo', tipo: 'tarea', txt: 'Viejo GF7', fecha: '2026-12-10', fin: { fecha: '2026-12-08' }, creada: ahora, at: ahora };
       await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(z, z.id)); M.personal._test.olvidar();
@@ -1186,7 +1185,7 @@
     try {
       await A.ponerAvisos(filas); await M.nube._releerAvisos();
       M._in.NUBE.activa = true; await M.personal.abrir(); await espera(200);
-      const g = q('.pp-grupo[data-cat="nube"]'), t = g ? g.textContent : '';
+      const g = await ppNube(), t = g ? g.textContent : '';
       ok(t.includes('No se borraron los vídeos viejos de los reels') && t.includes('el almacén no los borró · 12 sin borrar · se intenta otra vez mañana a las 04:00'), 'el almacén: ' + t.slice(0, 300));
       ok(t.includes('no pude leer qué borrar · se intenta otra vez mañana a las 04:00'), 'la lista');
     } finally { await nbLimpiar(); if (M.personal) M.personal.cerrar(); }

@@ -750,8 +750,8 @@
       const pc = CB().porCobrar(CLIENTE, '2026-12-02'); igual(pc.map(x => [x.id, x.nombre, x.estado]), [['jc4-p', 'Sesión de vídeo JC4', 'retrasada'], ['jc4-nov', 'Noviembre', 'retrasada']], 'lo que se marca cobrado en el iPhone');
       await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false }, avTareas: false }); await M.personal.render();
       const av = await hasta(() => q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-p"]'), 3000, 'su línea en «Se ha pasado»');
-      ok(/^Factura de Sesión de vídeo JC4 · /.test(av.querySelector('.pp-nm b').textContent), 'su concepto, tal como se escribió: ' + av.querySelector('.pp-nm b').textContent);
-      const mv = q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-nov"] .pp-nm b'); ok(mv && /^Factura de noviembre · /.test(mv.textContent), 'el mes: ' + (mv && mv.textContent));
+      igual(av.querySelector('.pp-nm').textContent, 'Factura de Sesión de vídeo JC4', 'su concepto, tal como se escribió');
+      const mv = q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="cobro"][data-id="jc4-nov"] .pp-nm'); ok(mv && mv.textContent === 'Factura de noviembre', 'el mes: ' + (mv && mv.textContent));
       igual(CB().nombreFrase(CB().get('jc4-p')), 'Sesión de vídeo JC4', 'el núcleo');
     } finally { await jcFin(); }
   });
@@ -1652,27 +1652,27 @@
       await CB().acuGuardar(CLIENTE, JE_SEM, true); igual(jeRen(), '2027-05-31', 'su fecha');
       relojEn('2027-04-30T10:00:00+02:00'); await paginaAbierta(); await M.personal.render();
       await hasta(() => M.personal._p.st.on && q('.pp-grupo'), 3000, 'la página sin pintar'); await espera(40);
-      ok(!ppGrupo('acuerdos'), 'a 31 días ya sale');
+      ok(!ppGrupo('calma'), 'a 31 días ya sale');
       relojEn('2027-05-01T10:00:00+02:00'); await M.personal.render(); await espera(40);
-      const g = await hasta(() => ppGrupo('acuerdos'), 3000, 'a 30 días, el grupo «Acuerdos»');
-      ok(/Renegociar el acuerdo/.test(g.textContent) && /en 30 días · se cumple su semestre 31 may · 2\.?700 € \+ 567 € IVA el siguiente/.test(g.textContent), 'lo que dice: ' + g.textContent);
-      const b = () => q('.pp-grupo[data-cat="acuerdos"] [data-acu]');
+      const g = await hasta(() => ppGrupo('calma'), 3000, 'a 30 días, el grupo «Sin prisa»');
+      ok(/Renegociar el acuerdo/.test(g.textContent) && /en 30 días, se cumple su semestre 31 may, 2\.?700 € \+ 567 € IVA el siguiente/.test(g.textContent), 'lo que dice: ' + g.textContent);
+      const b = () => q('.pp-grupo[data-cat="calma"] [data-acu]');
       // clic derecho: «Hecho»
       const ae = () => W.document.activeElement, enFila = () => !!(ae() && ae().closest && ae().closest('.pp-av'));
       if (ae() && ae().blur) ae().blur();
       clicDerecho(b()); let m = await hasta(() => q('.pp-menu'), 2000, 'su clic derecho');
       igual([...m.querySelectorAll('button')].map(x => x.textContent.trim()), ['Hecho'], 'su menú'); m.querySelector('[data-a="hecho"]').click();
       await hasta(() => jeRen() === '2027-11-30', 3000, '«Hecho» no la pasó al 30 nov');
-      await hasta(() => !ppGrupo('acuerdos'), 3000, 'la fila sigue');
+      await hasta(() => !ppGrupo('calma'), 3000, 'la fila sigue');
       ok(!enFila(), 'con el ratón, el foco a una fila');   // only with the keyboard (segunda ronda)
       ok(/Renegociado · Acuerdo de .* · ahora el 30 nov/.test(qa('.toasts .toast').map(t => t.textContent).join(' | ')), 'su aviso no dice la fecha nueva');
-      tecla('z', { meta: true, code: 'KeyZ' }); await hasta(() => jeRen() === '2027-05-31' && ppGrupo('acuerdos'), 3000, '⌘Z no la devolvió');
-      tecla('z', { meta: true, shift: true, code: 'KeyZ' }); await hasta(() => jeRen() === '2027-11-30' && !ppGrupo('acuerdos'), 3000, '⇧⌘Z no la rehizo');
-      tecla('z', { meta: true, code: 'KeyZ' }); await hasta(() => jeRen() === '2027-05-31' && ppGrupo('acuerdos'), 3000, '⌘Z otra vez');
+      tecla('z', { meta: true, code: 'KeyZ' }); await hasta(() => jeRen() === '2027-05-31' && ppGrupo('calma'), 3000, '⌘Z no la devolvió');
+      tecla('z', { meta: true, shift: true, code: 'KeyZ' }); await hasta(() => jeRen() === '2027-11-30' && !ppGrupo('calma'), 3000, '⇧⌘Z no la rehizo');
+      tecla('z', { meta: true, code: 'KeyZ' }); await hasta(() => jeRen() === '2027-05-31' && ppGrupo('calma'), 3000, '⌘Z otra vez');
       // ⇧F10 con el foco en la fila
       b().focus(); tecla('F10', { shift: true, en: b() }); m = await hasta(() => q('.pp-menu'), 2000, '⇧F10');
       m.querySelector('[data-a="hecho"]').click(); await hasta(() => jeRen() === '2027-11-30', 3000, '«Hecho» desde el teclado');
-      await hasta(() => !ppGrupo('acuerdos'), 3000, 'la fila sigue (teclado)');
+      await hasta(() => !ppGrupo('calma'), 3000, 'la fila sigue (teclado)');
       { const f0 = q('.pp-grupo .pp-av'); ok(f0 ? ae() === f0 : ae() === W.document.body, 'con el teclado, el foco perdido: ' + (ae() && ae().className)); }
       await M.personal.deshacer(); await hasta(() => jeRen() === '2027-05-31' && b(), 3000, '⌘Z otra vez');
       // en pausa, nada que ofrecer (revisión)
@@ -1688,7 +1688,7 @@
       // el último periodo de uno que no se renueva: «Hecho» la quita
       await CB().acuCambiar(CLIENTE, CB().acuerdos(CLIENTE)[0].id, { meses: 12, renueva: false }); igual(jeRen(), '2027-05-31', 'el que acaba');
       await M.personal.render(); await espera(40);
-      ok(/se cumple su semestre 31 may · no se renueva/.test(ppGrupo('acuerdos').textContent), 'el que acaba: ' + ppGrupo('acuerdos').textContent);
+      ok(/se cumple su semestre 31 may, no se renueva/.test(ppGrupo('calma').textContent), 'el que acaba: ' + ppGrupo('calma').textContent);
       ok(await M.personal._p.acuHecho(CLIENTE, CB().acuerdos(CLIENTE)[0].id), '«Hecho»'); await hasta(() => jeRen() === '', 3000, 'sin siguiente, no quedó vacía');
     } finally { paginaCerrada(); M._in.closeDetail(); await jeFin(); }
   });

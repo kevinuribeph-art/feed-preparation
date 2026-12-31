@@ -396,7 +396,7 @@
       const l = await hasta(() => q(`.pp-bw[data-c="${CLIENTE}"] .cmp-bl[data-cmp="${id}"]`), 3000, 'su línea bajo el bloque').catch(e => { throw new Error(e.message + ' · ' + json([qa('.pp-bw').map(b => b.dataset.c), M.personal._p.st.cvista, M.campanasUI.bloqueHTML(CLIENTE).length, !!q('.pp-ep'), qa('.pp-plg').map(x => x.dataset.panel + (x.classList.contains('fold') ? ':fold' : ''))])); });
       ok(/Campaña de prueba/.test(cnTxt(l)) && /faltan 17 días/.test(cnTxt(l)), 'su línea: ' + cnTxt(l));
       ok(ppLineas('pasado').includes('campana'), 'un entregable pasado no está en «Se ha pasado»: ' + json(ppLineas('pasado')));
-      ok(ppLineas('espera').includes('campana'), 'el que espera aprobación no está en «Esperando al cliente»: ' + json(ppLineas('espera')));
+      ok(!ppGrupo('espera') && ptN('esp') !== '0', 'el que espera aprobación no está en su tarjeta: ' + ptN('esp'));   // al día a propósito (D-930)
       l.click(); await hasta(() => q(`.pp-ep.cmp[data-cmp="${id}"]`), 3000, 'la línea no la abre');
     } finally { await cnFin(); }
   });
@@ -811,7 +811,7 @@
       ppTecla('Escape'); await espera(250); M._in.closeDetail();
     } finally { if (q('.mx-calpop')) { ppTecla('Escape'); await espera(250); } paginaCerrada(); await sinTareas(); }
   });
-  prueba('HR2', 'La hora de una tarea se ve y ordena (D-384): en la Lista, Semana, Avisos (con «Tareas») y el iPhone, ordenada dentro de su día; arrastrarla a otro día la conserva; su marca de hoy no cambia con la hora (D-300); el cliente no la ve; un archivo con una hora que no es una hora no se importa', async () => {
+  prueba('HR2', 'La hora de una tarea se ve y ordena (D-384): en la Lista, Semana y el iPhone, ordenada dentro de su día; arrastrarla a otro día la conserva; su marca de hoy no cambia con la hora (D-300); el cliente no la ve; un archivo con una hora que no es una hora no se importa', async () => {
     await tablero([pub(1)]); await sinTareas(); relojEn('2026-10-05T12:00:00+02:00');
     try {
       await paginaAbierta(); await ppClic('.pp-tabs [data-p="tareas"]');
@@ -825,9 +825,7 @@
       await ppClic('[data-pp="tvista"][data-v="semana"]');
       ok(q(`.pp-fi[data-tid="${t2.id}"] em`) && q(`.pp-fi[data-tid="${t2.id}"] em`).textContent === '09:00', 'Semana no enseña la hora');
       await ppClic('[data-pp="tvista"][data-v="lista"]');
-      const sw = q('[data-pp="avtareas"]'); if (!sw.checked) { sw.click(); await espera(40); await M.personal.render(); }
-      ok(/09:00/.test(q(`.pp-av[data-tid="${t2.id}"] .pp-cu`).textContent), 'Avisos no enseña la hora');
-      igual(qa('.pp-av[data-tid]').map(e => e.dataset.tid).filter(x => [t1.id, t2.id].includes(x)), [t2.id, t1.id], 'Avisos no ordena por la hora');
+      igual((await M.personal.datos({ avTareas: true })).items.filter(x => x.k && [t1.id, t2.id].includes(x.k.id)).map(x => x.k.id), [t2.id, t1.id], 'los avisos del iPhone no van por la hora');   // al día a propósito (D-930): en el Mac, las tareas no van en Avisos
       const L = await M.personal.lista();
       igual([t2.id, t1.id, t3.id].map(id => L.find(x => x.id === id).hora), ['09:00', '18:00', ''], 'el iPhone no recibe la hora');
       ok(L.findIndex(x => x.id === t2.id) < L.findIndex(x => x.id === t1.id), 'el iPhone no ordena por la hora');
@@ -836,7 +834,7 @@
       // importar: una hora que no es una hora
       const bad = { format: 'mesa-feed', v: V_ARCHIVO, app: M.version, clients: [], boards: [], files: {}, tareas: [{ id: 'tkhr2x', tipo: 'tarea', txt: 'x', fecha: '2026-10-05', hora: 'mañana' }] };
       const im = await M.importData(bad, { confirm: false }); ok(im && im.error && /dañado/.test(im.error), 'una hora que no es una hora se importa: ' + json(im));
-    } finally { if (q('[data-pp="avtareas"]') && q('[data-pp="avtareas"]').checked) q('[data-pp="avtareas"]').click(); relojVuelve(); paginaCerrada(); await sinTareas(); }
+    } finally { relojVuelve(); paginaCerrada(); await sinTareas(); }
   });
 
   // ---------- Notas «Hechas» y eliminar con «Deshacer» (D-385) ----------
@@ -1048,13 +1046,13 @@
       await paginaAbierta();
       const c = ppCifras(); igual([c.pasado, c.hoy, c.man], [2, 2, 1], 'las cifras');   // «Hoy» y «Mañana» aparte desde D-212
       igual(ppLineas('pasado'), ['r1', 'r2'], 'Se ha pasado');
-      igual(ppLineas('hoy'), ['r4', 'r6', 'r5'], 'Hoy y mañana');
+      igual([ppLineas('hoy'), ppLineas('man')], [['r4', 'r6'], ['r5']], 'Hoy y Mañana');   // al día a propósito (D-930)
       const av = id => q(`.pp-av[data-slot="${id}"]`), cs = e => W.getComputedStyle(e), tok = k => cs(q('#mesa')).getPropertyValue(k).trim();
       const rgb = c => { const d = D.createElement('i'); d.style.color = c; q('#mesa').append(d); const v = cs(d).color; d.remove(); return v; };
       // Hoy y mañana: franja y hora en color en las que faltan (r6 en revisión, r5 reel), no en la Programada (r4)
       for (const id of ['r6', 'r5']) {
         ok(av(id).classList.contains('sinprog') && /inset/.test(cs(av(id)).boxShadow), `${id}: sin franja`);
-        igual(cs(av(id).querySelector('.pp-cu')).color, rgb(tok('--chg')), `${id}: la hora no va en color`);
+        igual(cs(av(id).querySelector('.pp-est')).color, rgb(tok('--chg')), `${id}: la hora no va en color`);
       }
       ok(!av('r4').classList.contains('sinprog') && cs(av('r4')).boxShadow === 'none', 'la Programada lleva marca');
       // Se ha pasado: fila tintada y estado en rojo (r1 sin foto, r2 reel «publicar a mano»)
@@ -1063,9 +1061,9 @@
         igual(cs(av(id)).backgroundColor, rgb(tok('--red-soft')), `${id}: la fila no va tintada`);
         igual(cs(av(id).querySelector('.pp-est')).color, rgb(tok('--red')), `${id}: el estado no va en rojo`);
       }
-      ok(/publicar a mano/.test(av('r2').textContent), 'el reel pasado ya no dice «publicar a mano»');
-      // en Esperando al cliente y Falta programar, nada
-      ok(!q('.pp-grupo[data-cat="espera"] .sinprog, .pp-grupo[data-cat="falta"] .sinprog'), 'la marca sale en otro grupo');
+      ok(/se publica a mano/.test(av('r2').textContent), 'el reel pasado ya no dice «se publica a mano»');
+      // en Más adelante, nada
+      ok(!q('.pp-grupo[data-cat="prox"] .sinprog'), 'la marca sale en otro grupo');
     } finally { paginaCerrada(); relojVuelve(); }
   });
 
@@ -1100,7 +1098,7 @@
       // la página personal
       relojEn('2026-11-01T10:00:00+01:00');
       await paginaAbierta();
-      ok(/Por programar/.test(q('.pp-av[data-slot="r1"]').textContent) && /En revisión/.test(q('.pp-av[data-slot="r2"]').textContent), 'los avisos no dicen los nombres nuevos');
+      ok(/sin programar/.test(q('.pp-av[data-slot="r1"]').textContent) && ptN('esp') === '1', 'los avisos no dicen qué falta');   // al día a propósito (D-930): cada aviso, con palabras; lo que espera al cliente, en su tarjeta
       paginaCerrada();
       // las vencidas
       relojEn('2026-11-10T10:00:00+01:00'); await M._test.vencRevisar(false); M.calendario.render();

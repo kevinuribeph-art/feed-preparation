@@ -1,12 +1,12 @@
-// portada.js · 1.1 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, y la ventana que abre
-// «Falta programar» (encargo «Inicio de la Mesa», D-906 a D-918). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
+// portada.js · 1.3 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
+// y Avisos (encargo «Inicio de la Mesa», D-906 a D-937). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
 // desde el primer dibujo y aquí se pinta lo de dentro. Si no llega, el resto de la página sale igual (vigia.js, personal.js `cabeza`).
 //
 // Qué es un aviso, qué falta y de quién es algo lo dice personal.js (`cosas`, `estadoPub`, `ve`) y, los cobros, el núcleo: aquí se agrupa y
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.2', M = window.MESA, D = document;
+  const VERSION = '1.3', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
@@ -22,6 +22,7 @@
     for (const s of d.hs) if (s.dia && en(s.dia) && d.ve([s.client])) { const k = s.client + '|' + s.dia, g = m.get(k) || { tipo: 'historias', clientes: [s.client], B: s.B, dia: s.dia, n: 0, sin: 0, vac: 0 }; g.n++; if (!s.prog) { g.sin++; if (s.vac) g.vac++; } m.set(k, g); }
     return [...m.values()];
   };
+  const pideCambios = (d, x) => x.tipo === 'post' && x.cat !== 'pasado' && (x.e === 'noaprobado' || (x.e === 'aprobar' && d.pide(x)));
   const cuentas = {
     // lo que sale de hoy a `dias` - 1 días más y aún no está programado. Una «En revisión» no: espera al cliente. Un día de historias de un
     // cliente es una sola cosa, si le falta alguna
@@ -50,7 +51,37 @@
     // todo lo «En revisión» que no ha pasado, menos lo que el cliente ya contestó en su web; y los entregables de campaña por aprobar
     esperan: d => d.items.filter(x => (x.tipo === 'post' && x.e === 'aprobar' && x.cat !== 'pasado' && !d.contestado(x)) || (x.tipo === 'centrega' && x.cat === 'espera')),
     // a las que el cliente pide cambios: en «No aprobado», o recién pedidos en su web y la Mesa aún la tiene «En revisión» (D-926)
-    piden: d => d.items.filter(x => x.tipo === 'post' && x.cat !== 'pasado' && (x.e === 'noaprobado' || (x.e === 'aprobar' && d.pide(x)))),
+    piden: d => d.items.filter(x => pideCambios(d, x)),
+    // ---- inicio-mesa · lote 5 ----
+    // Avisos (D-930 a D-934): cada cosa en un solo grupo. p, se ha pasado; h, hoy, con lo que ha dicho un cliente delante; m, mañana; r, más
+    // adelante (hasta seis días más: lo que falta por programar, sesiones, reuniones y campañas); s, sin prisa, que no cuenta. f: todo lo que
+    // falta por programar, lo mismo que la tarjeta. Las tareas, no; lo que espera al cliente, solo si sale hoy o mañana: lo demás, en su ventana
+    avisos(d) {
+      const fin = d.mas(d.hoy, 6), g = { p: [], h: [], m: [], r: [], s: [] }, dicho = [];
+      for (const x of d.items) {
+        if (x.hecha || x.tipo === 'tarea') continue;
+        if (x.cat === 'pasado') { g.p.push(x); continue; }
+        if (x.tipo === 'acuerdo') { g.s.push(x); continue; }
+        if (x.tipo === 'cobro' || x.tipo === 'entrega' || x.tipo === 'sentrega' || (x.tipo === 'centrega' && x.cat === 'espera')) continue;   // lo que vence y aún no ha vencido, en su tarjeta o en su sitio
+        if (x.tipo === 'post' && (pideCambios(d, x) || d.contestado(x))) { dicho.push(x); continue; }
+        if (x.dia <= d.hoy) g.h.push(x); else if (x.dia === d.man) g.m.push(x);
+        else if (x.dia <= fin && !(x.tipo === 'post' && (x.e === 'programado' || x.e === 'aprobar'))) g.r.push(x);
+      }
+      for (const x of historias(d, dia => dia === d.hoy || dia === d.man)) if (!x.sin) g[x.dia === d.hoy ? 'h' : 'm'].push(x);   // las ya programadas del todo: `cosas` solo da los días en que falta alguna
+      g.h.unshift(...dicho); if (d.informe) g.s.push(d.informe);
+      return { ...g, f: cuentas.faltan(d, 7) };
+    },
+    // las historias de un cliente en varios días, en una fila, donde va su primer día: { dia, a (el último), dias, n, sin }
+    junta(l) {
+      const m = new Map(), o = [];
+      for (const x of l) {
+        if (x.tipo !== 'historias') { o.push(x); continue; }
+        const c = x.clientes[0], y = m.get(c); if (!y) { m.set(c, { ...x, a: x.dia, dias: 1 }); o.push(m.get(c)); continue; }
+        y.dias++; y.n += x.n; y.sin += x.sin; if (x.dia > y.a) y.a = x.dia;
+      }
+      return o;
+    },
+    // ---- /inicio-mesa · lote 5 ----
     // cada cliente una vez, con los días de lo que más lleva esperando (null, aún no la tiene): el que más, primero
     porCliente(d, l) {
       const m = new Map();
@@ -80,7 +111,7 @@
     const hechas = p.vivos().filter(k => (k.tipo === 'tarea' || k.tipo === 'sesion') && k.hecha && k.fecha && k.fecha <= hoy && p.ultDia(k) >= hoy && (k.fecha === hoy || X.localDay(k.hecha) === hoy) && p.ve(p.clis(k), 'tarea')).map(k => ({ tipo: k.tipo, k, dia: k.fecha, hora: k.hora || '', hecha: true, pers: p.esPersonal(k), txt: k.txt }));
     if (KC && KC.listo()) for (const c of KC.vivas()) if (p.cliOk(c.cliente) && p.ve([c.cliente], 'campana')) for (const e of c.entregables || []) if ((e.estado === 'hecho' || e.estado === 'aprobado') && KC.fecha(c, e) === hoy) hechas.push({ tipo: 'centrega', c, e, dia: hoy, hora: '', hecha: true, pers: false, txt: e.nombre || 'Entregable' });
     d = {
-      hoy, man: R.man, items: R.entero().map(cosa).sort((a, b) => a.ts - b.ts), pubs: R.pubs, hs: R.hs, hechas, mas: p.addD, ve: ids => p.ve(ids, 'pub'),
+      hoy, man: R.man, items: R.entero().map(cosa).sort((a, b) => a.ts - b.ts), pubs: R.pubs, hs: R.hs, hechas, informe: R.items.find(x => x.tipo === 'informe') || null, mas: p.addD, ve: ids => p.ve(ids, 'pub'),
       contestado: x => !!(M.web && M.web.contestado && x.clientes.some(c => M.web.contestado(c, x.s.id))),
       pide: x => !!(M.web && M.web.pide && x.clientes.some(c => M.web.pide(c, x.s.id))),   // en una colaboración, cualquiera de los dos
       tiene: x => (x.tipo === 'post' ? X.espera.tiene(x.clientes, x.s.id, x.copias) || VUELVE.get(idEsp(x)) || null : null),   // desde cuándo la tiene el cliente por aprobar; null, aún no la tiene (D-923)
@@ -406,7 +437,7 @@
   const enPag = sel => P().page && P().page.querySelector(sel);
   function verRetrasadas() {                   // la Lista, en «Se ha pasado»; si solo son entregables de campaña, que ahí no salen, los de Avisos
     const p = P(), l = cuentas.retrasadas(datos(p.calcular(p.D))).filter(cuentas.de(p.st.hq));
-    if (l.some(x => x.k)) { p.desplegar('tareas'); p.st.vista = 'lista'; p.st.tcli = p.st.hq === 'pers' ? p.PERS : null; } else p.desplegar('avisos');
+    if (l.some(x => x.k)) { p.desplegar('tareas'); p.st.vista = 'lista'; p.st.tcli = p.st.hq === 'pers' ? p.PERS : null; } else { p.desplegar('avisos'); p.st.avf = ''; }
     p.pintar(); p.irA(enPag(l.some(x => x.k) ? '.pp-tareas [data-tg="pasado"]' : '.pp-grupo[data-cat="pasado"]'));
   }
   // Al cobrar una, la siguiente ocupa su sitio: un doble clic, o la tecla Intro sin soltar, no la cobran; si era la última, tampoco abre
@@ -421,6 +452,8 @@
     else if (k === 'pt-cob') { if (I().finanzas && !seguida(e)) I().finanzas.ir('ingresos'); }
     else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); }
     else if (k === 'pt-retr') verRetrasadas();
+    else if (k === 'pt-avf') { p.st.avf = p.st.avf === el.dataset.v ? '' : el.dataset.v; p.pintar(); }
+    else if (k === 'pt-avn') { p.st.avn = !p.st.avn; p.pintar(); }
     else if (k === 'pt-vcer') venCerrar(true);
     else if (V && VENTANAS[V.k].clic) VENTANAS[V.k].clic(k, el, e);
     else if (k === 'pt-hoy') {
@@ -430,6 +463,40 @@
   }
 
   const CSS = `
+/* Avisos (D-930): la nube, los cuatro botones y las filas */
+#mesa .pp-avisos{background:var(--panel);border-radius:var(--r-lg);padding:10px 18px 14px}
+#mesa .pp-avisos .pp-phr{margin:0 -8px}
+#mesa .pt-av4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:420px;margin:8px -6px 11px}
+#mesa .pt-av4 button{display:grid;justify-items:center;min-width:0;margin:0;padding:7px 0 6px;border:0;border-radius:12px;background:var(--bg-2);font:inherit;font-size:12.5px;line-height:1.15;color:var(--mute);white-space:nowrap;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
+#mesa .pt-av4 b{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}#mesa .pt-av4 .red{color:var(--red)}
+#mesa .pt-av4 button:hover,#mesa .pt-av4 [aria-pressed="true"]{background:var(--bg-3)}#mesa .pt-av4 button:active{transform:scale(.97)}
+#mesa .pt-av4 [aria-pressed="true"]{box-shadow:inset 0 0 0 1.6px var(--acc-ink);color:var(--ink)}#mesa .pt-av4 [aria-pressed="true"] span{font-weight:600}
+#mesa :is(.pt-av4 button,.pt-avl):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#mesa .pp-avisos .pp-gt{margin:0 0 3px;padding:0;font-size:13.5px;letter-spacing:-.01em}
+#mesa .pp-grupo + .pp-grupo{margin-top:12px}#mesa .pp-avisos .pp-lista{gap:0}#mesa .pp-avisos .pp-orden{margin:0;padding:8px 0}
+#mesa .pt-ran{margin:6px 0 3px;font-size:13px;color:var(--mute)}
+#mesa .pp-avisos .pp-mas{margin:3px 0 0 32px}
+#mesa .pp-av{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:0;padding:5px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:14.5px;line-height:1.35;color:var(--ink);text-align:left;cursor:pointer}
+#mesa .pp-av:first-child,#mesa .pp-av.sinprog,#mesa .pp-av.sinprog + .pp-av{border-top-color:transparent}
+#mesa .pp-av.pp-avinf{cursor:default}
+#mesa .pp-av:not(.pp-avinf,.nubeav)::before{content:'';position:absolute;z-index:0;inset:0 -8px;border-radius:9px;transition:background var(--d1) var(--ease)}#mesa .pp-av:not(.sinprog):hover::before{background:var(--bg-2)}#mesa .pp-av>*{position:relative}
+#mesa .pp-av.sinprog{width:calc(100% + 16px);margin:3px -8px;padding:5px 8px 5px 11px;border-radius:9px;box-shadow:inset 3px 0 0 var(--m)}#mesa .pp-av.sinprog::before{inset:0}
+#mesa .pp-av:is(.pp-avhoy,.pp-avman){--m:var(--chg)}#mesa .pp-av.pp-avpas{--m:var(--red);background:var(--red-soft)}#mesa .pp-av.pp-avhoy{background:var(--chg-soft)}
+#mesa .pp-av.sinprog:hover{box-shadow:inset 3px 0 0 var(--m),inset 0 0 0 1px var(--m)}
+#mesa .pp-afoto{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:40px;border-radius:6px;overflow:hidden;background:var(--bg-2);color:var(--ink-2)}#mesa .pp-afoto.vacia{background:none}
+#mesa .pp-afoto img{width:100%;height:100%;object-fit:cover;display:block}#mesa .pp-afoto svg{width:17px;height:17px}
+#mesa .pp-avx{flex:1;min-width:0;outline:none}
+#mesa .pp-av .pp-nm,#mesa .pp-av .pp-est{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mesa .pp-av .pp-nm{font-weight:400}#mesa .pp-av .pp-est{font-size:13px;color:var(--mute)}#mesa .pp-av .pp-est.ok{color:var(--ok)}#mesa .pp-av.sinprog .pp-est{color:var(--m)}#mesa .pp-av.largo .pp-est{white-space:normal}
+#mesa .pp-av .pp-avs{flex:none}#mesa .pp-av .pp-ava{width:24px;height:24px}#mesa .pp-av .pp-ava:only-child{box-shadow:none}#mesa .pp-av.sinprog .pp-ava:not(.kit){background:var(--line)}
+#mesa .pp-av.ses .pp-avx::after{content:'';position:absolute;inset:-6px -42px -6px -50px}#mesa .pp-av.ses:has(.pp-avx:focus-visible){outline:2px solid var(--focus);outline-offset:2px;border-radius:9px}
+#mesa .pp-repro{z-index:1;flex:none;min-height:30px;padding:0 11px;font-size:12.5px}
+#mesa .pp-in.solo-rail .pp-grupos{columns:380px 4;column-gap:44px;padding:0 8px;margin:0 -8px}#mesa .pp-in.solo-rail .pp-grupo{break-inside:avoid;margin:0 0 18px}
+#mesa .pt-avn{margin:4px 0 0}
+#mesa .pt-avl{display:flex;align-items:center;gap:8px;width:calc(100% + 16px);min-height:38px;margin:0 -8px;padding:6px 8px;border:0;border-radius:9px;background:var(--chg-soft);font:inherit;font-size:13.5px;color:var(--chg);text-align:left;cursor:pointer}
+#mesa .pt-avl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mesa .pt-avl em{flex:none;font-style:normal;white-space:nowrap}#mesa .pt-avl svg{flex:none;width:16px;height:16px}#mesa .pt-avl svg:last-child{margin-left:auto;rotate:90deg;transition:rotate var(--d1) var(--ease)}#mesa .pt-avl[aria-expanded="true"] svg:last-child{rotate:270deg}
+#mesa .pt-avl:hover{box-shadow:inset 0 0 0 1px var(--chg)}
+#mesa .pt-avn .pp-gt{display:none}#mesa .pt-avn .pp-lista{gap:4px;margin:6px -8px 0}#mesa .pt-avn .nubeav{border:0;border-radius:9px;padding:5px 8px}
 #mesa .pt-t{position:relative;display:flex;flex-direction:column;padding:15px 18px 14px;container-type:inline-size;transition:box-shadow var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-t.abre{cursor:pointer}
 #mesa .pt-t.abre:hover{box-shadow:0 0 0 2px var(--line-strong)}
@@ -539,11 +606,69 @@
 @media (prefers-reduced-motion:reduce){#mesa .pt-t,#mesa .pt-sel svg{transition:none}#mesa .pt-t.abre:active:not(:has(.pt-o:active)),#mesa :is(button.pt-pil,.pt-sel,.pt-o):active{transform:none}#mesa .pt-glo,#mesa .pt-glo.arriba{transform:none;transition:opacity .12s linear}#mesa .pt-glo .rcol>div{transition:none!important}}
 `;
 
+  // ---- inicio-mesa · lote 5 ----
+  // ---------- Avisos (D-930 a D-936) ----------
+  const May = t => t.charAt(0).toUpperCase() + t.slice(1), elMes = dia => `${DIA3[P().dow(dia)]} ${P().corto(dia)}`;
+  const HUECO = { p: 'Nada se ha pasado.', h: 'Nada para hoy.', m: 'Nada para mañana.', f: 'Todo programado.' }, TOPE = 8;
+  const BOTON = [['p', 'Se ha pasado'], ['h', 'Hoy'], ['m', 'Mañana'], ['f', 'Programar']], GRUPO = [['p', 'pasado', 'Se ha pasado'], ['h', 'hoy', 'Hoy'], ['m', 'man', 'Mañana'], ['r', 'prox', 'Más adelante'], ['s', 'calma', 'Sin prisa']];
+  // lo que se ve de una fila: { ico o foto, t (título), s (debajo), ok (en verde), m (su marca: pasado, hoy o man), voz }
+  function deAviso(x, d) {
+    const p = P(), X = I(), antes = x.cat === 'pasado', lejos = x.dia > d.man, hoyMan = !antes && !lejos, tarde = n => `${pl(n, 'día', 'días')} tarde`;
+    const era = antes ? (x.dia === d.hoy ? 'era hoy' : `era el ${elDia(x.dia)}`) : lejos ? elDia(x.dia) : '', con = (...l) => esc(May(l.filter(Boolean).join(', '))), m = p.marcaDe(x);
+    if (x.tipo === 'post') {
+      const w = M.web || {}, dice = w.contestado ? x.clientes.map(c => w.contestado(c, x.s.id)).find(Boolean) : '', pide = !antes && pideCambios(d, x), t = suNombre(x), f = M.files[(x.s.photos || [])[0]], base = { foto: f && f.thumbUrl, ico: p.ICO.foto, t };
+      const sale = lejos ? `sale el ${elDia(x.dia)}` : x.dia === d.man ? `sale mañana${x.hora ? ' a las ' + x.hora : ''}` : `sale hoy${x.hora ? ' a las ' + x.hora : ''}`;
+      if (pide) { const q = w.motivo && x.clientes.map(c => w.motivo(c, x.s.id)).filter(Boolean).sort((a, b) => (a.hora < b.hora ? 1 : -1))[0]; return { ...base, s: q && q.motivo ? `Pide cambios: «${esc(q.motivo.replace(/\s+/g, ' '))}»` : con('pide cambios', sale), m: 'hoy', que: `Pide cambios, ${sale}` }; }
+      if (!antes && dice) return { ...base, s: con(`${dice} en su web`, sale), m };
+      const z = antes && X.zFallo && X.zFallo(x.s, x.B), que = z ? (X.zfTexto ? X.zfTexto(z).replace(/^Zernio: /, '') : 'no se publicó') : x.e === 'programado' ? 'programado' : x.e === 'aprobar' ? 'espera al cliente' : x.e === 'noaprobado' ? 'pide cambios' : x.reel ? `se ${lejos ? 'programa' : 'publica'} a mano` : 'sin programar';
+      return { ...base, s: con(era, hoyMan || (antes && x.dia === d.hoy) ? x.hora : '', que.charAt(0).toLowerCase() + que.slice(1)), ok: hoyMan && x.e === 'programado', m: z && !m ? 'pasado' : m };
+    }
+    if (x.tipo === 'historias') {
+      const t = x.dias > 1 ? `Historias de ${x.dias} días` : pl(x.n, 'historia', 'historias'), falta = !x.sin ? (x.n === 1 ? 'programada' : 'programadas') : x.sin === x.n ? 'sin programar' : `${x.sin} sin programar`;
+      return { ico: p.ICO.historias, t, s: x.dias > 1 ? `Del ${elDia(x.dia)} al ${elDia(x.a)}, ${x.n} en total${x.sin < x.n ? `, ${x.sin} sin programar` : ''}` : con(era, falta), ok: !x.sin, m: x.dias > 1 || !x.sin ? '' : x.dia === d.hoy ? 'hoy' : x.dia === d.man ? 'man' : '' };   // un día suyo sin programar lleva la marca, como una publicación (D-932)
+    }
+    if (x.tipo === 'sesion') { const r = !!(x.k.sesion && x.k.sesion.clase === 'reunion'), h = x.ult && x.ult > d.hoy && x.dia < d.hoy ? `hasta el ${elDia(x.ult)}` : ''; return { ico: r ? p.ICO.reunion : p.ICO.sesion, t: x.k.txt || (r ? 'Reunión' : 'Sesión'), s: con(era, x.hora, h, antes ? '' : r ? 'reunión' : 'sesión'), m }; }
+    if (x.tipo === 'centrega') return { ico: p.ICO.campana, t: x.e.nombre || 'Entregable', s: con(antes ? tarde(p.difD(x.dia, d.hoy)) : era, 'campaña', x.c.nombre), m };
+    if (x.tipo === 'cobro') { const C = I().cob, r = x.r; return { ico: p.ICO.euro, t: r.factura ? 'Factura ' + r.factura : 'Factura de ' + C.nombreFrase(r), s: con(C.impTxt(r).replace(/^\d{4}(?!\d)/, t => t[0] + '.' + t.slice(1)), tarde(x.dias)), m }; }
+    if (x.tipo === 'entrega' || x.tipo === 'sentrega') return { ico: p.ICO.entrega, t: (x.r ? x.r.que : x.k.txt) || (x.r ? 'Entrega' : 'Sesión'), s: con(tarde(p.difD(x.dia, d.hoy)), 'sin entregar'), m };
+    if (x.tipo === 'informe') return { ico: p.ICO.grafica, t: `Cómo fue ${p.MESL[+x.mes.slice(5, 7) - 1]}`, s: esc(`Falta desde el ${p.corto(d.hoy.slice(0, 8) + '03')}: ${x.clientes.map(nombre).join(', ')}`), m: '' };
+    const c = p.acuerdoCuando(x).split(' · '); return { ico: p.ICO.reloj, t: 'Renegociar el acuerdo', s: con(p.corto(x.dia), ...c), m, largo: true };
+  }
+  const suId = x => (x.tipo === 'post' ? idEsp(x) : x.tipo === 'historias' ? `h|${x.clientes[0]}|${x.dia}` : x.tipo === 'centrega' ? `c|${idEsp(x)}` : x.tipo === 'acuerdo' ? `a|${x.c.id}` : x.tipo === 'informe' ? 'informe' : `${x.tipo}|${(x.r || x.k).id}`);
+  function filaAviso(x, d) {
+    const p = P(), v = deAviso(x, d), quien = x.clientes.map(nombre).filter(Boolean), id = i => ` data-id="${esc(i)}"`, voz = quien.length ? `<span class="pt-voz">, ${esc(quien.join(' y '))}</span>` : '';
+    const cls = `pp-av${x.tipo === 'sesion' ? ' ses' : ''}${v.m ? ' sinprog' : ''}${v.m === 'pasado' ? ' pp-avpas' : v.m === 'hoy' ? ' pp-avhoy' : v.m ? ' pp-avman' : ''}${v.largo ? ' largo' : ''}`;
+    const titulo = [v.t, quien.join(' × '), x.tipo === 'post' ? `${p.corto(x.dia)}${x.hora ? ' ' + x.hora : ''}` : x.tipo === 'historias' || x.tipo === 'informe' ? '' : p.corto(x.dia), v.que].filter(Boolean).join(' · ');
+    const dentro = `<span class="pp-afoto${v.foto ? '' : ' vacia'}">${v.foto ? `<img src="${v.foto}" alt="" loading="lazy" decoding="async">` : v.ico}</span>`, txt = `<b class="pp-nm">${esc(v.t)}</b>${voz} <span class="pp-est${v.ok ? ' ok' : ''}">${v.s}</span>`, av = `<span class="pp-avs">${x.clientes.slice(0, 2).map(c => p.avatar(c, 'xs')).join('')}</span>`;
+    if (x.tipo === 'sesion') return `<div class="${cls}" data-tid="${esc(x.k.id)}" data-k="${esc(suId(x))}" title="${esc(titulo)}">${dentro}<span class="pp-avx" data-pp="tver"${id(x.k.id)} tabindex="0" role="button">${txt}</span>${x.cat === 'pasado' ? `<button type="button" class="btn2 pp-repro" data-pp="reprog"${id(x.k.id)} title="Otra fecha para la sesión">Reprogramar</button>` : ''}${av}</div>`;
+    if (x.tipo === 'informe') return `<div class="${cls} pp-avinf" data-k="informe" title="${esc(`Dile a Claude «cómo fue ${p.MESL[+x.mes.slice(5, 7) - 1]}»: lo carga de todos los clientes a la vez`)}">${dentro}<span class="pp-avx">${txt}</span>${av}</div>`;   // solo lo recuerda: no abre nada (D-362)
+    const pp = x.tipo === 'post' ? ` data-pp="abrir" data-key="${esc(x.B.key)}" data-slot="${esc(x.s.id)}"` : x.tipo === 'historias' ? ` data-pp="hs" data-key="${esc(x.B.key)}"` : x.tipo === 'centrega' ? ` data-pp="campana" data-cmp="${esc(x.c.id)}"` : x.tipo === 'cobro' ? ` data-pp="cobro" data-c="${esc(x.r.cliente)}"${id(x.r.id)}`
+      : x.tipo === 'acuerdo' ? ` data-pp="cobro" data-c="${esc(x.c.id)}" data-acu="${esc(x.a.id || '')}"` : x.tipo === 'entrega' ? ` data-pp="entrega" data-c="${esc(x.r.cliente)}"${id(x.r.id)}` : ` data-pp="sentrega"${id(x.k.id)}`;
+    return `<button type="button" class="${cls}"${pp} data-k="${esc(suId(x))}" title="${esc(titulo + (x.tipo === 'acuerdo' ? ' · clic derecho: «Hecho»' : ''))}">${dentro}<span class="pp-avx">${txt}</span>${av}</button>`;
+  }
+  // la nube y LaLiga, en una línea que se despliega ahí mismo, solo si pasa algo (D-935)
+  function nubeHTML(st) {
+    const N = M.nube, n = N && N.avisosN ? N.avisosN() : 0; if (!n) { st.avn = false; return ''; }
+    const t = (N.avisosTit ? N.avisosTit() : [])[0] || 'Avisos de la nube';
+    return `<div class="pt-avn"><button type="button" class="pt-avl" data-pp="pt-avn" aria-expanded="${!!st.avn}">${P().ICO.alerta}<span>${esc(t)}</span>${n > 1 ? `<em>y ${n - 1} más</em>` : ''}${P().ICO.der}</button>${st.avn ? N.avisosHTML() : ''}</div>`;
+  }
+  function avisosHTML(R) {
+    const st = P().st, d = datos(R), g = cuentas.avisos(d), F = st.avf;
+    const filas = l => cuentas.junta(l).map(x => filaAviso(x, d));
+    const grupo = (c, t, l, todo) => { if (!l.length) return ''; const f = filas(l), mas = todo || st.abiertos.has(c) ? 0 : f.length - TOPE; return `<section class="pp-grupo" data-cat="${c}" data-k="g-${c}">${t}<div class="pp-lista">${(mas > 0 ? f.slice(0, TOPE) : f).join('')}${mas > 0 ? `<button type="button" class="pp-mas" data-pp="mas" data-c="${c}">${mas} más</button>` : ''}</div></section>`; };
+    const cuerpo = F ? (F === 'f' ? `<p class="pt-ran">Hasta el ${elMes(d.mas(d.hoy, 6))}</p>` : '') + grupo(F === 'f' ? 'falta' : GRUPO.find(x => x[0] === F)[1], '', g[F], true) + (g[F].length ? '' : `<p class="pp-orden">${HUECO[F]}</p>`)
+      : GRUPO.map(([k, c, t]) => grupo(c, `<h3 class="pp-gt">${t}</h3>`, g[k])).join('') || '<p class="pp-orden">Nada que mirar.</p>';
+    return nubeHTML(st) + `<div class="pt-av4" role="group" aria-label="Qué avisos ver">${BOTON.map(([k, t]) => `<button type="button" data-pp="pt-avf" data-v="${k}" aria-pressed="${F === k}"><b${k === 'p' && g.p.length ? ' class="red"' : ''}>${g[k].length}</b> <span>${t}</span></button>`).join('')}</div><div class="pp-grupos">${cuerpo}</div>`;
+  }
+  // cuántos hay, para Avisos plegado: los grupos que cuentan y la nube
+  const avisosN = R => { const g = cuentas.avisos(datos(R)); return g.p.length + g.h.length + g.m.length + g.r.length + (M.nube && M.nube.avisosN ? M.nube.avisosN() : 0); };
+  // ---- /inicio-mesa · lote 5 ----
+
   // ---------- engancharse ----------
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { html, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, globo: { abrir, cerrar, abierto: () => !!G } };
+    P().EXT.portada = { html, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, globo: { abrir, cerrar, abierto: () => !!G } };
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar
     repintar();

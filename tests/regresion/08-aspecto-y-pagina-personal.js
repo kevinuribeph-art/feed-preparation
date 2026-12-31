@@ -954,6 +954,7 @@
   const ptT = t => q(`.pp-top .pt-t[data-t="${t}"]`), ptN = t => ptT(t).querySelector('.pt-n').textContent;
   const ppGrupo = c => q(`.pp-grupo[data-cat="${c}"]`);
   const ppLineas = c => { const g = ppGrupo(c); return g ? [...g.querySelectorAll('.pp-av')].map(a => a.dataset.slot || a.dataset.tid || a.dataset.pp) : []; };
+  const ppNube = async () => { const b = q('[data-pp="pt-avn"]'); if (b && b.getAttribute('aria-expanded') !== 'true') { b.click(); await espera(60); } return q('.pp-grupo[data-cat="nube"]'); };   // la línea de la nube, desplegada (D-935)
   const relojEn = iso => M._test.reloj(Date.parse(iso));
   const relojVuelve = () => M._test.reloj(RELOJ_PRUEBAS);
   const ppClic = async sel => { const e = q(sel); ok(e, 'no está ' + sel); e.click(); await espera(40); if (M.personal.abierta()) await M.personal.render(); };
@@ -1001,7 +1002,7 @@
     } finally { await preparar(); }                 // la mesa de las pruebas, como al empezar
   });
 
-  prueba('PP2', 'Avisos de la página: Se ha pasado (también un reel en Aprobado, «publicar a mano»; una Programada que pasa sola no), Hoy y mañana con su hora y «Mañana», Esperando al cliente si sale en el periodo o lleva más de 3 días, Falta programar sin programadas, con los reels (D-181); 8 líneas y «N más»; las cifras solo filtran Avisos; Semana / Mes y ‹ › cambian el periodo, Se ha pasado no (D-180)', async () => {
+  prueba('PP2', 'Avisos de la página: Se ha pasado (también un reel en Aprobado, «se publica a mano»; una Programada que pasa sola no), Hoy y Mañana con su hora, Más adelante sin programadas ni lo que espera al cliente, con los reels (D-181, D-930); 8 líneas y «N más»; en `datos()`, lo de siempre; Semana / Mes y ‹ › cambian el periodo, Se ha pasado no (D-180)', async () => {
     relojEn('2026-11-01T10:00:00+01:00');
     try {
       const extra = Array.from({ length: 9 }, (_, i) => pub(13 + i, 'Foto', i < 5 ? 15 : 16));
@@ -1018,19 +1019,18 @@
       await paginaAbierta();
       igual(ppCifras(), { pasado: 2, hoy: 1, man: 1, espera: 2, falta: 11 }, 'las cifras de la semana');   // 11 con el reel r10 desde la 4.17 (D-181); «Hoy» y «Mañana» aparte desde D-212
       igual(ppLineas('pasado'), ['r1', 'r2'], 'Se ha pasado');
-      ok(/publicar a mano/.test(q('.pp-av[data-slot="r2"]').textContent), 'el reel en Aprobado pasado no dice «publicar a mano»');
-      ok(q('.pp-grupo[data-cat="pasado"] .pp-cu.rojo'), 'la fecha pasada no va en rojo');
-      igual(ppLineas('hoy'), ['r4', 'r5'], 'Hoy y mañana');
-      ok(q('.pp-av[data-slot="r4"] .pp-cu').textContent === '18:00' && /Programado/.test(q('.pp-av[data-slot="r4"]').textContent), 'hoy: su hora y su estado');
-      ok(q('.pp-grupo[data-cat="hoy"] .pp-sub') && q('.pp-grupo[data-cat="hoy"] .pp-sub').textContent === 'Mañana 1' && /publicar a mano/.test(q('.pp-av[data-slot="r5"]').textContent), 'mañana: subtítulo con su cuenta y «publicar a mano»');
-      igual(ppLineas('espera'), ['r6', 'r7'], 'Esperando al cliente');
-      ok(/sale en 4 días · lleva 9 días/.test(q('.pp-av[data-slot="r6"]').textContent) && /lleva 5 días/.test(q('.pp-av[data-slot="r7"]').textContent) && !/sale en/.test(q('.pp-av[data-slot="r7"]').textContent), 'las razones de la espera');
-      igual(ppLineas('falta').length, 8, '8 líneas en Falta programar');
-      igual(q('.pp-grupo[data-cat="falta"] .pp-mas').textContent, '3 más', '«N más»');
+      ok(/se publica a mano/.test(q('.pp-av[data-slot="r2"]').textContent), 'el reel en Aprobado pasado no dice «se publica a mano»');
+      igual(qa('.pp-grupo[data-cat="pasado"] .pp-avpas').length, 2, 'lo pasado no va en rojo');
+      igual([ppLineas('hoy'), ppLineas('man')], [['r4'], ['r5']], 'Hoy y Mañana');   // al día a propósito (D-930)
+      igual(q('.pp-av[data-slot="r4"] .pp-est').textContent, '18:00, programado', 'hoy: su hora y su estado');
+      ok(/se publica a mano/.test(q('.pp-av[data-slot="r5"]').textContent), 'mañana: «se publica a mano»');
+      ok(!['r6', 'r7', 'r8'].some(id => q(`.pp-av[data-slot="${id}"]`)), 'lo que espera al cliente y no sale hoy ni mañana sigue en Avisos (tiene su ventana, D-930)');
+      igual(ppLineas('prox').length, 8, '8 líneas en Más adelante');
+      igual(q('.pp-grupo[data-cat="prox"] .pp-mas').textContent, '3 más', '«N más»');
       ok(!q('.pp-av[data-slot="r3"]') && !q('.pp-av[data-slot="r11"]'), 'una que pasó sola o una cancelada');
-      await ppClic('.pp-grupo[data-cat="falta"] .pp-mas');
-      igual(ppLineas('falta').length, 11, '«N más» no las enseña todas');
-      ok(ppLineas('falta').includes('r10') && /se programa a mano/.test(q('.pp-av[data-slot="r10"]').textContent), 'el reel sin programar no está en Falta programar (D-181)');
+      await ppClic('.pp-grupo[data-cat="prox"] .pp-mas');
+      igual(ppLineas('prox').length, 11, '«N más» no las enseña todas');
+      ok(ppLineas('prox').includes('r10') && /se programa a mano/.test(q('.pp-av[data-slot="r10"]').textContent), 'el reel sin programar no está en Más adelante (D-181)');
       // una tarjeta abre su ventana y no toca Avisos, Clientes ni Tareas (al día a propósito, D-928: antes, filtraba Avisos)
       await ppClic('.pt-t[data-t="esp"]');
       igual([qa('.pt-ven .pt-ef').length, qa('.pp-grupo').length], [3, 4], 'la tarjeta no abre su ventana, o cambia Avisos');
@@ -1056,14 +1056,13 @@
       await M.flush();
       const B = M._in.S; B.historias.find(x => x.id === h[1]).zernio = { id: 'z-prueba', at: '2026-11-09T10:00:00Z' }; B.historias.find(x => x.id === h[2]).cancelada = true; M._in.save(); await M.flush();
       await paginaAbierta();
-      const l = qa('.pp-grupo[data-cat="hoy"] .pp-av');
-      igual(l.length, 2, 'una línea para la collab y una para las historias');
+      igual([ppLineas('hoy'), ppLineas('man')], [['colab1'], ['hs']], 'una línea para la collab y una para las historias');   // al día a propósito (D-930)
       const c = q('.pp-av[data-slot="colab1"]');
       igual(c.querySelectorAll('.pp-avs .pp-ava').length, 2, 'la collab no lleva las dos caras');
-      ok(/× /.test(c.textContent), 'la collab no nombra a los dos clientes');
+      ok(c.title.includes(`${NOMBRE} × ${NOMBRE2}`) || c.title.includes(`${NOMBRE2} × ${NOMBRE}`), 'la collab no nombra a los dos clientes: ' + c.title);
       igual([ppCifras().hoy, ppCifras().man], [1, 1], 'la collab cuenta dos veces');   // the collab today, the stories tomorrow: «Hoy» and «Mañana» apart since D-212
-      const hs = q('.pp-grupo[data-cat="hoy"] .pp-av[data-pp="hs"]');
-      ok(hs && /2 historias mañana sin programar/.test(hs.textContent), 'la línea de las historias: ' + (hs && hs.textContent));
+      const hs = q('.pp-grupo[data-cat="man"] .pp-av[data-pp="hs"]');
+      ok(hs && /3 historias/.test(hs.textContent) && /2 sin programar/.test(hs.textContent), 'la línea de las historias: ' + (hs && hs.textContent));
       ok(!q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="hs"]'), 'una historia pasada entra en Se ha pasado');
       igual(qa('.pp-clientes .tj').map(b => b.dataset.c).sort(), M._in.CL.map(c => c.id).filter(DE_PRUEBA).sort(), 'una tarjeta por cliente');   // al día a propósito (D-768, D-770): por urgencia (JW6), y la tarjeta no cuenta publicaciones
       { const conP = c => qa(`.tj[data-c="${c}"] .tj-x:is(.ok,.falta)`).length; ok(conP(CLIENTE) >= 1 && conP(CLIENTE2) >= 1, 'la collab no sale en los dos: ' + conP(CLIENTE) + ' y ' + conP(CLIENTE2)); }
@@ -1143,12 +1142,12 @@
       // el interruptor «Tareas» de Avisos: apagado no cuenta; encendido suma la vencida y la de hoy
       relojEn('2026-11-10T10:00:00+01:00'); await M.personal.render();
       const c0 = ppCifras();
-      q('.pp-avisos [data-pp="avtareas"]').click(); await M.personal.render();
+      await M.personal.set({ avTareas: true }); await M.personal.render();   // al día a propósito (D-930): ya sin interruptor en el Mac; el iPhone lo pide igual
       const c1 = ppCifras();
       igual([c1.pasado - c0.pasado, c1.hoy - c0.hoy], [1, 2], 'el interruptor no suma las tareas');   // la vencida de octubre; hoy (10 nov), «De hoy» y «Vencida de esta semana»
-      ok(q(`.pp-av.tarea[data-tid="${vieja.id}"]`) && q(`.pp-av.tarea[data-tid="${hoyT.id}"]`), 'las tareas no salen en Avisos');
+      ok(!q('.pp-avisos .tarea') && !qa('.pp-avisos [data-tid]').length && !q('[data-pp="avtareas"]'), 'las tareas salen en Avisos (D-930)');
       paginaCerrada(); await paginaAbierta();
-      ok(!M.personal.estado().avTareas && !q('.pp-av.tarea'), 'al volver, el interruptor sigue encendido');
+      ok(!M.personal.estado().avTareas, 'al volver, el interruptor sigue encendido');
     } finally { paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
@@ -1400,16 +1399,16 @@
       M.setEstado('r4', 'programado'); await M.flush();
       await paginaAbierta();
       igual(ppCifras().falta, 3, 'la cifra de Falta programar no cuenta los reels');
-      igual(ppLineas('falta'), ['r1', 'r2', 'r3'], 'el grupo de Falta programar');
+      igual(ppLineas('prox'), ['r1', 'r2', 'r3'], 'Más adelante');   // al día a propósito (D-930)
       const l = q('.pp-av[data-slot="r1"]').textContent;
-      ok(/se programa a mano/.test(l) && /Por empezar|Captions/.test(l), 'la línea del reel: ' + l);
+      ok(/se programa a mano/.test(l), 'la línea del reel: ' + l);
       ok(!/se programa a mano/.test(q('.pp-av[data-slot="r2"]').textContent), 'una foto dice «se programa a mano»');
       const faltan = () => qa(`.tj[data-c="${CLIENTE}"] .tj-x`).map(e => e.classList.contains('falta') ? 'f' : e.classList.contains('ok') ? 'o' : '-').join('');   // al día a propósito (D-768): en sus días, no en un recuento
       igual(faltan(), '---fffo-------', 'su tarjeta no marca los reels sin programar');
       M.personal.cerrar();
       M.setEstado(['r1', 'r3'], 'programado'); await M.flush();
       await paginaAbierta();
-      igual(ppLineas('falta'), ['r2'], 'un reel Programado sigue en Falta programar');
+      igual(ppLineas('prox'), ['r2'], 'un reel Programado sigue en Más adelante');
       igual(faltan(), '---ofoo-------', 'su tarjeta marca un reel Programado');
     } finally { paginaCerrada(); relojVuelve(); }
   });

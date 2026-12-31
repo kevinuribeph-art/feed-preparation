@@ -366,7 +366,7 @@
       ok(!lin.classList.contains('pp-drop') && !((await seRec(r.id)).fotos || []).length, 'una foto soltada en la línea de la sesión entra');
       // Avisos: hoy a las 23:30 va antes de «Mañana» (hora de Madrid)
       const t2 = await M.sesiones._test.crear({ txt: 'Mañana pronto', clase: 'foto', fecha: '2026-10-02', hora: '08:00' }); await M.personal.render();
-      igual(ppLineas('hoy'), [r.id, t2.id], 'el orden de «Hoy y mañana»');
+      igual([ppLineas('hoy'), ppLineas('man')], [[r.id], [t2.id]], 'Hoy y Mañana');   // al día a propósito (D-930)
       // «/fecha» en un texto de la sesión
       await seAbrir(r.id); seDbl(seQ('[data-campo="ap:orden"]')); await espera(60);
       const tx = seQ('[data-campo="ap:orden"]'); await naEscribe(tx, '/fe'); naTecla(tx, 'Enter'); await espera(80);
@@ -623,7 +623,7 @@
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
-  prueba('SE6', 'Dónde sale una sesión: en Lista, Semana y Mes como una tarea, con su icono y su hora; con «Tareas» en Avisos, en «Hoy y mañana» el día antes y el mismo día (una tarea solo el mismo día) y, desde el día siguiente sin hacer, en «Se ha pasado» con su casilla y «Reprogramar» (calendario de la Mesa, un paso de ⌘Z); cuenta en las cifras; el bloque de un cliente sigue contando solo tareas (D-206)', async () => {
+  prueba('SE6', 'Dónde sale una sesión: en Lista, Semana y Mes como una tarea, con su icono y su hora; en Avisos, en «Mañana» el día antes y en «Hoy» el mismo día (una tarea, nunca: D-930) y, desde el día siguiente sin hacer, en «Se ha pasado» con «Reprogramar» (calendario de la Mesa, un paso de ⌘Z); cuenta en las cifras; el bloque de un cliente sigue contando solo tareas (D-206)', async () => {
     await tablero([pub(1)]); await sinTareas();
     try {
       relojEn('2026-10-01T09:00:00+02:00');
@@ -633,10 +633,10 @@
       const pas = await M.sesiones._test.crear({ txt: 'Pasada', clase: 'video', fecha: '2026-09-29', hora: '12:00' });
       const tm = await M.personal.tarea({ txt: 'Tarea mañana', fecha: '2026-10-02' });
       await M.personal.set({ avTareas: true, plg: { tareas: false, clientes: false, avisos: false }, vista: 'lista' }); await M.personal.render();
-      igual(ppLineas('hoy'), [hoy.id, man.id], '«Hoy y mañana» (una tarea de mañana no entra)');
-      ok(/17:00/.test(q(`.pp-av[data-tid="${hoy.id}"] .pp-cu`).textContent) && q(`.pp-av[data-tid="${hoy.id}"] .pp-nm .pp-tses svg`), 'sin la hora o el icono en «Hoy y mañana»');   // al día a propósito: el icono, delante del nombre, como en Tareas (D-371)
+      igual([ppLineas('hoy'), ppLineas('man')], [[hoy.id], [man.id]], '«Hoy» y «Mañana» (una tarea no entra)');   // al día a propósito (D-930)
+      ok(/17:00/.test(q(`.pp-av[data-tid="${hoy.id}"] .pp-est`).textContent) && q(`.pp-av[data-tid="${hoy.id}"] .pp-afoto svg`), 'sin la hora o el icono en «Hoy»');
       igual(ppLineas('pasado'), [pas.id], '«Se ha pasado»');
-      const rp = q(`.pp-av[data-tid="${pas.id}"] [data-pp="reprog"]`); ok(rp && q(`.pp-av[data-tid="${pas.id}"] .pp-ck`), 'sin casilla o «Reprogramar»');
+      const rp = q(`.pp-av[data-tid="${pas.id}"] [data-pp="reprog"]`); ok(rp, 'sin «Reprogramar»');
       igual([ppCifras().pasado, ppCifras().hoy, ppCifras().man], [1, 1, 1], 'las cifras no cuentan las sesiones');   // «Hoy» y «Mañana» aparte desde D-212
       { const tj = q(`.pp-bw.tj[data-c="${CLIENTE}"]`); ok(tj && !/tarea|sesi[oó]n/i.test(tj.textContent), 'la tarjeta del cliente cuenta sus tareas o sesiones: ' + (tj && tj.textContent)); }   // al día a propósito: sin recuentos (D-768)
       // Reprogramar: el calendario de la Mesa; un paso de ⌘Z
@@ -645,8 +645,8 @@
       igual((await seRec(pas.id)).fecha, '2026-10-05', 'Reprogramar no cambia la fecha');
       ok(!ppLineas('pasado').includes(pas.id), 'reprogramada sigue en «Se ha pasado»');
       ppTecla('z', { metaKey: true }); await espera(150); igual((await seRec(pas.id)).fecha, '2026-09-29', '⌘Z no devuelve la fecha');
-      // la casilla la marca hecha y sale de «Se ha pasado»
-      q(`.pp-av[data-tid="${pas.id}"] .pp-ck`).click(); await espera(150); ok((await seRec(pas.id)).hecha, 'la casilla no la marca');
+      // hecha, sale de «Se ha pasado» (su casilla, en Tareas y en su hoja: D-934)
+      ok(ppLineas('pasado').includes(pas.id), 'no vuelve a «Se ha pasado»'); await M.personal.hecha(pas.id); await M.personal.render(); ok((await seRec(pas.id)).hecha && !ppLineas('pasado').includes(pas.id), 'hecha, sigue en «Se ha pasado»');
       // Lista, Semana y Mes
       await M.personal.set({ plg: { tareas: false, clientes: true, avisos: false }, vista: 'lista' }); await M.personal.render();
       ok(q(`.pp-tk[data-tid="${hoy.id}"] .pp-tses`) && q(`.pp-tk[data-tid="${hoy.id}"] .pp-tf`).textContent.trim() === '17:00', 'Lista: sin icono u hora (D-371: en Hoy, la hora sola)');
@@ -914,7 +914,7 @@
     } finally { paginaCerrada(); await sinTareas(); }
   });
 
-  prueba('AS4', 'Avisos, opción B (D-212): cinco cifras, cada una con su número y su filtro (Se ha pasado · Hoy · Mañana · Esperando al cliente · Falta programar); en la columna «Hoy N» de título y «Mañana N» debajo; sin nada hoy, «Hoy», «Nada para hoy» y «Mañana N»; sin nada en los dos, sin grupo; el filtro «Hoy» solo lo de hoy y «Mañana» solo lo de mañana; la marca de lo no programado sigue; a 720 px las cinco caben sin solaparse', async () => {
+  prueba('AS4', 'Avisos, Hoy y Mañana (D-212, D-930): cada uno, su grupo y su botón con su número; sin nada hoy, sin grupo, y su botón dice «Nada para hoy.»; la marca de lo no programado sigue; a 720 px las cuatro tarjetas caben sin solaparse', async () => {
     relojEn('2026-11-01T10:00:00+01:00');
     const fr = $('mesa'), w0 = fr.style.width;
     try {
@@ -924,15 +924,14 @@
       await paginaAbierta(); await M.personal.set({ plg: { tareas: true, clientes: true, avisos: false } }); await M.personal.render();
       igual(qa('.pp-top .pt-t h2').map(b => b.textContent), ['Hoy', 'Falta programar', 'Esperando al cliente', 'Por cobrar'], 'las cuatro tarjetas');   // al día a propósito (D-906)
       igual([ppCifras().hoy, ppCifras().man], [1, 2], 'las cifras de hoy y de mañana');
-      const tit = () => q('.pp-grupo[data-cat="hoy"] .pp-gt') && q('.pp-grupo[data-cat="hoy"] .pp-gt').textContent.trim(), sub = () => q('.pp-grupo[data-cat="hoy"] .pp-sub') && q('.pp-grupo[data-cat="hoy"] .pp-sub').textContent.trim();
-      igual([tit(), sub(), ppLineas('hoy')], ['Hoy 1', 'Mañana 2', ['r1', 'r2', 'r3']], '«Hoy N» y «Mañana N» debajo');
+      const tit = () => qa('.pp-avisos .pp-grupo').map(g => [g.querySelector('.pp-gt').textContent, ppLineas(g.dataset.cat)]), bot = k => q(`[data-pp="pt-avf"][data-v="${k}"]`);
+      igual([tit(), bot('h').textContent, bot('m').textContent], [[['Hoy', ['r1']], ['Mañana', ['r2', 'r3']]], '1 Hoy', '2 Mañana'], 'Hoy y Mañana');   // al día a propósito (D-930)
       ok(q('.pp-av[data-slot="r2"]').classList.contains('sinprog') && q('.pp-av[data-slot="r3"]').classList.contains('sinprog') && !q('.pp-av[data-slot="r1"]').classList.contains('sinprog'), 'la marca de lo no programado (D-190) no sigue en mañana');
       // nothing today, something tomorrow
       relojEn('2026-11-09T10:00:00+01:00'); await M.personal.render();
-      igual([tit(), q('.pp-grupo[data-cat="hoy"] .pp-nada') && q('.pp-grupo[data-cat="hoy"] .pp-nada').textContent, sub(), ppLineas('hoy')], ['Hoy', 'Nada para hoy', 'Mañana 1', ['r1']], 'sin nada hoy: «Hoy», «Nada para hoy» y «Mañana N»');
-      ok(q('.pp-grupo[data-cat="hoy"] .pp-sub').getBoundingClientRect().top - q('.pp-grupo[data-cat="hoy"] .pp-nada').getBoundingClientRect().top >= 38, '«Nada para hoy» y «Mañana» van pegados');
+      igual(tit(), [['Mañana', ['r1']], ['Más adelante', ['r3']]], 'sin nada hoy, sin su grupo'); bot('h').click(); await espera(30); igual([qa('.pp-avisos .pp-grupo').length, q('.pp-avisos .pp-orden').textContent], [0, 'Nada para hoy.'], 'el botón «Hoy» sin nada'); bot('h').click(); await espera(30);
       // nothing in either: no group
-      relojEn('2026-11-05T10:00:00+01:00'); await M.personal.render(); ok(!q('.pp-grupo[data-cat="hoy"]'), 'sin nada hoy ni mañana sale el grupo');
+      relojEn('2026-11-05T10:00:00+01:00'); await M.personal.render(); ok(!ppGrupo('hoy') && !ppGrupo('man'), 'sin nada hoy ni mañana salen sus grupos');
       // 720 px: the four fit without overlapping
       relojEn('2026-11-10T10:00:00+01:00'); await M.personal.render();
       fr.style.width = '700px'; await hasta(() => W.innerWidth <= 720, 3000, 'la ventana estrecha'); await espera(300); await M.personal.render();
@@ -1130,7 +1129,7 @@
       // Avisos y Lista: una vez, con los dos nombres; el avatar del primero con «+1»
       await M.personal.set({ avTareas: true, vista: 'lista', plg: { tareas: false, clientes: false, avisos: false } }); await espera(80);
       const av = qa(`.pp-av[data-tid="${s.id}"]`); igual(av.length, 1, 'la sesión no sale una vez en Avisos');
-      ok(av[0] && av[0].textContent.includes(nom + ' · Estudio Norte'), 'Avisos sin los dos nombres: ' + (av[0] && av[0].textContent));
+      ok(av[0] && av[0].title.includes(nom + ' × Estudio Norte') && av[0].querySelector('.pt-voz').textContent === `, ${nom} y Estudio Norte`, 'Avisos sin los dos nombres: ' + (av[0] && av[0].title));   // al día a propósito (D-930)
       const li = qa(`.pp-tk[data-tid="${s.id}"]`); igual(li.length, 1, 'la sesión no sale una vez en la Lista');
       ok(li[0] && li[0].querySelector('.pp-tqn').textContent === nom + ' · Estudio Norte' && li[0].querySelector('.pp-tqn').title === nom + ' · Estudio Norte', 'la Lista: los dos nombres debajo (al día a propósito, D-877)');
       // el filtro: cada uno la ve; el bloque mensual sigue sin contarla
@@ -1192,7 +1191,7 @@
       M.personal._p.cerrarCard(true); await M.personal.borrar(t.id);
       // Avisos: «Mañana» el día antes, «Hoy» cada día, «Se ha pasado» desde el día siguiente al fin
       await M.personal.set({ avTareas: true, plg: { tareas: false, clientes: false, avisos: false }, vista: 'lista' });
-      const en = async (dia, filtro) => { relojEn(dia + 'T09:00:00+02:00'); await M.personal.set({ filtro }); await M.personal.render(); await espera(60); return ppLineas(filtro === 'pasado' ? 'pasado' : 'hoy'); };
+      const en = async (dia, filtro) => { relojEn(dia + 'T09:00:00+02:00'); await M.personal.render(); await espera(60); return ppLineas(filtro); };   // al día a propósito (D-930)
       ok((await en('2026-10-06', 'man')).includes(s.id), 'el día antes no sale en «Mañana»');
       ok((await en('2026-10-07', 'hoy')).includes(s.id), 'el primer día no sale en «Hoy»');
       ok((await en('2026-10-08', 'hoy')).includes(s.id), 'el último día no sale en «Hoy»');

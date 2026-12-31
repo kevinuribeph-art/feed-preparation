@@ -284,7 +284,7 @@
   const reglasReduce = re => [...D.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } }).filter(r => r.media && /prefers-reduced-motion/.test(r.conditionText || r.media.mediaText)).flatMap(r => [...r.cssRules]).filter(r => r.selectorText && re.test(r.selectorText));
   const msDe = v => { v = String(v).trim(); return v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000; };
 
-  prueba('AN1', 'Las marcas de hoy y de lo pasado también en las tareas (D-300): el núcleo da la marca de cada aviso y de cada tarea; en Avisos, una tarea de hoy sin hacer va como una publicación de hoy sin programar y una pasada en rojo; hecha, sin marca; una sesión de hoy, como estaba; en Tareas, Lista con tinte y franja (mañana, solo la franja), Semana y Mes solo el tinte; al pasar el ratón, la fila conserva su tinte con un contorno de su color y el texto sigue por encima de 4,5:1, en claro y en oscuro', async () => {
+  prueba('AN1', 'Las marcas de hoy y de lo pasado también en las tareas (D-300): el núcleo da la marca de cada aviso y de cada tarea; en Avisos del Mac no salen tareas (D-930) y una sesión de hoy va sin marca; en Tareas, Lista con tinte y franja (mañana, solo la franja), Semana y Mes solo el tinte; al pasar el ratón, la fila conserva su tinte con un contorno de su color y el texto sigue por encima de 4,5:1, en claro y en oscuro', async () => {
     relojEn('2026-11-10T10:00:00+01:00');
     try {
       await tablero([pub(1)]);
@@ -299,28 +299,26 @@
       const L = [...await M.personal.lista(), ...await M.personal.hechasHoy()], mt = id => { const x = L.find(y => y.id === id); return x ? x.marca : 'falta'; };
       igual([hoy, man, pas, hecha, ses, sesp].map(mt), ['hoy', 'man', 'pasado', '', '', 'pasado'], 'la marca del núcleo de cada tarea (la lista del iPhone; una sesión pasada en rojo, como en Avisos)');
       await paginaAbierta(); await M.personal.set({ plg: { tareas: false, clientes: true, avisos: false }, avTareas: true, vista: 'lista', ttodas: true }); await M.personal.render();   // con «Todas», la hecha de hoy en su sitio (D-411)
-      const av = id => q(`.pp-av.tarea[data-tid="${id}"]`), cl = e => e ? ['sinprog', 'pp-avhoy'].filter(c => e.classList.contains(c)).join(' ') : 'falta';
-      igual([hoy, pas, hecha, ses].map(id => cl(av(id))), ['sinprog pp-avhoy', 'sinprog', 'falta', ''], 'las marcas de las tareas en Avisos');   // al día a propósito (D-411): lo hecho hoy va a «Hechas hoy»
+      const cl = id => { const e = q(`.pp-av[data-tid="${id}"]`); return e ? ['sinprog', 'pp-avhoy', 'pp-avpas'].filter(c => e.classList.contains(c)).join(' ') : 'falta'; };
+      igual([hoy, pas, hecha, ses, sesp].map(cl), ['falta', 'falta', 'falta', '', 'sinprog pp-avpas'], 'las marcas en Avisos');   // al día a propósito (D-930): sin tareas
       const tk = id => q(`.pp-tk[data-tid="${id}"]`), mkc = e => e ? (e.className.match(/pp-mk-\w+/) || [''])[0] : 'falta';
       igual([hoy, man, pas, hecha, ses, sesp].map(id => mkc(tk(id))), ['pp-mk-hoy', 'pp-mk-man', 'pp-mk-pasado', '', '', 'pp-mk-pasado'], 'las marcas de Lista');
       const cs = e => W.getComputedStyle(e), tok = n => cs(q('#mesa')).getPropertyValue(n).trim();
       for (const th of ['light', 'dark']) await enTema(th, async () => {
         const chgS = rgbDe(tok('--chg-soft')), redS = rgbDe(tok('--red-soft'));
-        igual(rgbDe(cs(av(hoy)).backgroundColor), chgS, th + ': la tarea de hoy en Avisos sin su tinte');
-        igual(rgbDe(cs(av(pas)).backgroundColor), redS, th + ': la tarea pasada en Avisos sin su tinte');
+        igual(rgbDe(cs(q(`.pp-av[data-tid="${sesp}"]`)).backgroundColor), redS, th + ': la sesión pasada en Avisos sin su tinte');
         igual(rgbDe(cs(tk(hoy)).backgroundColor), chgS, th + ': Lista, la de hoy sin su tinte');
         ok(/inset/.test(cs(tk(hoy)).boxShadow) && /inset/.test(cs(tk(pas)).boxShadow), th + ': Lista, sin franja');
         ok(/inset/.test(cs(tk(man)).boxShadow) && rgbDe(cs(tk(man)).backgroundColor).join() !== chgS.join(), th + ': Lista, la de mañana no lleva solo la franja');
         igual(rgbDe(cs(tk(pas)).backgroundColor), redS, th + ': Lista, la pasada sin su tinte');
         for (const id of [hoy, pas]) { const f = tk(id).querySelector('.pp-tf'); ok(contraste(cs(f).color, cs(tk(id)).backgroundColor) >= 4.5, `${th}: la fecha sobre su tinte: ${contraste(cs(f).color, cs(tk(id)).backgroundColor).toFixed(2)}`); }
         // al pasar el ratón (la regla: el marco de la batería no recibe :hover, lección 79)
-        for (const [re, soft, c] of [[/\.pp-tk\.pp-mk-hoy:hover/, chgS, '--chg'], [/\.pp-tk\.pp-mk-pasado:hover/, redS, '--red'], [/button\.pp-av\.sinprog:hover/, redS, '--red'], [/button\.pp-av\.pp-avhoy:hover/, chgS, '--chg']]) {
+        for (const [re, soft, c] of [[/\.pp-tk\.pp-mk-hoy:hover/, chgS, '--chg'], [/\.pp-tk\.pp-mk-pasado:hover/, redS, '--red']]) {
           const bg = deRegla(re, 'background-color', q('.pp')) || deRegla(re, 'background', q('.pp')), sh = deRegla(re, 'box-shadow', q('.pp'));
           ok(bg && rgbDe(bg).join() === soft.join(), `${th}: al pasar, ${re.source} cambia el tinte: ${bg}`);
           ok(sh && /0px 0px 0px 1px inset/.test(sh), `${th}: al pasar, ${re.source} sin el contorno: ${sh}`);
           ok(contraste(tok(c), bg) >= 4.5, `${th}: al pasar, ${c} sobre la fila: ${contraste(tok(c), bg).toFixed(2)}`);
         }
-        for (const re of [/\.pp-av\.tarea\.pp-avhoy:hover/, /\.pp-av\.tarea\.sinprog:hover/]) { const sh = deRegla(re, 'box-shadow', q('.pp')); ok(sh && /0px 0px 0px 1px inset/.test(sh), `${th}: una tarea de Avisos, al pasar, sin el contorno de las publicaciones (${re.source}): ${sh}`); }
       });
       await M.personal.set({ vista: 'semana' }); await M.personal.render();
       const fi = id => q(`.pp-fi[data-tid="${id}"]`);

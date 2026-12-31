@@ -257,7 +257,7 @@
   // qué le falta, en pocas palabras y por este orden; lo programado, nada: lo dice su color
   function falta({ k, x }) {
     if (x.tipo === 'historias') return !x.sin ? (k === 'si' ? 'Publicadas' : '') : x.vac ? (x.n === 1 ? 'Sin diseñar' : `${x.vac} sin diseñar`) : x.n === 1 ? 'Sin programar' : `${x.sin} sin programar`;
-    if (k === 'si') return 'Publicado'; if (k === 'pa') return 'Se pasó'; if (k === 'ok') return '';
+    if (k === 'si') return 'Publicado'; if (k === 'pa') return x.reel ? 'Se pasó: era a mano' : 'Se pasó'; if (k === 'ok') return '';
     const X = I(), s = x.s, h = X.huecosVacios(s, x.B.slots).length;
     if (!(s.photos || []).length) return 'Sin foto';
     if (h) return h === 1 ? 'Falta 1 foto' : `Faltan ${h} fotos`;

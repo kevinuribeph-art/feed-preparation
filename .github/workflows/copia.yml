@@ -1,0 +1,68 @@
+# La copia de la base de datos (D-1015 a D-1018), en cada PR que la toque y sin un solo secreto: construye la imagen de la máquina
+# (fly-copia/) y, con lo que lleva dentro y dos Postgres 17 de verdad, hace una copia de los esquemas de este repo, la lee, la devuelve
+# a la base vacía y las compara. Aquí no se despliega nada: la máquina la pone Kevin desde su Mac (tools/copia-fuera.mjs maquina).
+name: Copia de la base
+
+on:
+  pull_request:
+    paths:
+      - 'fly-copia/**'
+      - 'servidor/esquema.sql'
+      - 'servidor/mesa.sql'
+      - 'tools/copia-*.mjs'
+      - 'tools/web.mjs'
+      - 'tools/correo.mjs'
+      - 'tests/copia-*'
+      - 'tests/copia-base/**'
+      - '.github/workflows/copia.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  copia:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      origen:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env: { POSTGRES_PASSWORD: solo-para-esta-prueba }
+        ports: ['127.0.0.1:5433:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+      vacio:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env: { POSTGRES_PASSWORD: solo-para-esta-prueba }
+        ports: ['127.0.0.1:5434:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pruebas sin red
+        run: |
+          node tests/copia-base.mjs
+          node tests/copia-fuera.mjs
+      - name: Construir la imagen, con lo mismo que lleva en Fly
+        run: |
+          mkdir "$RUNNER_TEMP/c"
+          git archive --format=tar HEAD $(node -e "import('./tools/copia-maquina.mjs').then(m => console.log(m.LLEVA.join(' ')))") | tar -x -C "$RUNNER_TEMP/c"
+          docker build --pull -f "$RUNNER_TEMP/c/fly-copia/Dockerfile" -t copia-prueba "$RUNNER_TEMP/c"
+          docker run --rm --entrypoint sh copia-prueba -c 'id -un; restic version; pg_dump --version; ssh -V; ls -lR /app'
+      - name: Una copia y su vuelta, con Postgres de verdad
+        run: |
+          docker run --rm --network host -v "$PWD:/repo:ro" --entrypoint node -e COPIA_GUION=/app/tools/copia-fuera.mjs \
+            -e PG_ORIGEN=5433 -e PG_VACIO=5434 -e PG_CLAVE=solo-para-esta-prueba copia-prueba /repo/tests/copia-base.mjs --con-postgres
+      - name: El arranque de la máquina
+        # sin red de verdad: con una llave inventada, llega a la orden, no enseña nada de lo que le pasan y sale con su error
+        run: |
+          set +e
+          docker run --rm --network none -e COPIA_LLAVE_B64="$(echo llave-inventada | base64)" -e COPIA_CONOCIDOS_B64="$(echo caja-inventada | base64)" \
+            -e COPIA_CAJA=nadie@caja-inventada.test -e COPIA_NUBE_CLAVE=una-clave-inventada-larga -e COPIA_BASE_REAL_CLAVE=otra-clave-inventada-larga \
+            -e SUPABASE_REF=rrrrrrrrrrrrrrrrrrrr -e COPIA_OTRA_VEZ=1 copia-prueba > salida.txt 2>&1
+          codigo=$?; cat salida.txt
+          test "$codigo" = 1 && test "$(grep -c '^intento' salida.txt)" = 2 && ! grep -E 'inventada|rrrrrrrr' salida.txt

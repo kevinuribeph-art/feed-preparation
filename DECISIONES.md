@@ -820,6 +820,10 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-986 · 31/12 · El buscador no espera a leer: sale con lo que hay (el mes abierto) y se completa solo; una lista larga se pinta por partes
 - D-987 · 31/12 · Lo que se busca no se guarda en ningún sitio; «Lo último que abriste», solo en este navegador, solo claves y seis como mucho
 - D-988 · 31/12 · En una Mesa que solo mira se busca y se abre igual, sin crear ni marcar
+- D-992 · 31/12 · La copia fuera de casa, por orígenes: cada orden mira solo su etiqueta (`mac`, `base`, `nube`); `restaurar`, solo a una carpeta nueva o vacía y si cabe
+- D-993 · 31/12 · La copia de cada noche, con launchd: apunta a la carpeta base del repo, se pone tras fusionar y con el OK de Kevin, y si falla avisa
+- D-994 · 31/12 · Una copia a medias, o sin una de sus carpetas, cuenta como fallo; la entera deja su marca en el repositorio (`buena-<etiqueta>`); el SSD sin conectar solo se dice
+- D-995 · 31/12 · `.env` y `.claude/` van dentro de la copia cifrada, y en ningún otro sitio; la llave de la caja, no
 
 ## Sustituidas
 

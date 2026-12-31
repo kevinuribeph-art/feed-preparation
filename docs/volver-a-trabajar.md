@@ -1,7 +1,7 @@
 # Volver a trabajar
 
-Tres guiones para cuando algo se rompe: **restaurar una copia de Supabase**, **un Mac nuevo** (o un navegador que perdió sus
-datos) y **un proyecto de Supabase nuevo**. Son para Kevin con Claude al lado. Cada orden de `tools/web.mjs` contra el real
+Cuatro guiones para cuando algo se rompe: **restaurar una copia de Supabase**, **un Mac nuevo** (o un navegador que perdió sus
+datos), **un proyecto de Supabase nuevo** y **traer archivos desde la copia de Hetzner** (uno borrado, o todo a un Mac nuevo). Son para Kevin con Claude al lado. Cada orden de `tools/web.mjs` contra el real
 necesita el OK de Kevin en ese momento. Los tiempos están calculados con un Mac de casa: no son una promesa. Sale de la revisión
 del 16/12/2026 (3.1, 3.6 y 3.9) y de D-705.
 
@@ -64,7 +64,9 @@ Hace falta tenerlo antes, fuera del Mac viejo:
 - `.env` (claves de Supabase, Zernio, el buzón de los códigos y las de los avisos, la guardia, los vídeos y las copias), por ejemplo
   como nota segura en la app Contraseñas;
 - el SSD, con los originales de las fotos y el último «Exportar todo»;
-- el repositorio de las skills (`.claude/skill/`), que no está en GitHub.
+- el repositorio de las skills (`.claude/skill/`), que está en un GitHub privado.
+
+Si el Mac viejo se perdió con su `.env` y sus notas, tráelos primero de la copia de Hetzner: guion 4.
 
 Pasos:
 1. **La Mesa** (5 min): instala la app de Claude, abre la Mesa en su navegador (ahí viven los originales de las fotos), entra con
@@ -107,3 +109,71 @@ Sin probar contra un proyecto nuevo de verdad: que el Mac, con la época nueva, 
 
 No vuelve lo que solo estaba en el servidor: lo que dijeron los clientes en su web, quién leyó qué, la actividad de 90 días, el
 historial de 30 días, los avisos ya enviados y lo que contó Zernio. Los vídeos de los reels, solo si se suben otra vez.
+
+## 4 · Desde la copia de Hetzner
+
+Cuándo: se borró o se estropeó algo en el Mac (4a), o el Mac se perdió entero (4b). La copia la hace cada noche
+`tools/copia-fuera.mjs` (D-992 a D-995), cifrada en el Mac antes de salir. Lleva las carpetas de `.claude/copia.json`, con `.env` y
+`.claude/` dentro. **No lleva** la llave con la que entra en la caja ni, si esa noche no estaba conectado, el SSD (sí la última vez que
+lo estuvo: `estado` dice de cuándo es la copia de cada carpeta).
+
+`restaurar` nunca escribe encima de nada: trae a una carpeta nueva o vacía, y dentro va la ruta entera
+(`<destino>/Users/<usuario>/…`). Sin `--si`, solo dice qué traería, cuánto ocupa y si cabe. Si se corta, la misma orden sigue donde iba.
+
+### 4a · Algo que falta, con el Mac bien
+
+1. `node tools/copia-fuera.mjs estado`: la última copia buena y de cuándo es la de cada carpeta.
+2. `node tools/copia-fuera.mjs restaurar <carpeta nueva> --solo=<ruta entera de lo que falta>`, y otra vez con `--si`. Trae la última
+   copia buena que lo tenga, aunque se borrara hace días.
+3. Compara con lo que haya aquí, antes de mover nada: `diff -rq <ruta de aquí> <carpeta nueva><ruta entera>`. Lo que no diga nada
+   es igual.
+4. Mueve a su sitio solo lo que falta y borra la carpeta nueva: lleva las claves si trajiste el repositorio.
+
+Si lo que hay está estropeado y la última copia también lo lleva así, una de antes: `estado --todas` da el identificador de cada una,
+y `restaurar … --copia=<id>` trae esa.
+
+### 4b · Un Mac nuevo, sin nada del viejo
+
+Hace falta tenerlo fuera del Mac: **la contraseña de la copia** (`COPIA_CLAVE`, en la app Contraseñas; sin ella la copia no se puede
+leer, y nadie puede recuperarla) y la entrada a la cuenta de Hetzner. Todo, en la app Terminal.
+
+1. **Una llave nueva para la caja** (la vieja no va en la copia):
+   - `ssh-keygen -t ed25519 -N '' -f ~/.ssh/<llave>`;
+   - en el panel de Hetzner, en la caja: «External Reachability» y «SSH Support» encendidos y, si no la sabes, una contraseña nueva de
+     la caja;
+   - `cat ~/.ssh/<llave>.pub | ssh -p23 <usuario>@<caja> install-ssh-key`: pide la contraseña de la caja. La llave tiene que ir con
+     esta orden, que la deja en los dos formatos que usa Hetzner y no pisa las que haya;
+   - `sftp -i ~/.ssh/<llave> <usuario>@<caja>`, una vez: enseña la huella del servidor. Solo si es una de las que publica Hetzner en
+     su documentación, «yes». Con `ls` se ve la carpeta de la copia.
+2. **Si el Mac viejo se perdió o lo robaron, ahora, antes de traer nada:** su llave entra en la caja sin contraseña y puede borrar la
+   copia. En ese mismo `sftp`, baja `.ssh/authorized_keys`, deja solo las líneas de la llave nueva y súbelo otra vez; comprueba que
+   sigues entrando. Y cambia las claves que llevaba su `.env`: Supabase, Zernio y el buzón (`COPIA_CLAVE` iba también, pero sin la
+   llave no sirve de nada). Después, «SSH Support» se puede apagar: la copia no lo usa.
+3. **Node, git y restic.** Node, de nodejs.org. git, con las Command Line Tools: `xcode-select --install`. restic, de sus versiones
+   oficiales en GitHub y con `curl`, no con el navegador (macOS pondría el programa en cuarentena):
+   - `mkdir -p ~/.local/bin` y, en una carpeta vacía,
+     `curl -LO https://github.com/restic/restic/releases/download/v<versión>/restic_<versión>_darwin_arm64.bz2` y lo mismo con
+     `SHA256SUMS`;
+   - `shasum -a 256 -c SHA256SUMS --ignore-missing` tiene que decir «OK»;
+   - `bunzip2 restic_<versión>_darwin_arm64.bz2`, muévelo a `~/.local/bin/restic` y `chmod 755 ~/.local/bin/restic`.
+4. **El repositorio de la Mesa:** `git clone`; un `.env` con una sola línea, `COPIA_CLAVE=…` (la escribe Kevin; `chmod 600 .env`), y
+   `.claude/copia.json` a mano: `{"repositorio": "sftp:<usuario>@<caja>:<carpeta>", "llave": "/Users/<usuario>/.ssh/<llave>",
+   "rutas": ["/Users/<usuario>/Documents"]}`.
+5. **Traerlo:** `node tools/copia-fuera.mjs estado` enseña las copias, cuál es la última buena y de cuándo es la de cada carpeta.
+   `restaurar ~/Vuelta` dice cuánto ocupa todo; lo urgente antes, con `--solo=/Users/<usuario>/Documents/CODE`; y con `--si`. Lo que solo
+   estaba en el SSD, a otra carpeta y con `--solo=/Volumes/<SSD>`. Si no hubiera ni repositorio de la Mesa, con restic a secas (pide la
+   contraseña): `~/.local/bin/restic -r sftp:<usuario>@<caja>:<carpeta> -o sftp.args='-i ~/.ssh/<llave>' snapshots`; la última buena es
+   la que nombra la última con la etiqueta `buena-mac`; y lo mismo con `restore <id> --target ~/Vuelta` en vez de `snapshots`.
+6. **A su sitio:** mueve cada carpeta con el Finder (⌘⇧. enseña las que empiezan por punto). `.env` y `.claude/` vuelven con el
+   repositorio; comprueba `chmod 600 .env`, con las claves nuevas si las cambiaste.
+7. **Sigue por el guion 2** (la Mesa, los originales, `gh` y `fly`). Los originales, del último «Exportar todo». Si la copia lleva también la
+   carpeta del navegador de la app de Claude, es el último recurso: va tal cual estaba esa noche, y volver a abrirla en otro Mac está
+   sin probar.
+8. **La copia de cada noche, otra vez:** `.claude/copia.json` es ya el de antes; cambia en él `llave` si se llama distinto, y
+   `node tools/copia-fuera.mjs programar --si`, con Kevin delante: macOS pregunta si «node» puede leer Documentos (y el SSD), y hay que
+   pulsar «Permitir». La orden espera a verla arrancar y manda un aviso de prueba.
+
+Si una orden dice que la caja está cerrada y no hay otra copia en marcha: `~/.local/bin/restic -r … -o … unlock`, como en el paso 5; solo
+quita los cierres viejos, nunca una copia.
+
+Sin probar: 4b entero, en un Mac nuevo de verdad.

@@ -1125,13 +1125,13 @@
       q('.pp-tareas [data-pp="ttodas"]').click(); await M.personal.render();
       // Semana y Mes naturales, la vencida en hoy, sin «Sin fecha»
       const estaSem = await M.personal.tarea({ txt: 'Vencida de esta semana', fecha: '2026-11-10' });
-      await ppClic('.pp-tvs [data-v="semana"]');
-      igual(q('.pp-tareas .pp-rango').textContent, '9 – 15 nov', 'la semana natural');
-      ok(!q('.pp-sinf') && [...q('.pp-sd.hoy').querySelectorAll('.pp-fi')].some(f => /Vencida de octubre/.test(f.textContent)), 'Semana: «Sin fecha» o la vencida');
+      await ppClic('[data-pp="pt-tar"]');   // al día a propósito (D-938): en su ventana, con «Sin fecha» a su izquierda
+      igual(q('.pt-v .pp-rango').textContent, '9 – 15 nov', 'la semana natural');
+      ok([...qa('.pp-sin .pp-fi')].some(f => /Llamar a la imprenta/.test(f.textContent)) && [...q('.pp-sd.hoy').querySelectorAll('.pp-fi')].some(f => /Vencida de octubre/.test(f.textContent)), 'Semana: «Sin fecha» o la vencida');
       igual(qa(`.pp-fi[data-tid="${estaSem.id}"]`).length, 1, 'una vencida de la semana sale dos veces');
-      await ppClic('.pp-tvs [data-v="mes"]');
-      igual(q('.pp-tareas .pp-rango').textContent, 'noviembre 2026', 'el mes natural');
-      await ppClic('.pp-tvs [data-v="lista"]');
+      await ppClic('.pt-v [data-pp="tvista"][data-v="mes"]');
+      igual(q('.pt-v .pp-rango').textContent, 'Noviembre', 'el mes natural');
+      await ppClic('.pt-v .pt-vx');
       // ⌘Z de la página: desmarca y vuelve a marcar; el del tablero, igual
       const h0 = json(M._test.hist()), ck = q(`.pp-tk[data-tid="${hoyT.id}"] .pp-ck`);
       ck.click(); await hasta(async () => (await M.personal.tareas()).find(t => t.id === hoyT.id).hecha, 3000, 'marcarla');

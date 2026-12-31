@@ -747,8 +747,9 @@
       vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render(); await espera(80);
       const plg = q('.pp [data-pp="plegar"][data-p="tareas"]'); if (plg && !q(`.pp [data-tid="${E.t.id}"]`)) { vaClic(plg); await M.personal.render(); await espera(80); }
       vaMira('página personal', q('.pp'));
-      for (const v of ['semana', 'mes']) { const b = q(`.pp [data-pp="tvista"][data-v="${v}"]`); if (b) { vaClic(b); await M.personal.render(); await espera(60); vaMira('tareas · ' + v, q('.pp')); } }
-      { const b = q('.pp [data-pp="tvista"][data-v="lista"]'); if (b) { vaClic(b); await M.personal.render(); await espera(60); } }
+      vaClic(q('.pp [data-pp="pt-tar"]')); await hasta(() => q('.pt-v[data-t="tareas"]'), 3000, 'la ventana de tareas'); await espera(260);   // al día a propósito (D-938): Semana y Mes, en su ventana, con su filtro
+      for (const v of ['semana', 'mes']) { vaClic(q(`.pt-v [data-pp="tvista"][data-v="${v}"]`)); await M.personal.render(); await espera(60); vaMira('tareas · ' + v, q('.pt-ven')); }
+      vaClic(q('.pt-v [data-pp="pt-vfil"]')); await hasta(() => q('.pt-fil'), 3000, 'el filtro'); vaMira('tareas · filtro', q('.pt-fil')); M.personal._p.EXT.portada.globo.cerrar(); vaClic(q('.pt-v .pt-vx')); await M.personal.render(); await espera(200);
       const fila = q(`.pp [data-tid="${E.t.id}"]`); ok(fila, 'sin la fila de la tarea'); vaMenu(fila); await espera(80); if (q('.cpmenu')) { vaMira('menú de una tarea', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); } qa('.cpmenu').forEach(x => x.remove());
       vaClic(fila.querySelector('.pp-tx, .pp-tt') || fila); await hasta(() => ppCard(), 3000, 'la tarjeta de la tarea'); await espera(120); vaMira('tarjeta de una tarea', q('.pp-ov')); M.personal._p.cerrarCard(true); await espera(80);
       M.personal._p.abrirCard(E.s.id); await hasta(() => seHoja(), 3000, 'la hoja de la sesión'); await espera(200); vaMira('hoja de una sesión', q('.pp-ov'));

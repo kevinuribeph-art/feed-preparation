@@ -324,11 +324,11 @@
       await M.personal.set({ vista: 'semana' }); await M.personal.render();
       const fi = id => q(`.pp-fi[data-tid="${id}"]`);
       igual([hoy, pas, man, ses].map(id => mkc(fi(id))), ['pp-mk-hoy', 'pp-mk-pasado', 'pp-mk-man', ''], 'las marcas de Semana');
-      ok(rgbDe(cs(fi(hoy)).backgroundColor).join() === rgbDe(tok('--chg-soft')).join() && rgbDe(cs(fi(pas)).backgroundColor).join() === rgbDe(tok('--red-soft')).join() && rgbDe(cs(fi(man)).backgroundColor).join() !== rgbDe(tok('--chg-soft')).join(), 'Semana: solo el tinte de hoy y de lo pasado');
+      ok(rgbDe(cs(fi(hoy)).backgroundColor).join() === rgbDe(cs(fi(man)).backgroundColor).join() && rgbDe(cs(fi(pas)).backgroundColor).join() === rgbDe(tok('--red-soft')).join() && rgbDe(cs(fi(hoy)).backgroundColor).join() !== rgbDe(tok('--red-soft')).join(), 'Semana: solo el tinte de lo pasado');   // al día a propósito (D-938): el de hoy lo dice su día, en el acento
       await M.personal.set({ vista: 'mes' }); await M.personal.render();
       const mm = id => q(`.pp-mt[data-tid="${id}"]`);
       igual([hoy, pas].map(id => mkc(mm(id))), ['pp-mk-hoy', 'pp-mk-pasado'], 'las marcas de Mes');
-      ok(rgbDe(cs(mm(hoy)).backgroundColor).join() === rgbDe(tok('--chg-soft')).join() && rgbDe(cs(mm(pas)).backgroundColor).join() === rgbDe(tok('--red-soft')).join(), 'Mes: sin el tinte');
+      ok(rgbDe(cs(mm(hoy)).backgroundColor).join() !== rgbDe(tok('--red-soft')).join() && rgbDe(cs(mm(pas)).backgroundColor).join() === rgbDe(tok('--red-soft')).join(), 'Mes: sin el tinte');
     } finally { if (M.personal) await M.personal.set({ vista: 'lista', ttodas: false }); paginaCerrada(); relojVuelve(); await sinTareas(); }
   });
 
@@ -471,11 +471,11 @@
       // el fondo al pasar se distingue del día y de lo que hay detrás: si no, el día se funde y no «hace algo»
       const hondo = M._in.root() && W.getComputedStyle(q('#mesa')).getPropertyValue('--bg-3').trim(), tarjeta = W.getComputedStyle(q('.pp-tareas')).backgroundColor;
       ok(rgbDe(tarjeta).join() !== rgbDe(hondo).join(), 'Semana y Mes: su fondo al pasar es el de su tarjeta');
-      await ppClic('.pp-tvs [data-v="semana"]'); const sd = await hasta(() => q('.pp-sd'), 3000, 'Semana');
+      await ppClic('[data-pp="pt-tar"]'); const sd = await hasta(() => q('.pp-sd'), 3000, 'Semana');
       ok(rgbDe(W.getComputedStyle(q('.pp-sd:not(.pas):not(.hoy)') || sd).backgroundColor).join() !== rgbDe(hondo).join(), 'Semana: su fondo al pasar es el de reposo'); ok(rp.some(r => sd.matches(sin(r.selectorText))), 'Semana sin el fondo'); reposo0(sd, 'Semana'); cursor(sd, 'un día de Semana');
-      await ppClic('.pp-tvs [data-v="mes"]'); const md = await hasta(() => q('.pp-md'), 3000, 'Mes'); ok(rp.some(r => md.matches(sin(r.selectorText))), 'Mes sin el fondo'); reposo0(md, 'Mes'); cursor(md, 'un día de Mes');
+      await ppClic('.pt-v [data-pp="tvista"][data-v="mes"]'); const md = await hasta(() => q('.pp-md'), 3000, 'Mes'); ok(rp.some(r => md.matches(sin(r.selectorText))), 'Mes sin el fondo'); reposo0(md, 'Mes'); cursor(md, 'un día de Mes');
       const fuera = q('.pp-md.fuera'); if (fuera) ok(rp.some(r => fuera.matches(sin(r.selectorText))), 'un día de otro mes, sin el fondo');
-      await ppClic('.pp-tvs [data-v="lista"]');
+      await ppClic('.pt-v .pt-vx');
     } finally { paginaCerrada(); }
     // el portal: sus dos tokens con los valores de la Mesa, en claro y en oscuro, y la regla, solo con ratón
     const css = await (await W.fetch('../portal/portal.css?hv1=' + Date.now(), { cache: 'no-store' })).text();

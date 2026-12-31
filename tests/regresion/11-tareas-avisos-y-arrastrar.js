@@ -543,7 +543,7 @@
   }
 
   prueba('AV2', 'El parpadeo (D-223): la página personal, la tarjeta de una tarea y la hoja de una sesión cambian en su sitio solo lo que cambió; cada gesto quita pocos nodos, ninguna foto ni pieza igual se sustituye y la entrada pp-dentro solo corre en lo que se despliega; los campos y los desplegables de la Mesa siguen funcionando tras dos redibujos', async () => {
-    await tablero([pub(1)]); await porAprobar(['r1'], 'av2'); await M.flush(); await sinTareas();   // una esperando al cliente: la tarjeta que se pulsa (al día a propósito, D-909)
+    await tablero([pub(1)]); await porAprobar(['r1'], 'av2'); await M.flush(); await sinTareas();   // una esperando al cliente: la tarjeta que se pulsa (al día a propósito, D-909, y con su ventana, D-928)
     relojEn('2026-10-06T10:00:00+02:00');
     try {
       await paginaAbierta(); await seListo(); await seLista();
@@ -559,8 +559,8 @@
       // the page
       malo('página · marcar una tarea', await sustituye(() => q(`.pp-izq .pp-tk[data-tid="${tk.id}"] .pp-ck`).click()));
       malo('página · desmarcarla', await sustituye(() => q(`.pp-izq .pp-tk[data-tid="${tk.id}"] .pp-ck`).click()));
-      malo('página · una tarjeta', await sustituye(async () => { q('.pt-t.abre').click(); await M.personal.render(); }), 400);
-      malo('página · quitar la tarjeta', await sustituye(async () => { q('.pt-t.on').click(); await M.personal.render(); }), 400);
+      malo('página · la ventana de una tarjeta', await sustituye(async () => { q('.pt-t[data-t="esp"] .pt-abre').click(); await M.personal.render(); }), 400); ok(q('.pt-ven .pt-ef'), 'la ventana no se abre');
+      malo('página · cerrarla', await sustituye(async () => { q('.pt-ven .pt-vx').click(); await M.personal.render(); }), 400); await hasta(() => !q('.pt-ven'), 4000, 'la ventana no se cierra');
       malo('página · plegar Clientes', await sustituye(() => q('[data-pp="plegar"][data-p="clientes"]').click()), 400);
       const des = await sustituye(() => q('[data-pp="plegar"][data-p="clientes"]').click(), 450);
       ok(des.anim === 1 && !des.fotos.length, 'página · desplegar Clientes: la entrada corre en otro sitio o en más de uno: ' + json(des));

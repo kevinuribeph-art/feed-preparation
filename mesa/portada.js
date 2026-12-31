@@ -579,14 +579,14 @@
     if (!l.length) { avisa(ids.length === 1 ? 'Ya no está: se ha hecho o borrado en otro sitio.' : 'Ya no queda ninguna.', { key: 'pt-ret' }); await p.refrescar(); return; }
     const ok = await p.hacer(antes.map(r => { const x = p.copia(r); if (dia) p.moverInicio(x, dia); else p.moverInicio(x, '', ''); x.at = p.ahoraISO(); return { id: x.id, despues: x }; }));
     if (!ok) { await p.refrescar(); return; }   // no se ha guardado ninguna: ya lo dice `hacer`
-    const paso = p.H.u[p.H.u.length - 1], n = l.length; p.pintar(); if (M.web && M.web.tocado) M.web.tocado();
-    avisa(n > 1 ? `Pasadas ${n} ${alDia(dia, hoy)}.` : dia ? `«${l[0].txt}» pasa ${alDia(dia, hoy)}.` : `«${l[0].txt}» se queda sin fecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, antes) });
+    const paso = p.H.u[p.H.u.length - 1], n = l.length, luego = antes.map(r => { const t = p.TK.get(r.id); return t && p.copia(t); }); p.pintar(); if (M.web && M.web.tocado) M.web.tocado();
+    avisa(n > 1 ? `Pasadas ${n} ${alDia(dia, hoy)}.` : dia ? `«${l[0].txt}» pasa ${alDia(dia, hoy)}.` : `«${l[0].txt}» se queda sin fecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, antes, luego) });
   }
-  // «Deshacer»: el paso de ⌘Z, si sigue siendo el último; si no, solo el día de cada una, con lo que se le haya cambiado después
-  async function volver(paso, antes) {
+  // «Deshacer»: el paso de ⌘Z, si sigue siendo el último; si no, solo lo que cambió ese paso y sigue como lo dejó: lo que se le haya hecho después se queda
+  async function volver(paso, antes, luego) {
     const p = P(); if (paso && p.H.u[p.H.u.length - 1] === paso) { await p.deshacer(false); return; }
     if (p.H.r.includes(paso)) return;          // ya deshecho con ⌘Z
-    await p.cargarTK(); const l = antes.filter(r => p.TK.get(r.id)).map(r => { const x = p.copia(p.TK.get(r.id)); for (const k of ['fecha', 'hora', 'fin', 'entrega', 'hecha']) if (r[k] === undefined) delete x[k]; else x[k] = r[k]; x.at = p.ahoraISO(); return { id: x.id, despues: x }; });
+    await p.cargarTK(); const j = JSON.stringify, l = antes.map((r, i) => { const t = p.TK.get(r.id), y = luego[i]; if (!t || t._b || !y) return null; const x = p.copia(t), ks = ['fecha', 'hora', 'fin', 'entrega', 'hecha'].filter(k => j(r[k]) !== j(y[k]) && j(t[k]) === j(y[k])); for (const k of ks) if (r[k] === undefined) delete x[k]; else x[k] = r[k]; x.at = p.ahoraISO(); return ks.length ? { id: x.id, despues: x } : null; }).filter(Boolean);
     if (l.length) await p.hacer(l); p.pintar(); if (M.web && M.web.tocado) M.web.tocado();
   }
   // Al quitar una, la siguiente ocupa su sitio: un doble clic, o la tecla sin soltar, no la tocan. Con el teclado, el foco va a la siguiente
@@ -606,7 +606,7 @@
     if (k === 'pt-rtod') { await pasar(retrasadas(datos(p.calcular(p.D))).filter(x => x.k).map(x => x.k.id), hoy); foco(); return; }
     if (k === 'pt-rok') {
       if (ent) await enSu(y => { y.estado = 'hecho'; }, t => `«${t}», hecho.`);
-      else { const r = p.TK.get(id), antes = r && p.copia(r); if (r && (await p.marcar(id, true))) { const paso = p.H.u[p.H.u.length - 1]; p.pintar(); avisa(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, [antes]) }); } else await p.refrescar(); }
+      else { const r = p.TK.get(id), antes = r && p.copia(r); if (r && (await p.marcar(id, true))) { const paso = p.H.u[p.H.u.length - 1], luego = p.copia(p.TK.get(id)); p.pintar(); avisa(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, [antes], [luego]) }); } else await p.refrescar(); }
     } else if (k === 'pt-rdel') { if (ent) await enSu((y, r) => { r.entregables = r.entregables.filter(z => z !== y); }, t => `«${t}», borrado.`); else await p.eliminar(id); }
     else if (k === 'pt-rdia') {
       const v = el.dataset.v; if (v === 'otro') { p.pedirFecha(el.getBoundingClientRect(), { valor: '', alCerrar: () => { const b = venEl() && venEl().querySelector(`.pt-rf[data-id="${window.CSS.escape(id)}"] [data-v="otro"]`); if (b && (!D.activeElement || D.activeElement === D.body)) b.focus({ preventScroll: true }); } }, x => { if (x) dia(x).then(foco); }); return; }

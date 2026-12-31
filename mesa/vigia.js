@@ -1,12 +1,12 @@
-// vigia.js · 1.8 (buscador.js, D-982; 1.7 portada.js, D-906; 1.6 finanzas.js, D-816; 1.5 video.js, D-600; 1.4 solomira.js, D-541; 1.3 estilo.js, D-356; 1.2 entregas.js, D-290) · el vigilante de los módulos (D-115) y de la CSP (D-252). Antes era un <script> en línea de index.html más
+// vigia.js · 1.9 (cambios.js, D-1002; 1.8 buscador.js, D-982; 1.7 portada.js, D-906; 1.6 finanzas.js, D-816; 1.5 video.js, D-600; 1.4 solomira.js, D-541; 1.3 estilo.js, D-356; 1.2 entregas.js, D-290) · el vigilante de los módulos (D-115) y de la CSP (D-252). Antes era un <script> en línea de index.html más
 // un `onerror=` en cada <script>; la CSP de la Mesa (script-src 'self') no deja correr ni lo uno ni lo otro.
 (function () {
   'use strict';
   var C = function () { return (window.MESA_CARGA = window.MESA_CARGA || {}); };
   // un módulo que llega pero lanza mientras se ejecuta es «fallo», como uno que no llega (D-115): cada uno dice «ok» al final
-  var CORRE = /\/(?:kits\/)?(motor|diseno|libre|calendario|revisar|historias|carpetas|descargar|controles|personal|escritura|sesiones|cobros|entregas|estilo|informe|web|finanzas|portada|buscador|copia|nube|solomira|movil|video)\.js(?:\?|$)/;
+  var CORRE = /\/(?:kits\/)?(motor|diseno|libre|calendario|revisar|historias|carpetas|descargar|controles|personal|escritura|sesiones|cobros|entregas|estilo|informe|web|finanzas|portada|buscador|copia|cambios|nube|solomira|movil|video)\.js(?:\?|$)/;
   // uno que no llega: el error de su <script>, que no sube, se oye aquí en la captura (era su `onerror=`)
-  var LLEGA = /\/(?:kits\/|portal\/)?(motor|diseno|libre|calendario|revisar|historias|carpetas|descargar|controles|personal|escritura|sesiones|cobros|entregas|estilo|informe|web|finanzas|portada|buscador|copia|supa|nube|solomira|movil|video)\.js(?:\?|$)/;
+  var LLEGA = /\/(?:kits\/|portal\/)?(motor|diseno|libre|calendario|revisar|historias|carpetas|descargar|controles|personal|escritura|sesiones|cobros|entregas|estilo|informe|web|finanzas|portada|buscador|copia|supa|cambios|nube|solomira|movil|video)\.js(?:\?|$)/;
   window.addEventListener('error', function (e) {
     var t = e.target;
     if (t && t !== window && t.tagName === 'SCRIPT') {

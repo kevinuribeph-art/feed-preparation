@@ -25,8 +25,8 @@ Aquí, el mapa y las reglas.
   (`supa.js` y cinco archivos de `marca/`): `portal/` manda. Los nombres de esta sección y de «Publicar» son desde `mesa/`.
 - **Las dos páginas.** `index.html` (el Mac) y `movil.html` (el iPhone, D-267 a D-270; la misma CSP) llevan la CSP en un `<meta>`
   (D-252: ningún script en línea ni manejador `on…=`; todo script es un archivo). En el Mac van sin async `tema.js`, `vigia.js`,
-  `mesa.js`, `solomira.js` (justo detrás), `portal/supa.js`, `entrada.js`, `nube.js` y `arranque.js` (`portal/supa.js` y `nube.js`,
-  porque la nube baja antes de dibujar, D-253); lo demás, en async, y la Mesa nunca lo espera. En el iPhone, todo sin async y `movil.js` el último. El orden
+  `mesa.js`, `solomira.js` (justo detrás), `portal/supa.js`, `entrada.js`, `cambios.js`, `nube.js` y `arranque.js` (`portal/supa.js`,
+  `cambios.js` y `nube.js`, porque la nube baja antes de dibujar, D-253); lo demás, en async, y la Mesa nunca lo espera. En el iPhone, todo sin async y `movil.js` el último. El orden
   exacto, en las páginas.
 - **Qué hay en cada archivo** (las reglas de todo viven en el núcleo, `mesa.js`; los módulos pintan):
 
@@ -34,7 +34,7 @@ Aquí, el mapa y las reglas.
   |---|---|
   | `mesa.js` | el núcleo, `window.MESA`: datos, reglas, almacenes de IndexedDB (unos 1,3 MB: con grep, nunca entero) |
   | `solomira.js` | la ventana que solo mira y su guarda, varias ventanas y otros aparatos (D-541 a D-567) |
-  | `entrada.js` · `nube.js` · `nube-fotos.js` | la entrada (D-262) · la nube (D-253 a D-257) · el worker de sus fotos (D-259) |
+  | `entrada.js` · `nube.js` · `nube-fotos.js` · `cambios.js` | la entrada (D-262) · la nube (D-253 a D-257) · el worker de sus fotos (D-259) · el motor de cambios, que aún no llama nadie (D-1002) |
   | `tema.js` · `arranque.js` · `vigia.js` | el tema oscuro antes de pintar · abrir la Mesa · los módulos que no cargan y la CSP |
   | `kits/motor.js` · `diseno.js` · `libre.js` | el motor de diseño · el diseñador · el editor de diapositivas |
   | `calendario.js` | los calendarios, la ventana del día (D-390), lo de varios días (D-632 a D-635), «Por qué» y «Pagos» (D-627 a D-631) |
@@ -94,7 +94,7 @@ Aquí, el mapa y las reglas.
   quita ni se amplía (MC8). El iPhone lee la copia de Apple, que tarda en ponerse al día: se publica antes de instalar la app que lo necesite.
 - En cada publicación sube la versión: `M.version` en `mesa.js` y el `?v=` de `mesa.js` en
   `index.html` y en `movil.html`, los tres iguales. Si cambias `nube-fotos.js` (el worker de las fotos), sube `FOTOS_V` en `nube.js` y el `?v=` de
-  `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `portada.js`, `buscador.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `video.js`, `finanzas.js`, `portal/supa.js` o `kits/motor.js`, sube también
+  `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `cambios.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `portada.js`, `buscador.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `video.js`, `finanzas.js`, `portal/supa.js` o `kits/motor.js`, sube también
   su `?v=` en `index.html` (y en `movil.html` si la carga; `movil.js`, solo allí). Sin esto el navegador sigue sirviendo la versión en caché.
 - **La caché larga (D-721):** `mesa/_headers` guarda un año en el navegador cada `.js` (`/*.js`, `immutable`: todos se piden con `?v=`); las dos
   páginas, el manifiesto, `kits/*.json`, `kits/fonts/` y `portal/marca/` siguen sin ella. Un archivo cambiado sin subir su `?v=` (el worker,
@@ -147,6 +147,8 @@ Aquí, el mapa y las reglas.
   Desde D-718 prueba también las demás órdenes, por la v2 y por la reserva (JM9 a JM13).
 - El núcleo de la nube (`nube.js`: turno, versiones, páginas, cola, reescanear y reconciliar; las fotos, `subirTodo`, `comprobar`
   y «traer»), sin red, con un servidor, un almacén y un reloj simulados: `node tests/nube-simulada.mjs`. Antes de cada PR que toque `nube.js`, entera en verde.
+- El motor de cambios (`cambios.js`, D-1002 a D-1007), sin red, con registros de los 17 almacenes: `node tests/cambios.mjs` (unos 12 s; `VUELTAS=4`, cuatro
+  veces más azar). Antes de cada PR que toque `cambios.js` o la forma en que la Mesa guarda algo, entera en verde; un campo que la Mesa cambie sola, con su regla en `REGLAS`.
 - El aviso de los códigos de entrada de `portal/supa.js` y sus archivos (subir solo con el 409, bajar), también sin red: `node tests/portal-supa.mjs`.
 - El correo de bienvenida y su envío (`tools/correo.mjs`), sin red (SMTP simulado en 127.0.0.1): `node tests/correo.mjs`; la orden
   `alta`, en `tests/portal-aislamiento.mjs` contra pruebas. Antes de cada PR que toque `tools/correo.mjs` o `alta`, las dos en verde.

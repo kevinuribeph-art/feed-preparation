@@ -25,7 +25,9 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   `arranque.js` abre con `MESA._in.arrancar`, los módulos avisan con `MESA._in.avisoTurno` y, en las pruebas, `MESA._test.vv`),
   `portal/supa.js` (la sesión de Supabase: una sola instancia para toda la Mesa, `MESA._in.supa`), `entrada.js` (la entrada, D-262:
   contraseña en cada ventana nueva, el código de la app a los 30 días, el alta, «¿Olvidaste?» y la pantalla de carga; guarda la
-  sesión cifrada con la contraseña; va antes que la nube, que crea la sesión al cargar), `nube.js` (la nube: sube
+  sesión cifrada con la contraseña; va antes que la nube, que crea la sesión al cargar), `cambios.js` (el motor de cambios, D-1002 a D-1007,
+  `window.NubeCambios`: qué cambió en un registro, campo a campo (`diferencia`), ponerlo en otro (`aplicar`) y sumar lo de aquí a lo que llega (`fusionar`), con las
+  reglas de cada almacén en `REGLAS` y `GRUPOS`; puro, sin DOM, red, reloj ni `window.MESA`; todavía no lo llama nadie, y `movil.html` no lo carga), `nube.js` (la nube: sube
   por detrás cada cambio del diario y, al abrir, baja lo último antes de dibujar; una Mesa a la vez entre ordenadores; apagada
   salvo que se active en un navegador, D-253 a D-257; con ella, las fotos suben y bajan con su worker `nube-fotos.js`, D-259), `arranque.js` (abre la Mesa) y `vigia.js` (marca los módulos que no
   cargan y avisa de lo que bloquea la CSP); y, en async, `kits/motor.js` (motor de

@@ -92,7 +92,7 @@ export function configuracion(etiqueta = 'mac') {
     if (typeof programa !== 'string' || (programa && !/^ssh [A-Za-z0-9 =@._:\/-]{5,400}$/.test(programa))) throw new Fallo('«nube.programa»: una orden de ssh');
     if (typeof q.repositorio !== 'string' || !(programa ? q.repositorio === 'rclone:caja' : REPO_OK.test(q.repositorio))) throw new Fallo('falta «nube» en .claude/copia.json: {"repositorio": "sftp:usuario@host:carpeta"}');
     if (q.repositorio === c.repositorio) throw new Fallo('«nube.repositorio» es el de este Mac: tiene que ser otra carpeta');
-    return { repositorio: q.repositorio, llave, programa, secreto: 'COPIA_NUBE_CLAVE', rutas: [], excluir: [], nube: q };
+    return { repositorio: q.repositorio, llave, programa, secreto: 'COPIA_NUBE_CLAVE', rutas: [], excluir: [], nube: q, caja: typeof q.caja === 'string' ? q.caja : '' };
   }
   if (typeof c.repositorio !== 'string' || !REPO_OK.test(c.repositorio)) throw new Fallo('«repositorio»: una dirección de restic (sftp:usuario@host:carpeta, …) sin espacios');
   if (c.apunta !== undefined && !['real', 'pruebas'].includes(c.apunta)) throw new Fallo('«apunta»: real o pruebas');
@@ -120,7 +120,7 @@ export function entorno(cfg) {
   const ssh = cfg.llave && cfg.repositorio.startsWith('sftp:')
     ? ['-o', `sftp.args=-i ${cfg.llave} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=60 -o ServerAliveCountMax=240`]
     : cfg.programa ? ['-o', 'rclone.program=' + cfg.programa] : [];
-  const caja = (cfg.programa || '').match(/([^ @]+)@([^ ]+)/);
+  const caja = String(cfg.caja || cfg.programa || '').match(/([^ @]+)@([^ ]+)/);
   return { k, ssh, ocultar: caja ? [caja[2], caja[1]] : [], env: { ...process.env, RESTIC_REPOSITORY: cfg.repositorio, RESTIC_PASSWORD: k, RESTIC_PROGRESS_FPS: '0.02' } };
 }
 // Lo que dice restic, sin la clave (por si un día la repite) ni la dirección del repositorio, entera o en trozos (ssh dice el servidor).
@@ -257,7 +257,8 @@ function base() {
 }
 const dominio = () => `gui/${userInfo().uid}`;
 const launchctl = (...a) => { const r = spawnSync('launchctl', a, { encoding: 'utf8' }); if (r.error) throw new Fallo('launchctl no arrancó'); return r; };
-const programada = () => launchctl('print', `${dominio()}/${TAREA}`).status === 0;
+// Fuera de un Mac (la máquina de la copia, la Action) no hay launchd: no está puesta
+const programada = () => { const r = spawnSync('launchctl', ['print', `${dominio()}/${TAREA}`], { encoding: 'utf8' }); if (r.error && r.error.code !== 'ENOENT') throw new Fallo('launchctl no arrancó'); return r.status === 0; };
 const xml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const plist = (guion, h, m) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -488,6 +489,6 @@ if (lanzado()) {
   const [orden, ...args] = process.argv.slice(2);
   const f = Object.hasOwn(ORDENES, orden || '') ? ORDENES[orden] : null;
   if (!f) { console.log('Órdenes: ' + Object.keys(ORDENES).join(', ') + ' (ver la cabecera de tools/copia-fuera.mjs)'); process.exit(orden ? 1 : 0); }
-  Promise.resolve().then(() => f(...args)).then(r => { console.log(JSON.stringify(r, null, 2)); if (r && r.bien === false) process.exit(1); })
+  Promise.resolve().then(() => f(...args)).then(r => { console.log(JSON.stringify(r, null, 2)); if (r && r.bien === false) process.exit(r.salida || 1); })
     .catch(e => { console.error(e instanceof Fallo || (e && e.constructor && e.constructor.name === 'Fallo') ? e.message : 'falló: ' + (e && e.message)); process.exit(1); });
 }

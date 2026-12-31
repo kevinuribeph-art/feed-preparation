@@ -44,9 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Pruebas sin red
-        run: |
-          node tests/copia-base.mjs
-          node tests/copia-fuera.mjs
+        run: node tests/copia-base.mjs   # la de copia-fuera.mjs, en el Mac: prueba también lo de macOS (launchctl, avisos)
       - name: Construir la imagen, con lo mismo que lleva en Fly
         run: |
           mkdir "$RUNNER_TEMP/c"

@@ -12,7 +12,8 @@
 //   r    la ruta: una clave, {id} (el elemento con ese id de una lista) o {v} (ese valor en una lista de sueltos). [] es el registro
 //   de   lo que había; si no está, no había nada (null es un valor como otro)
 //   a    lo que queda; si no está, se quita
-//   f    'sello' (una marca de hora: gana la más nueva) o 'sola' (la Mesa la recalcula: entra la última). Ninguna de las dos pregunta
+//   f    'sello' (una marca de hora: gana la más nueva), 'primera' (gana la más vieja) o 'sola' (la Mesa la recalcula: entra la última).
+//        Ninguna pregunta
 //   op   'orden' (de y a: los ids, en su orden) · 'grupo' (los campos k, que solo tienen sentido juntos) · 'hay' (una lista o un mapa
 //        recién hecho: que esté o que no)
 //   tras, ante   al meter en una lista: el de delante y el de detrás
@@ -34,10 +35,11 @@
   //   sueltas  una lista de ids sueltos: cada uno entra y sale por su lado
   //   sola     la recalcula la Mesa: nunca pregunta (en una lista por id, su orden)
   //   sello    gana la más nueva (en un registro o una pieza, la de su `at`)
+  //   primera  gana la más vieja
   //   mientras lo que se sabe de una espera (`v`: cuál): sus horas valen mientras sea la misma; si es otra, entera, la última
   const REGLAS = {
     boards: {
-      slots: 'sola', 'slots[].name': 'sola', 'slots[].notionName': 'sola', 'slots[].hold': 'sola', 'slots[].esperaCliente': 'mientras', esperaDesde: 'sola', pasos: 'sola',
+      slots: 'sola', 'slots[].name': 'sola', 'slots[].notionName': 'sola', 'slots[].hold': 'sola', 'slots[].esperaCliente': 'mientras', 'slots[].esperaCliente.desde': 'primera', 'slots[].esperaCliente.enviada': 'primera', esperaDesde: 'sola', pasos: 'sola',
       'slots[].estado': 'pieza', 'slots[].caption': 'pieza', 'slots[].uploaded': 'pieza', 'slots[].video': 'pieza', 'slots[].ubicacion': 'pieza', 'slots[].guias': 'pieza',
       'slots[].design.out': 'sola', 'slots[].design.sig': 'sola', 'slots[].design.sigs': 'sola', 'slots[].design.acc': 'sola', 'slots[].design.avisos': 'sola', 'slots[].design.avisosPor': 'sola', 'slots[].design.known': 'sola',
       historias: 'sola', 'historias[].name': 'sola', 'historias[].zernio': 'pieza',
@@ -182,10 +184,10 @@
       if (t === 'sello' || (!t && (esMarca(k, b) || esMarca(k, v)) && !llano(b) && !llano(v) && !Array.isArray(b) && !Array.isArray(v))) { out.push(c(ruta, b, v, { f: 'sello', ...mas })); return; }
       if (t === 'mientras' && llano(v) && (b === undefined || (llano(b) && igual(b.v, v.v)))) {
         if (b === undefined) out.push({ r: ruta, op: 'hay', a: { v: v.v }, ...mas });
-        for (const h of new Set([...claves(b || {}), ...claves(v)])) if (h !== 'v' && !igual(de_(b || {}, h), v[h])) out.push(c(ruta.concat(h), de_(b || {}, h), v[h], { f: 'sello', si: v.v }));
+        for (const h of new Set([...claves(b || {}), ...claves(v)])) if (h !== 'v' && !igual(de_(b || {}, h), v[h])) out.push(c(ruta.concat(h), de_(b || {}, h), v[h], { f: T[q + '.' + h] || 'sello', si: v.v }));
         return;
       }
-      if (t === 'mientras') { out.push(c(ruta, b, v, { f: 'sola', ...mas })); return; }
+      if (t === 'mientras') { out.push(c(ruta, b, v, { f: 'sello', x: ['desde', 'enviada', 'recordado'], ...mas })); return; }   // solo si la espera sigue siendo la que vio
       const cl = clase(b, v, t === 'sueltas');
       if (cl) { lista(ruta, q, b, v, cl, t === 'sola', m); return; }
       if (t === 'sola') { out.push(c(ruta, b, v, { f: 'sola', ...mas })); return; }
@@ -236,12 +238,16 @@
       if (h.hay !== undefined) o.hay = copia(h.hay); if (h.falta !== undefined) o.falta = h.falta;
       choques.push(o);
     }
-    if (cuelgan.length) descuelga(raiz.v, cuelgan, choques);
+    if (cuelgan.length) {
+      for (const o of choques) if (!o.op && o.hay !== undefined && o.falta === undefined) o.antes = 1;
+      descuelga(raiz.v, cuelgan, choques);
+      for (const o of choques) if (o.antes) { delete o.antes; const h = en(raiz.v, o.r); if (h !== undefined) o.hay = copia(h); }   // lo que hay, tal como ha quedado
+    }
     return { valor: raiz.v, choques };
   }
   // Lo que cuelga de algo que otro ha quitado vuelve al principio, a la vista. Y si uno mete A en B y otro B en A, el segundo pregunta
   function descuelga(v, cambios, choques) {
-    const L = cambios.map(c => { const i = c.r.findIndex(esObj); return { c, i, id: c.r[i].id, l: en(v, c.r.slice(0, i)) }; }).filter(x => Array.isArray(x.l));
+    const L = cambios.map(c => { const i = c.r.findIndex(esObj); return { c, i, id: c.r[i].id, l: en(v, c.r.slice(0, i)) }; }).filter(x => Array.isArray(x.l)).sort((x, y) => (y.c.r.length > y.i + 1) - (x.c.r.length > x.i + 1));   // primero, lo que se puede preguntar
     const esta = (l, z) => z == null ? undefined : l.find(e => llano(e) && txt(e.id) === txt(z));
     // de `yo` hacia arriba: el que cuelga de él, si subiendo se vuelve a él
     const vuelve = (l, p, yo, desde) => { const vistos = new Set(); let e = esta(l, desde); while (e && !vistos.has(e)) { if (esta(l, e[p]) === yo) return e; vistos.add(e); e = esta(l, e[p]); } };
@@ -256,7 +262,7 @@
     }
     for (const { c, l, i, id } of fuera) if (c.r.length > i + 1) {
       const yo = esta(l, id), e = vuelve(l, c.p, yo, c.a), o = { ...copia(c), hay: yo[c.p] };
-      if (e) o.otra = { r: [...copia(c.r.slice(0, i)), { id: e.id }, c.p], de: e[c.p], a: null };
+      if (e) o.otra = { r: [...copia(c.r.slice(0, i)), { id: e.id }, c.p], de: e[c.p], a: null, f: 'sello' };
       choques.push(o);
     }
   }
@@ -264,7 +270,7 @@
   const hueco = c => c.op === 'grupo' ? mismo(c.de, c.a, c.x) : !c.op && (nada(c.de) ? nada(c.a) : c.a !== undefined && mismo(c.de, c.a, c.x));
   // Uno: nada si ha entrado, ya estaba o no hay de qué preguntar; si choca, { hay, falta }
   function uno(raiz, c, movido) {
-    const r = c.r || [], callado = c.f === 'sello' || c.f === 'sola', V = raiz.v;
+    const r = c.r || [], callado = c.f === 'sello' || c.f === 'sola' || c.f === 'primera', V = raiz.v;
     if (!r.length && c.op !== 'grupo' && c.op !== 'hay') {               // el registro entero
       if (V === null) { if (c.a !== undefined && c.de !== undefined && !callado) return { falta: 0 }; if (c.a !== undefined) raiz.v = copia(c.a); return null; }
       if (c.a !== undefined && igual(V, c.a)) return null;
@@ -273,6 +279,7 @@
       if (c.de === undefined || !mismo(V, c.de, c.x)) return { hay: V };
       raiz.v = c.a === undefined ? null : copia(c.a); return null;
     }
+    if (!r.length && c.op === 'hay') { if (V === null && c.a !== undefined) raiz.v = copia(c.a); return null; }
     const ult = c.op === 'grupo' ? r.length : r.length - 1, m = c.m || 0, sale = c.a === undefined && c.op !== 'grupo', quieto = callado || c.op === 'hay';
     if (sale && esObj(r[ult])) movido.add(JSON.stringify(r[ult]));       // si no llega a quitarlo él, ya no puede meterlo en otro sitio
     if (V !== null ? V.borrado === true : m <= ult) return quieto ? null : V === null ? { falta: 0 } : { hay: V, falta: 0 };
@@ -305,7 +312,9 @@
     if (c.op === 'hay') { if (c.a !== undefined) { if (hay === undefined) pon(p, s, copia(c.a)); } else if (hay && typeof hay === 'object' && !esRef(hay) && vacio(hay)) delete p[s]; return null; }
     if (c.op === 'orden') return Array.isArray(hay) ? ordena(p, s, hay, c) : null;
     if (igual(hay, c.a)) return null;
-    if (c.f === 'sello') { if (igual(hay, c.de) || (c.a !== undefined && (hay === undefined || nueva(c.a, hay)))) poner(); return null; }
+    if (c.f === 'sello' || c.f === 'primera') {
+      if (igual(hay, c.de) || (c.x && mismo(hay, c.de, c.x)) || (c.a !== undefined && (hay === undefined || (c.f === 'sello' ? nueva(c.a, hay) : nueva(hay, c.a))))) poner(); return null;
+    }
     if (c.f !== 'sola') {
       if (esRef(hay) && esRef(c.a) && hay.sha256 === c.a.sha256) { pon(p, s, { ...hay, ...copia(c.a) }); return null; }   // el mismo archivo, con algo más dicho de él
       const visto = c.de === undefined ? hay === undefined : hay === undefined ? nada(c.de) : mismo(hay, c.de, c.x);
@@ -358,7 +367,7 @@
     // varios cambios dentro de algo que allí ya no está son un solo choque: lo de aquí, entero, frente a nada
     const out = [], vistos = new Set();
     for (const c of choques) {
-      if (c.falta === undefined || !c.r.length) { out.push(c); continue; }
+      if (c.falta === undefined || (!c.r.length && c.op !== 'grupo')) { out.push(c); continue; }
       const o = { r: c.falta || !muertoOSin(c, remoto) ? c.r.slice(0, c.falta + 1) : [] }, k = JSON.stringify(o.r), de = en(base, o.r), a = en(local, o.r);
       if (vistos.has(k)) continue; vistos.add(k);
       if (de !== undefined) o.de = copia(de); if (a !== undefined) o.a = copia(a); if (c.hay !== undefined) o.hay = c.hay;

@@ -210,6 +210,13 @@ prueba('CB6', 'borrar en uno y cambiar en otro: siempre pregunta, en los dos ór
     ok(d.fab.length === 1 && 'falta' in d.fab[0] && es(d.fab[0].a, d.A === null || !lee(d.A) || d.A.borrado ? B : null), que + ': fusionar lo da en un solo choque, con lo de aquí entero', d.fab);
     ok(d.fba.length === 1 && es(d.fba[0].hay, B) && es(d.fba[0].a ?? null, d.A && d.A.borrado ? d.A : null), que + ': y al revés, con lo que hay', d.fba);
   }
+  // al azar, en los 17 almacenes: uno borra el registro (del todo o con su lápida) y el otro lo cambia; un solo choque, con lo de aquí entero, y «la mía» lo devuelve
+  let azares = 0; for (const [j, { alm, i, v }] of registros.entries()) for (let k = 0; !v.borrado && alm !== 'enviados' && k < 12 * VUELTAS; k++) {
+    const r = azar(j * 131 + k), A = k % 2 ? null : { id: v.id || 'x', borrado: true, at: '2027-02-01T10:00:00.000Z' }; let B = clon(v); for (let t = 1 + Math.floor(r() * 3); t > 0; t--) B = toca(B, r, true);
+    const f = junta(v, B, A, alm); if (!f.choques.length) { ok(!de(v, B, alm).some(c => !c.f && c.op !== 'hay' && !es(c.a, c.de)) || es(de(v, B, alm).filter(c => c.op !== 'grupo' && !c.f && c.op !== 'hay' && typeof (c.a ?? c.de) !== 'object'), []), `${alm} ${i} ${k}: borrado allí y cambiado aquí, sin preguntar`, de(v, B, alm)); continue; }
+    azares++; const q = pon(f.valor, N.insistir(f.choques[0])); ok(f.choques.length === 1 && es(f.choques[0].a, B) && !q.choques.length && es(q.valor, B), `${alm} ${i} ${k}: borrado allí y cambiado aquí`, { f: f.choques, q: q.choques });
+  }
+  ok(azares > 200, 'el azar llega a borrar y cambiar', azares);
   // los dos lo borran
   let d = dos('cobros', COB, () => ({ id: 'co1', cliente: 'c', borrado: true, at: '2027-01-01T12:00:00.000Z' }), () => ({ id: 'co1', cliente: 'c', borrado: true, at: '2027-01-01T13:00:00.000Z' }));
   ok(!d.ab.choques.length && !d.ba.choques.length, 'borrado en los dos, no pregunta', d.ab.choques);
@@ -277,6 +284,13 @@ prueba('CB11', 'lo que encontró la revisión en frío: nada escondido, nada a m
   const CAR = { client: 'c', tray: [], carpetas: [1, 2, 3, 4, 5].map(n => ({ id: 'c' + n, name: 'C' + n, parent: n > 3 ? 'c' + (n - 3) : null, files: [] })) };
   const baja = (l, id) => { const x = new Set([id]); for (let n = -1; n !== x.size;) { n = x.size; for (const c of l) if (x.has(c.parent)) x.add(c.id); } return x; };
   const juega = r => b => { for (let n = 1 + Math.floor(r() * 3); n > 0; n--) { const l = b.carpetas, c = l.length && cual(l, r); if (!c || r() < 0.2) l.push({ id: nueva(r), name: 'N', parent: c ? c.id : null, files: [] }); else if (r() < 0.3) { const x = baja(l, c.id); b.carpetas = l.filter(e => !x.has(e.id)); } else { const x = baja(l, c.id), d = cual([null, ...l.filter(e => !x.has(e.id)).map(e => e.id)], r); c.parent = d; } } };
+  // borradas las dos aquí mientras allí una pasa dentro de la otra: el choque enseña lo que ha quedado, y «la mía» entra a la primera
+  d = dos('bandejas', BAN, b => { b.carpetas[2].parent = 'k1'; }, b => { b.carpetas.splice(1, 2); });
+  ok(d.fab.length === 1 && d.fab[0].hay.parent === null && !pon(d.ab.valor, N.insistir(d.fab[0])).choques.length, 'lo que hay, tal como ha quedado', d.fab);
+  // un círculo que pasa por una carpeta nueva también pregunta; y si la otra ya no está, «la mía» calla y entra
+  d = dos('bandejas', BAN, b => { b.carpetas[2].parent = 'k1'; }, b => { b.carpetas.push({ id: 'kN', name: 'N', parent: 'k2', files: [] }); b.carpetas[1].parent = 'kN'; });
+  ok(d.ab.choques.length === 1 && d.ab.choques[0].otra && !gira(d.ab.valor), 'un círculo por una carpeta nueva pregunta', d.ab);
+  { const sin = con(d.ab.valor, b => { const o = d.ab.choques[0].otra.r[1].id; b.carpetas = b.carpetas.filter(c => c.id !== o); b.carpetas.forEach(c => { if (c.parent === o) c.parent = null; }); }), q = pon(sin, N.insistir(d.ab.choques[0])); ok(!q.choques.length && !gira(q.valor) && !casa(q.valor), 'y si la otra ya no está, entra sin más', q); }
   let giros = 0; for (let k = 0; k < 1500 * VUELTAS; k++) {
     const r = azar(77000 + k); d = dos('bandejas', CAR, juega(r), juega(r)); if (d.ab.choques.some(c => c.otra)) giros++;
     ok(![d.ab, d.ba].some(q => casa(q.valor) || gira(q.valor)), 'carpetas al azar ' + k + ': ni huérfanas ni círculos', [d.A, d.B, d.ab, d.ba]);
@@ -295,6 +309,11 @@ prueba('CB11', 'lo que encontró la revisión en frío: nada escondido, nada a m
   for (const q of [d.ab, d.ba]) ok(!q.choques.length && es(esp(q.valor), { v: 'cambios', desde: h(3) }), 'lo recordado de una espera que ya pasó no vale para la nueva', q);
   d = dos('boards', MES, b => { S(b, 'r1').esperaCliente = { v: 'aprobar', desde: h(1), enviada: h(2) }; }, b => { S(b, 'r1').esperaCliente = { v: 'aprobar', desde: h(1), recordado: h(3) }; });
   for (const q of [d.ab, d.ba]) ok(!q.choques.length && esp(q.valor).enviada === h(2) && esp(q.valor).recordado === h(3), 'la misma espera, nacida en los dos', q);
+  d = dos('boards', MES, b => { S(b, 'r1').esperaCliente = { v: 'aprobar', desde: h(1), enviada: h(4), recordado: h(5) }; }, b => { S(b, 'r1').esperaCliente = { v: 'aprobar', desde: h(2), enviada: h(3), recordado: h(6) }; });
+  for (const q of [d.ab, d.ba]) ok(!q.choques.length && es(esp(q.valor), { v: 'aprobar', desde: h(1), enviada: h(3), recordado: h(6) }), 'desde y enviada, los primeros; recordado, el último', q);
+  d = dos('boards', E, b => { S(b, 'r1').esperaCliente = { v: 'cambios', desde: h(3) }; }, b => { S(b, 'r1').esperaCliente = { v: 'fotos', desde: h(4) }; });
+  ok(esp(d.ab.valor).v === 'cambios' && esp(d.ba.valor).v === 'fotos', 'dos esperas distintas: se queda la del primero, como su estado', [d.ab, d.ba]);
+  ok(es(pon(null, de(null, {}, 'meses')), { valor: {}, choques: [] }), 'un mes vacío, vacío');
   // las fotos de una publicación y sus diapositivas: o las de uno o las del otro, y las dos enteras en la pregunta
   const comp = t => ({ bg: '#fff', velo: null, els: [{ id: 'e1', t: 'texto', txt: t }] }), L = con(MES, b => { Object.assign(S(b, 'r1'), { photos: ['k1', 'f2'], libre: { v: 1, slides: { k1: comp('de antes') } } }); });
   d = dos('boards', L, b => { S(b, 'r1').photos.push('f3'); }, b => { S(b, 'r1').photos[0] = 'k2'; S(b, 'r1').libre.slides = { k2: comp('retocada') }; });

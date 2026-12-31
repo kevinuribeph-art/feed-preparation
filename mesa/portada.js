@@ -404,7 +404,7 @@
       }
     },
     retr: {
-      nombre: 'Retrasadas', encima: true, de(o) { retrDia = !!o.dia; return {}; },   // de la línea de Tu día, con su filtro; de la pastilla de Hoy, con lo que mira ella
+      nombre: 'Retrasadas', encima: true, de(o) { retrDia = o.todas ? 'todas' : !!o.dia; return {}; },   // de la línea de Tu día, con su filtro; de la pastilla de Hoy, con lo que mira ella; del buscador, todas (D-983)
       sale: () => enPag('.pt-v[data-t="tareas"] [data-pp="pt-retr"]') || (V ? null : retrDia ? enPag('.pt-dia [data-pp="pt-retr"]') || enPag('.pt-dia [data-pp="pt-tar"]') : enPag('.pt-t[data-t="hoy"] [data-pp="pt-retr"]') || enPag('.pt-t[data-t="hoy"]')),
       html(R) {
         const d = datos(R), l = retrasadas(d), n = l.filter(x => x.k).length;
@@ -816,7 +816,7 @@
   // ---------- la ventana «Retrasadas» (D-943) ----------
   // Las que cuentan la pastilla de Hoy y las líneas de la ventana de tareas y de Tu día, cada una con su filtro: la que lleva más tiempo, primero
   let retrDia = false;                         // «Retrasadas», abierta desde Tu día
-  const porFiltro = x => P().pasaV(x.k || { tipo: 'centrega', cliente: x.clientes[0], hecha: false }), queCuentan = () => (abierta('tareas') || (abierta('retr') && retrDia) ? porFiltro : cuentas.de(P().st.hq));
+  const porFiltro = x => P().pasaV(x.k || { tipo: 'centrega', cliente: x.clientes[0], hecha: false }), queCuentan = () => (abierta('retr') && retrDia === 'todas' ? () => true : abierta('tareas') || (abierta('retr') && retrDia) ? porFiltro : cuentas.de(P().st.hq));
   const retrasadas = d => cuentas.retrasadas(d).filter(queCuentan()).sort((a, b) => (a.ult || a.dia).localeCompare(b.ult || b.dia) || (a.hora || '99').localeCompare(b.hora || '99'));
   const idRetr = x => (x.k ? x.k.id : idEsp(x));
   function filaRetr(x, d) {

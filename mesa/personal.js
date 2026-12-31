@@ -2983,7 +2983,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     quitarYa: () => Promise.all([...QUITAR.keys()].map(quitarAhora)),   // what was waiting to go from its web, now (lot 4, D-558)
     pintar, refrescar, cargarTK, estadoEsp, cestPoner, estadoPedir, menuEstados, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
     TD0, verN, nuevaHTML, entregablesV, enLista, sueltas, tituloN, conTxt, esReunion, nombreC, saliendo: id => SALE.has(id), repasar: () => { if (ocupada()) pendiente = true; else pintar(); },   // «Tu día» (portada.js, D-966)
-    nuevaN, nuevaDe, vaciarNueva, campoN, camposNueva, cajaN, ponerNueva, crearDesdeCampo, avisoN, ponAviso, pasoN, cuandoN, diaN, pastillaPon, clasesN, trasClic, cosasV, pasaV, deV, tipoV, tramoV, TRAB, verTareas, verCamp, eliminar,   // the window of Tareas (portada.js, D-938 to D-944) and its field (sesiones.js)
+    nuevaN, nuevaDe, deFiltro, vaciarNueva, campoN, camposNueva, cajaN, ponerNueva, crearDesdeCampo, avisoN, ponAviso, pasoN, cuandoN, diaN, pastillaPon, clasesN, trasClic, cosasV, pasaV, deV, tipoV, tramoV, TRAB, verTareas, verCamp, eliminar,   // the window of Tareas (portada.js, D-938 to D-944) and its field (sesiones.js)
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
     get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },
     cardT: { quitar: () => { clearTimeout(cardT); cardT = null; }, poner: f => { clearTimeout(cardT); cardT = setTimeout(f, 400); } }

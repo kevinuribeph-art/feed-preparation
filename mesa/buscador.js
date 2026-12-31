@@ -57,20 +57,21 @@
     });
 
     // las publicaciones de todos los meses, cada una una vez: una colaboración está en dos tableros
+    const cont = c => !!(X.esContenido && X.esContenido(c));   // los tableros viejos de un cliente de «Solo contenido» no se ven ni se abren (D-312): sus publicaciones, tampoco
     for (const o of R.pubs) {
-      const cs = o.clientes.filter(p.cliOk); if (!cs.length) continue;
+      const cs = o.clientes.filter(c => p.cliOk(c) && !cont(c)); if (!cs.length || cont(o.B.client)) continue;
       const canc = o.e0 === 'cancelado', x = { tipo: 'post', s: o.s, B: o.B, clientes: cs, dia: o.dia, hora: o.hora, e: o.e, reel: o.reel, ts: o.ts, cat: o.ya ? 'pasado' : '' };
       const k = canc ? 'ca' : o.e === 'publicado' ? 'si' : o.dia && o.ya ? 'pa' : o.e === 'programado' ? 'ok' : o.e === 'aprobar' ? 'es' : 'no', pide = k !== 'pa' && !canc && pide1(x) && motivo(x);
       const como = pide || { ca: 'Cancelado', ok: 'Programado', si: 'Publicado', pa: 'Se ha pasado', es: 'Espera al cliente' }[k] || M.portada._falta({ k, x }).replace(/^Lista$/, 'Sin programar');
       const f = (o.s.photos || [])[0];
       pon({ k: 'pub', u: 'pub:' + o.s.id, foto: f || '', ico: 'foto', t: X.shortLabel(o.s.name, o.s.type) || 'Publicación', s: `${cs.map(nombre).join(' × ')} · ${como}`, m: canc && !o.dia ? '' : cuando(o.dia, o.hora), mc: k === 'pa' ? 'red' : '',
-        g: canc ? 'Canceladas' : k === 'pa' ? 'Se han pasado' : k === 'si' ? 'Publicadas' : o.dia ? 'Próximas' : 'Sin fecha', o: canc ? 5 * GR - o.ts : k === 'pa' ? o.ts : k === 'si' ? 4 * GR - o.ts : o.dia ? GR + o.ts : 2 * GR,
+        g: canc ? 'Canceladas' : k === 'pa' ? 'Se han pasado' : k === 'si' ? 'Publicadas' : o.dia ? 'Próximas' : 'Sin fecha', o: canc ? 6 * GR - o.ts : k === 'pa' ? o.ts : k === 'si' ? 4 * GR - o.ts : o.dia ? GR + o.ts : 2 * GR,
         x: `${deDia(o.dia)} ${o.reel ? 'reel' : o.k === 'c' ? 'carrusel' : 'foto'} ${{ pa: 'sin publicar', no: 'sin programar', es: 'en revisión' }[k] || ''}`, pa: k === 'pa', ab: () => p.abrirPost(o.B.key, o.s.id) });
     }
     // las historias: un cliente y un día, una sola cosa, como en todo el inicio
     for (const h of M.portada._r.historias({ hs: R.hs, ve: () => true }, () => true)) {
-      const c = h.clientes[0]; if (!p.cliOk(c)) continue; const fue = h.dia < hoy, ts = X.ts(h.dia + 'T12:00:00Z');
-      pon({ k: 'pub', u: `hs:${c}|${h.dia}`, foto: '', ico: 'historias', t: pl(h.n, 'historia', 'historias'), s: `${nombre(c)} · ${fue ? 'Publicadas' : !h.sin ? 'Programadas' : h.sin === h.n ? 'Sin programar' : `${h.sin} sin programar`}`.replace(/as$/, t => (h.n === 1 ? 'a' : t)), m: cuando(h.dia), mc: '', g: fue ? 'Publicadas' : 'Próximas', o: fue ? 4 * GR - ts : GR + ts, x: deDia(h.dia) + ' historias', ab: () => p.abrirHist(h.B.key) });
+      const c = h.clientes[0]; if (!p.cliOk(c) || cont(c)) continue; const fue = h.dia < hoy, ts = X.ts(h.dia + 'T12:00:00Z'), como = h.sin ? M.portada._falta({ k: 'no', x: h }) : (fue ? 'Publicada' : 'Programada') + (h.n === 1 ? '' : 's');
+      pon({ k: 'pub', u: `hs:${c}|${h.dia}`, foto: '', ico: 'historias', t: pl(h.n, 'historia', 'historias'), s: `${nombre(c)} · ${como}`, m: cuando(h.dia), mc: '', g: !fue ? 'Próximas' : h.sin ? 'Historias pasadas' : 'Publicadas', o: !fue ? GR + ts : (h.sin ? 5 : 4) * GR - ts, x: deDia(h.dia) + ' historias', ab: () => p.abrirHist(h.B.key) });
     }
 
     // las tareas, las sesiones y las reuniones, y las notas sueltas, que en «Tu día» son tareas sin fecha
@@ -114,11 +115,11 @@
   const puedo = () => !I().mira && P().puede(), sabe = c => !!(I().finanzas && I().finanzas.sabe && I().finanzas.sabe(c)), crea = k => () => E().mas.crear(k);
   // en el inicio, sin nada abierto y ya dibujado: recién abierta la Mesa, aún se está leyendo
   function enInicio(f, n = 0) { const p = P(); if (!n) { E().cerrar(); if (!p.alInicio()) return; } if (p.D && p.st.on) f(); else if (n < 150 && p.st.on) setTimeout(enInicio, 40, f, n + 1); }
-  const ventana = k => () => enInicio(() => E().venAbrir(k));
+  const ventana = (k, o) => () => enInicio(() => E().venAbrir(k, o));
   const HACER = [
     ['tarea', 'tarea', 'Nueva tarea', crea('tarea'), puedo], ['sesion', 'camara', 'Nueva sesión', crea('sesion'), puedo], ['reunion', 'reunion', 'Nueva reunión', crea('reunion'), puedo],
     ['cobro', 'euro', 'Nuevo cobro', crea('cobro'), () => puedo() && sabe('nuevo')], ['semana', 'fecha', 'Tu semana', () => enInicio(() => P().verTareas('semana'))], ['prog', 'foto', 'Falta programar', ventana('prog')],
-    ['esp', 'reloj', 'Esperando al cliente', ventana('esp')], ['cob', 'euro', 'Por cobrar', () => I().finanzas.ir('ingresos'), () => sabe('ingresos')], ['retr', 'tarea', 'Tareas retrasadas', ventana('retr')]
+    ['esp', 'reloj', 'Esperando al cliente', ventana('esp')], ['cob', 'euro', 'Por cobrar', () => I().finanzas.ir('ingresos'), () => sabe('ingresos')], ['retr', 'tarea', 'Tareas retrasadas', ventana('retr', { todas: true })]
   ];
   const hacer = () => HACER.filter(h => !h[4] || h[4]()).map(([k, ico, t, ab, no]) => ({ k: 'hac', u: 'hac:' + k, ico, t, s: '', m: '', z: llano(t), ab, crea: !!no && k !== 'cob' }));
   const filaCrea = q => (puedo() ? { k: 'cre', u: 'cre', ico: 'mas', t: `Crear la tarea «${q}»`, s: '', m: '', crea: true, ab: () => crearTarea(q) } : null);
@@ -131,7 +132,7 @@
     (function va() {
       const c = p.campoN(false); if (!c || D.activeElement !== c) { if (n++ < 120 && p.st.on) setTimeout(va, 40); return; }
       if (!c.value.trim()) { c.value = txt; c.dispatchEvent(new Event('input', { bubbles: true })); p.crearDesdeCampo(undefined, false); return; }
-      const hace = q => M.personal.crearTarea({ txt, fecha: p.verN(false).fecha, ...q }), f = p.nuevaDe(false);
+      const hace = async q => { const r = await M.personal.crearTarea({ txt, fecha: E().baseDia(), ...q }); if (r) E().creada(r); }, f = p.deFiltro();   // ni el día ni de quién era la otra: lo que mira «Tu día»
       if (f != null) hace(f === p.PERS ? { personal: true } : { clientes: f }); else M.personal.pregunta.abrir({ ancla: () => p.cajaN(false), foco: () => p.campoN(false), alElegir: hace });
     })();
   }
@@ -144,7 +145,7 @@
   // ---------- la lectura ----------
   // L = { D, R, d, filas, por (clave → fila), todo: si es de todos los meses }. En la página, la suya; en un tablero, al momento lo que haya, con el mes
   // abierto en su sitio, y en cuanto se leen los demás se completa
-  let L = null, lee = 0;
+  let L = null, lee = 0, fallo = false;
   function calcula(Dt, todo) {
     const p = P(), R = p.calcular(Dt), d = M.portada.deLectura(R), filas = filasDe(R, x => M.portada._r.pide(d, x));
     L = { D: Dt, R, d, filas, por: new Map(filas.map(f => [f.u, f])), todo };
@@ -156,8 +157,8 @@
   // entera, de lo guardado. Si mientras tanto se cierra o empieza otra, la que llega tarde no cuenta
   async function leer() {
     const n = ++lee, p = P(), KC = I().camp; let Dt;
-    try { [Dt] = await Promise.all([p.leer(), KC && !KC.listo() ? KC.leer().catch(() => {}) : null, I().cob.leer().catch(() => {})]); } catch (e) { return; }
-    if (n !== lee || !B) return; calcula(Dt, true); repinta();
+    try { [Dt] = await Promise.all([p.leer(), KC && !KC.listo() ? KC.leer().catch(() => {}) : null, I().cob.leer().catch(() => {})]); } catch (e) { if (n === lee && B) { fallo = true; repinta(); } return; }
+    if (n !== lee || !B) return; fallo = false; calcula(Dt, true); repinta();
     Promise.all(Dt.CL.map(c => p.kitColor(c.id, Dt))).then(() => { if (n === lee && B) avatares(); });   // el color de los que tienen diseños
   }
   let tLee = 0; const cambia = () => { if (!B || !B.ab) return; clearTimeout(tLee); tLee = setTimeout(leer, 120); };   // algo ha cambiado, aquí o en otra ventana
@@ -166,9 +167,9 @@
   function vacio() {
     const p = P(), { R, d, por } = L, c = M.portada._r, de = u => por.get(u), hoy = R.hoy, ya = new Set(), usa = l => l.filter(f => f && !ya.has(f.u) && ya.add(f.u));
     const pas = usa(d.items.filter(x => x.tipo === 'post' && x.cat === 'pasado').map(x => de('pub:' + x.s.id))), deu = usa(d.items.filter(x => x.tipo === 'cobro' && x.cat === 'pasado').map(x => de('fac:' + x.r.id))), pid = usa(c.piden(d).map(x => de('pub:' + x.s.id))), re = c.retrasadas(d);
-    const mas = (k, uno, unas) => n => ({ k: 'hac', u: 'mas:' + k + uno, ico: k === 'fac' ? 'euro' : 'foto', t: n === 1 ? uno : unas(n), s: '', m: '', tipo: k });
-    const at = [...tres(pas, mas('pub', '1 publicación más se ha pasado', n => `${n} publicaciones más se han pasado`)), ...tres(deu, mas('fac', '1 factura más, retrasada', n => `${n} facturas más, retrasadas`)), ...tres(pid, mas('pub', '1 publicación más con cambios', n => `${n} publicaciones más con cambios`))];
-    if (re.length) { const n = Math.max(...re.map(x => p.difD(x.ult, hoy))); at.push({ k: 'hac', u: 'hac:retr', ico: 'tarea', t: re.length === 1 ? '1 tarea retrasada' : re.length + ' tareas retrasadas', s: '', m: re.length === 1 ? (n === 1 ? 'De ayer' : `hace ${n} días`) : `La más antigua, ${n === 1 ? 'de ayer' : `hace ${n} días`}`, mc: 'ter', ab: ventana('retr') }); }
+    const mas = (k, uno, unas, q) => n => ({ k: 'hac', u: 'mas:' + k + uno, ico: k === 'fac' ? 'euro' : 'foto', t: n === 1 ? uno : unas(n), s: '', m: '', tipo: k, q });
+    const at = [...tres(pas, mas('pub', '1 publicación más se ha pasado', n => `${n} publicaciones más se han pasado`)), ...tres(deu, mas('fac', '1 factura más, retrasada', n => `${n} facturas más, retrasadas`)), ...tres(pid, mas('pub', '1 publicación más con cambios', n => `${n} publicaciones más con cambios`, 'pide cambios'))];
+    if (re.length) { const n = Math.max(...re.map(x => p.difD(x.ult, hoy))); at.push({ k: 'hac', u: 'hac:retr', ico: 'tarea', t: re.length === 1 ? '1 tarea retrasada' : re.length + ' tareas retrasadas', s: '', m: re.length === 1 ? (n === 1 ? 'De ayer' : `hace ${n} días`) : `La más antigua, ${n === 1 ? 'de ayer' : `hace ${n} días`}`, mc: 'ter', ab: ventana('retr', { todas: true }) }); }
     const min = Math.floor(I().ahora() / 6e4) * 6e4, si = usa(d.items.filter(x => x.dia === hoy && x.hora && x.ts >= min && !x.hecha && x.cat !== 'pasado' && (x.tipo === 'post' || x.tipo === 'tarea' || x.tipo === 'sesion')).sort((a, b) => a.ts - b.ts).slice(0, 3).map(x => de(x.tipo === 'post' ? 'pub:' + x.s.id : 'tk:' + x.k.id)));
     return [{ n: 'Pide tu atención', l: at }, { n: 'Lo siguiente', l: si }, { n: 'Lo último que abriste', l: usa(ultimas().map(de)).slice(0, 3) }, { n: 'Crear', l: hacer().filter(h => /^hac:(tarea|sesion|reunion)$/.test(h.u)) }].map(g => ({ k: 'vac', hay: 0, ...g }));
   }
@@ -207,8 +208,9 @@
     if (!B || !L) return; const l = lista(), u = queda && B.tocada && B.F[B.i] ? B.F[B.i].u : null, top = queda ? l.scrollTop : 0, n = queda ? B.n : 0, i0 = queda ? B.i : 0;
     B.G = grupos(L.filas, { q: B.q, tp: B.tp, vacio, hacer: hacer(), crea: filaCrea }); B.F = B.G.flatMap(g => g.l); B.n = 0;
     const q = B.q.trim(), nada = !B.F.length || B.F[0].k === 'cre', j = u ? B.F.findIndex(y => y.u === u) : -1;
-    l.innerHTML = nada && (q || B.tp !== 'todo') ? `<p class="bu-no" role="status">${q ? `Nada con «${esc(q)}»` : 'Nada'}${B.tp === 'todo' ? '' : ' en ' + nomTipo(B.tp).toLowerCase()}${L.todo ? '.' : ' en este mes. Leyendo los demás…'}</p>` : '';
-    B.i = Math.max(0, Math.min(j >= 0 ? j : i0, B.F.length - 1)); pintaHasta(Math.max(TANDA, n, B.i + 1)); l.scrollTop = top; marca(false);
+    const C = I().cob, no = `${q ? `Nada con «${q}»` : 'Nada'}${B.tp === 'todo' ? '' : ' en ' + nomTipo(B.tp).toLowerCase()}`, di = !nada || (!q && B.tp === 'todo') ? '' : B.tp === 'fac' && C.mal && C.mal() ? 'No se pudieron leer los cobros. Recarga la Mesa.' : L.todo ? no + '.' : fallo ? no + '. Los demás meses no se pudieron leer: recarga la Mesa.' : no + ' todavía. Leyendo los demás meses…';
+    l.innerHTML = di ? `<p class="bu-no">${esc(di)}</p>` : ''; if (q$('.bu-vo').textContent !== di) q$('.bu-vo').textContent = di;
+    B.i = Math.max(0, Math.min(j >= 0 ? j : i0, B.F.length - 1)); pintaHasta(Math.max(TANDA, n, B.i + 1)); l.scrollTop = top; marca(false); if (D.activeElement === D.body) campo().focus({ preventScroll: true });
   }
   // la fila marcada y, abajo, lo que se le puede hacer. `ver`: que quede a la vista, con su título
   function marca(ver) {
@@ -234,14 +236,14 @@
   // o: { foco: a dónde vuelve al cerrarlo }. Da si se ha abierto
   function abrir(o = {}) {
     if (B && B.ab) return true; const p = P(), X = I(), no = donde(o.foco); if (no) { if (no === 'algo') X.toast(NO, { key: 'bu-no' }); return false; }
-    E().mas.cerrar(true); const a = D.activeElement, foco = o.foco || (a && a !== D.body ? a : null); if (M.diaVentana) M.diaVentana.cerrar(); if (M.avisosUI) M.avisosUI.cerrar(); if (M.controles && M.controles.cerrar) M.controles.cerrar(); p.salirDQ(); p.cerrarMenu(); if (X.menuCerrar) X.menuCerrar(); E().globo.cerrar();   // lo que flota, como al pulsar fuera
-    if (B) quita();
-    const el = D.createElement('div'); el.className = 'bu'; el.innerHTML = `<div class="bu-ve" data-bu="cerrar"></div><div class="bu-c" role="dialog" aria-modal="true" aria-label="Buscar en la Mesa"><div class="bu-h">${LUPA}<input type="text" class="bu-q" data-bu="campo" role="combobox" aria-expanded="true" aria-controls="bu-l" aria-autocomplete="list" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" placeholder="Buscar en la Mesa" aria-label="Buscar en la Mesa"><button type="button" class="bu-ce" data-bu="cerrar" aria-label="Cerrar">${p.ICO.x}</button></div><div class="bu-t" role="group" aria-label="Qué se busca"></div><div class="bu-l" id="bu-l" role="listbox" aria-label="Resultados"></div><div class="bu-p" aria-hidden="true"></div></div>`;
+    E().mas.cerrar(true); if (M.diaVentana) M.diaVentana.cerrar(); if (M.avisosUI) M.avisosUI.cerrar(); if (M.controles && M.controles.cerrar) M.controles.cerrar(); p.salirDQ(); p.cerrarMenu(); if (X.menuCerrar) X.menuCerrar(true); E().globo.cerrar();   // lo que flota, como al pulsar fuera
+    if (B) quita(); const a = D.activeElement, foco = o.foco || (a && a !== D.body ? a : null);   // detrás: lo que flotaba ya ha devuelto el suyo
+    const el = D.createElement('div'); el.className = 'bu'; el.innerHTML = `<div class="bu-ve" data-bu="cerrar"></div><div class="bu-c" role="dialog" aria-modal="true" aria-label="Buscar en la Mesa"><div class="bu-h">${LUPA}<input type="text" class="bu-q" data-bu="campo" role="combobox" aria-expanded="true" aria-controls="bu-l" aria-autocomplete="list" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" placeholder="Buscar en la Mesa" aria-label="Buscar en la Mesa"><button type="button" class="bu-ce" data-bu="cerrar" aria-label="Cerrar">${p.ICO.x}</button></div><div class="bu-t" role="group" aria-label="Qué se busca"></div><div class="bu-l" id="bu-l" role="listbox" aria-label="Resultados"></div><div class="bu-p" aria-hidden="true"></div><p class="bu-vo" role="status"></p></div>`;
     B = { el, ab: true, q: '', tp: 'todo', i: 0, G: [], F: [], n: 0, foco, en: Date.now(), xy: '', pie: null, tocada: false, mo: null }; q$('.bu-t').innerHTML = tiposHTML();
     el.addEventListener('click', clic); el.addEventListener('input', () => { B.q = campo().value; B.tocada = false; repinta(false); }); el.addEventListener('mousemove', raton);
     el.addEventListener('mousedown', e => { if (!e.target.closest('.bu-q')) e.preventDefault(); });   // apretar en una fila no le quita el cursor al campo
     lista().addEventListener('scroll', () => { const l = lista(); if (l && B.n < B.F.length && l.scrollTop + l.clientHeight > l.scrollHeight - 400) pintaHasta(B.n + TANDA); }, { passive: true });
-    X.root().append(el); X.root().classList.add('bu-on'); B.mo = new MutationObserver(() => { const r = I().root(); if (r.querySelector('.lock') || r.classList.contains('client')) cerrar({ ya: true }); }); B.mo.observe(X.root(), { childList: true, attributes: true, attributeFilter: ['class'] });   // en pausa, o en «Vista cliente»: ya no es su sitio
+    X.root().append(el); X.root().classList.add('bu-on'); B.mo = new MutationObserver(() => { const r = I().root(); if (r.querySelector('.lock, .detail:not([hidden])') || r.classList.contains('client')) cerrar({ ya: true }); }); B.mo.observe(X.root(), { childList: true, attributes: true, attributeFilter: ['class'] }); for (const d of X.root().querySelectorAll('.detail')) B.mo.observe(d, { attributes: true, attributeFilter: ['hidden'] });   // en pausa, en «Vista cliente» o si la Mesa abre sola una ventana: ya no es su sitio
     campo().focus({ preventScroll: true }); alMomento(); repinta(false); if (!p.st.on || !p.D) leer();
     if (!p.pocoMov()) { q$('.bu-c').animate([{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: SALE, easing: 'cubic-bezier(.2,.8,.2,1)' }); q$('.bu-ve').animate([{ opacity: 0 }, { opacity: 1 }], { duration: SALE, easing: 'linear' }); }
     return true;
@@ -255,23 +257,23 @@
 
   // ---------- usarlo ----------
   function abre(y) {
-    if (!y) return; if (y.tipo) return tipo(y.tipo); const p = P();
+    if (!y) return; if (y.tipo) { if (y.q) B.q = campo().value = y.q; return tipo(y.tipo); } const p = P();
     if (/^(pub|cli|tk|fac|ent|cam|hs):/.test(y.u)) p.lsSet(LS, JSON.stringify(reciente(ultimas(), y.u)));
     cerrar({ ya: true }); if (y.crea && !puedo()) return I().avisoTurno('Esta ventana solo mira: pulsa «Usar aquí» para crear algo.'); y.ab();
   }
   // Hecha o cobrada sin abrirla, con «Deshacer»; el buscador se queda donde estaba
-  let haciendo = false;
+  let haciendo = false, tHaz = -1e9;
   async function haz(y) {
-    if (!y || !y.r || haciendo) return; const p = P(); haciendo = true;
+    if (!y || !y.r || haciendo) return; const ya = performance.now() - tHaz < 450; tHaz = performance.now(); if (ya) return; const p = P(); haciendo = true;   // dos seguidos: la siguiente ya está en el sitio de la primera y se marcaría sola (D-911)
     try {
       if (y.k === 'fac') { if (!(await p.cobrar(y.id))) return; }
       else {
         const r = p.TK.get(y.id), antes = r && p.copia(r); if (!r || r.hecha) return;
         if (!(await p.marcar(y.id, true))) return I().toast('No se ha podido guardar. Vuelve a intentarlo.', { key: 'bu-ok' });
         const paso = p.H.u[p.H.u.length - 1], luego = p.copia(p.TK.get(y.id)); if (p.st.on) p.repasar();
-        I().toast(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'bu-ok', onAction: async () => { await E().volver(paso, [antes], [luego]); otra(); } });
+        I().toast(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'bu-ok:' + y.id, onAction: async () => { await E().volver(paso, [antes], [luego]); otra(); } });
       }
-    } finally { haciendo = false; if (B) B.tocada = false; otra(); }   // la hecha se va a su sitio: lo marcado se queda en este
+    } finally { haciendo = false; tHaz = performance.now(); if (B) B.tocada = false; otra(); }   // la hecha se va a su sitio: lo marcado se queda en este
   }
   const otra = () => { if (!B || !L) return; calcula(L.D, L.todo); repinta(); };
   function clic(e) {
@@ -282,12 +284,13 @@
     if (e.detail) E().tapa(); if (k === 'cerrar') cerrar(); else abre(y);
   }
   // el ratón marca la fila solo si se mueve él: al desplazar con las flechas, la que pasa por debajo no
-  function raton(e) { const xy = e.clientX + '/' + e.clientY, f = e.target.closest('.bu-f'); if (xy === B.xy) return; B.xy = xy; if (f && +f.dataset.n !== B.i) { B.i = +f.dataset.n; B.tocada = true; marca(false); } }
+  function raton(e) { const xy = e.clientX + '/' + e.clientY, f = e.target.closest('.bu-f'); if (xy === B.xy) return; const era = B.xy; B.xy = xy; if (!era) return; if (f && +f.dataset.n !== B.i) { B.i = +f.dataset.n; B.tocada = true; marca(false); } }
   // Las teclas, antes que nadie (MESA._in.teclaEncima). Con él abierto ninguna llega a lo de debajo; lo que hace el navegador en el campo, sí. Da si es suya
   const esK = e => e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'k';   // ⌘K, como en Finanzas: ⌃K, en un campo del Mac, borra hasta el final
   function teclas(e) {
     if (!B || !B.ab) { if (!esK(e) || e.isComposing) return false; if (e.repeat) return false; const x = donde(); if (x === 'no') return false; e.preventDefault(); e.stopImmediatePropagation(); abrir(); return true; }
-    e.stopImmediatePropagation(); const k = e.key, t = D.activeElement, en = t === campo(), hago = () => e.preventDefault(); if (e.isComposing) return true;
+    e.stopImmediatePropagation(); if (D.activeElement === D.body) campo().focus({ preventScroll: true });   // lo que tenía el cursor ya no está (un «Deshacer» pulsado)
+    const k = e.key, t = D.activeElement, en = t === campo(), hago = () => e.preventDefault(); if (e.isComposing) return true;
     if (esK(e)) { hago(); if (!e.repeat) cerrar(); return true; }
     if (k === 'Escape') { hago(); cerrar(); return true; }
     if (k === 'Tab') { const l = [...B.el.querySelectorAll('input, button:not([tabindex="-1"])'), ...I().root().querySelectorAll('.toasts button')].filter(n => n.getClientRects().length), i = l.indexOf(t); hago(); l[i < 0 ? 0 : (i + (e.shiftKey ? l.length - 1 : 1)) % l.length].focus(); return true; }   // no sale de aquí; el «Deshacer» de abajo, también
@@ -315,9 +318,9 @@
 #mesa .bu-f{display:flex;align-items:center;gap:13px;height:47px;padding:0 9px 0 14px;border-radius:13px;font-size:15px;cursor:pointer}#mesa .bu-f.on{background:color-mix(in srgb,var(--dato) 15%,transparent)}
 #mesa .bu-i{flex:none;display:grid;place-items:center;width:30px;color:var(--ink-2)}#mesa .bu-i>svg{width:20px;height:20px}#mesa .bu-i .pp-ava{width:30px;height:30px;font-size:11.5px}
 #mesa .bu-fo{display:grid;place-items:center;width:30px;height:38px;overflow:hidden;border-radius:6px;background:var(--bg-3)}#mesa .bu-fo img{display:block;width:100%;height:100%;object-fit:cover}#mesa .bu-fo svg{width:16px;height:16px}
-#mesa .bu-x{flex:1;min-width:0;display:flex;align-items:baseline;gap:9px;white-space:nowrap}#mesa .bu-x b{flex:0 1 auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis}#mesa .bu-x small{flex:0 1 auto;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
-#mesa .bu-x.bu-cto b{flex:none}#mesa .bu-f.he .bu-x b{font-weight:400;text-decoration:line-through;color:var(--mute)}
-#mesa .bu-m{flex:none;font-size:13.5px;white-space:nowrap;color:var(--ink-2)}#mesa .bu-m.red{color:var(--red)}#mesa .bu-m.ter{color:var(--acc-ink)}#mesa .bu-m.az{color:var(--bu-az)}
+#mesa .bu-x{flex:1;min-width:0;display:flex;align-items:baseline;gap:9px;white-space:nowrap}#mesa .bu-x b{flex:0 4 auto;min-width:30%;font-weight:600;overflow:hidden;text-overflow:ellipsis}#mesa .bu-x small{flex:0 1 auto;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+#mesa .bu-x.bu-cto b{flex:none;min-width:0}#mesa .bu-f.he .bu-x b{font-weight:400;text-decoration:line-through;color:var(--mute)}
+#mesa .bu-m{flex:0 1 auto;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-size:13.5px;white-space:nowrap;color:var(--ink-2)}#mesa .bu-m.red{color:var(--red)}#mesa .bu-m.ter{color:var(--acc-ink)}#mesa .bu-m.az{color:var(--bu-az)}
 #mesa .bu{--bu-az:#38649A}:root[data-theme="dark"] #mesa .bu{--bu-az:#7FA6D6}
 #mesa .bu-in{flex:none;visibility:hidden;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--ink);color:var(--bg)}#mesa .bu-in svg{width:16px;height:16px;stroke-width:2.2}#mesa .bu-f.on .bu-in{visibility:visible}
 #mesa .bu-r{flex:none;display:none;align-items:center;gap:6px;height:30px;margin:0;padding:0 11px 0 9px;border:0;border-radius:15px;background:var(--panel-2);box-shadow:0 0 0 1px var(--line-strong);font-size:13px;font-weight:600;white-space:nowrap}#mesa .bu-f.on .bu-r{display:inline-flex}#mesa .bu-r svg{width:14px;height:14px;stroke-width:2.6;color:var(--ok)}#mesa .bu-r:hover{background:var(--bg-3)}
@@ -325,6 +328,7 @@
 #mesa .bu-p kbd{box-sizing:border-box;display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border:0;border-radius:7px;background:none;box-shadow:inset 0 0 0 1px var(--line-strong);font:400 12px var(--font);color:var(--ink)}#mesa .bu-p kbd:first-of-type{margin-left:4px}
 @media (max-width:820px){#mesa .bu-b{padding:0 9px;font-size:14px}#mesa .bu-p{gap:14px;padding:0 18px}}
 @media (max-width:640px){#mesa .bu-pt{display:none}#mesa .bu-r{font-size:0;gap:0;padding:0 8px}}
+#mesa .bu-vo{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media print{#mesa .bu{display:none}}
 `;
 

@@ -46,8 +46,8 @@ Aquí, el mapa y las reglas.
   | `rueda.js` | la rueda del cliente en el iPhone (D-800) y la de los filtros del inicio en el Mac (D-913): copia byte a byte de la de Finanzas, que manda (D-801) |
   | `movil.js` | la cara del iPhone: ninguna regla de la Mesa aquí, todo sale del núcleo |
   | `kits/<marca>.json` + `kits/fonts/` | los kits de marca del diseñador y del editor |
-- **Finanzas dentro (D-816 a D-822, D-826, D-827, D-912):** la barra de la izquierda y todo lo que hay detrás son de Finanzas (`finanzas-personal`), en un marco
-  debajo de `#mesa`; aquí solo está `finanzas.js`. Se hablan con `postMessage` y el origen exacto, sin un solo dato: el contrato, en `MAPA.md`. Lo que abre algo de Finanzas, solo si ella dijo `sabe` (D-912): si calla, ni se abre ni lo parece.
+- **Finanzas dentro (D-816 a D-822, D-826, D-827, D-912, D-976):** la barra de la izquierda y todo lo que hay detrás son de Finanzas (`finanzas-personal`), en un marco
+  debajo de `#mesa`; aquí solo están `finanzas.js` y el menú del + (`portada.js`). Se hablan con `postMessage` y el origen exacto, sin un solo dato: el contrato, en `MAPA.md`. Lo que abre algo de Finanzas, solo si ella dijo `sabe` (D-912): si calla, ni se abre ni lo parece.
   Lo nuevo de la Mesa que flote va dentro de `#mesa` (si no, se quedaría encima de Finanzas), una recarga propia pasa por `MESA._in.recargar()`
   (D-821; si no se acaba de pulsar, dentro de `MESA._in.finanzas.alVolver`) y una «Vista cliente» nueva se suma a `vista()` de `finanzas.js` (D-820).
 - **El iPhone** aplica cada cambio como una operación en una cola que una Mesa anterior no lee: lo nuevo de cada lote, en su propia

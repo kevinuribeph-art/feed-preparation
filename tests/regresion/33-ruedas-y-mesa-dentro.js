@@ -395,7 +395,7 @@
       for (const m of t.matchAll(/([^{}\n]*)\{([^{}]*position:fixed[^{}]*)\}/g)) if (/(?:^|;)(?:inset|left):0/.test(m[2]) && !/left:var\(--md-barra, 0px\)/.test(m[2])) fijo.push(m[1].trim().split(/[\s,]+/).pop().replace(/^`/, '').replace(/.*(\.cghost)$/, '$1'));
     }
     igual(vw, [], 'un «vw» sin restar la barra'); igual(ancho, [], 'decide con la ventana y no con MESA._in.anchura.util()'); ok(vals.size >= 13, 'solo se ven ' + vals.size + ' anchos en «vw»');
-    igual([...new Set(fijo)].sort(), ['#fin-marco', '.cghost', '.hv-ghost', '.pdghost', '.pp-hh'], 'fijo a la izquierda de la ventana: solo los fantasmas, que van con el cursor, lo que se coloca al abrirse y el marco de Finanzas, que lleva la barra (D-816)');
+    igual([...new Set(fijo)].sort(), ['#fin-marco', '.cghost', '.hv-ghost', '.pdghost', '.pp-hh', '.pt-mas'], 'fijo a la izquierda de la ventana: solo los fantasmas, que van con el cursor, lo que se coloca al abrirse el marco de Finanzas, que lleva la barra (D-816), y el menú del +, que la tapa (D-976)');
     const c = D.createElement('div'); c.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;width:3000px'; c.innerHTML = [...vals].map(v => `<div style="width:${/^(calc|min)\(/.test(v) ? v : `calc(${v})`}"></div>`).join(''); M._in.root().append(c);
     try { for (const w of [600, 900, 1280]) { const l = []; for (const b of [0, MD_B]) { M._test.barra(b); await mdMarco(w + b); l.push([...c.children].map(e => Math.round(e.getBoundingClientRect().width * 10) / 10)); } ok(l[0].every(x => x > 0 && x < 1300), 'un ancho no vale: ' + json(l[0])); igual(l[1], l[0], `con ${w} de hueco`); } } finally { c.remove(); }
   }));

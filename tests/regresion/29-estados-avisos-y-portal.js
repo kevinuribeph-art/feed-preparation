@@ -193,58 +193,25 @@
     await tablero([pub(1)]); await sinTareas();
     const blq = () => qa('.pp-clientes .pp-bw[data-c]').map(b => b.dataset.c).filter(DE_PRUEBA_O_ESP);
     const esps0 = new Set(); const DE_PRUEBA_O_ESP = id => DE_PRUEBA(id) || esps0.has(id);
-    const sel = () => q('.pp-clientes [data-pp="cest"]');
-    const elegir = async v => { const s = sel(); ok(s, 'sin desplegable'); s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); await M.personal.render(); await espera(30); };
+    const con = async (...e) => { await M.personal.render(); M.personal._p.cfPon({ ...M.personal._p.CF0, e }); await M.personal.render(); await espera(30); };   // al día a propósito (D-950): la rueda «Estado»
     try {
-      await hfPersonal(); await hfCli2();
-      ok(M._in.CL.every(c => hfE().de(c) === 'activo'), 'la batería empieza con algún cliente que no está activo');
-      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render();
-      ok(sel() && sel().value === 'activo', 'con todos activos no sale el desplegable');
-      const c = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-10', importe: 200, emitida: '2026-10-01', vence: '2026-10-15' }, { cliente: CLIENTE2, periodo: '2026-10', importe: 100, emitida: '2026-10-01', vence: '2026-10-15' }]); ok(c && c.ok, 'los cobros');
-      await M.personal.render(); igual(ptN('cob'), '300 €', 'los totales con los dos');
-      await M.estadoCliente(CLIENTE2, 'pausa'); await M.personal.render(); await espera(30);
-      const s = sel(); ok(s && s.hasAttribute('data-cuenta'), 'sin desplegable con uno en pausa');
-      igual([...s.options].map(o => [o.value, o.textContent, o.dataset.nota]), [['activo', 'Activos', String(M._in.CL.filter(x => hfE().de(x) === 'activo').length)], ['pausa', 'En pausa', '1']], 'sus estados y cuentas');
-      igual(s.value, 'activo', 'empieza en «Activos»');
-      const g = s.nextElementSibling; ok(g && g.classList.contains('mx-sel') && /^Activos/.test(g.querySelector('.mx-t').textContent) && g.querySelector('.mx-t .mx-n'), 'el desplegable de la Mesa con su cuenta: ' + (g && g.outerHTML.slice(0, 200)));
-      ok(blq().includes(CLIENTE) && !blq().includes(CLIENTE2), 'los bloques de «Activos»: ' + json(blq()));
-      igual(ptN('cob'), '300 €', 'lo que te deben no cuenta a un cliente en pausa');   // al día a propósito (D-911): «Por cobrar» es de todos los clientes, elija lo que elija el desplegable
-      // su lista: cada estado con su cuenta a la derecha y ✓ en el elegido
-      g.click(); await espera(60);
-      const pop = q('.mx-pop.mx-cuentas') || D.querySelector('.mx-pop.mx-cuentas'); ok(pop, 'la lista no lleva sus cuentas');
-      igual([...pop.querySelectorAll('.mx-o')].map(o => [o.firstChild.textContent.trim(), o.querySelector('.mx-precio').textContent, o.getAttribute('aria-selected')]), [['Activos', s.options[0].dataset.nota, 'true'], ['En pausa', '1', 'false']], 'la lista');
-      pop.querySelectorAll('.mx-o')[1].click(); await M.personal.render(); await espera(30);
-      igual(blq(), [CLIENTE2], 'los de «En pausa»'); igual(ptN('cob'), '300 €', 'lo que te deben cambia con el desplegable');
-      igual(JSON.parse(W.sessionStorage.getItem('mesa-pp-cest')).mensuales, 'pausa', 'la pestaña lo recuerda');
-      // Esporádicos, el suyo: uno nuevo nace lead y el filtro pasa a «Leads»
-      M.personal._p.cvistaPoner('esporadicos'); await M.personal.render();
-      const e = await hfEsp('Esporádico HF10'); esps0.add(e); M.personal._p.salirEsp(); await M.personal.render(); await espera(30);
-      igual(JSON.parse(W.sessionStorage.getItem('mesa-pp-cest')).esporadicos, 'lead', 'al crear un esporádico el filtro no pasa a «Leads»');
-      ok(q(`.pp-clientes .pp-bw[data-c="${e}"]`), 'el esporádico recién creado no se ve');
-      M.personal._p.cvistaPoner('mensuales'); await M.personal.render(); igual(sel().value, 'pausa', 'cada lista el suyo');
-      // el elegido se queda sin nadie: el primero con alguien; todos activos otra vez: «En pausa», con 0
-      await M.estadoCliente(CLIENTE2, 'activo'); await M.personal.render(); await espera(30);
-      ok(sel().value === 'activo' && sel().options[1].disabled && blq().includes(CLIENTE2) && blq().includes(CLIENTE), 'vacío «En pausa», no pasó a «Activos»');
-      // ninguno activo
-      if (M._in.CL.length === 2) {
-        await M.estadoCliente(CLIENTE, 'terminado'); await M.estadoCliente(CLIENTE2, 'lead'); await M.personal.render(); await espera(30);
-        igual([...sel().options].map(o => o.value), ['activo', 'lead', 'pausa', 'terminado'], 'ninguno activo: sus estados'); igual(sel().value, 'lead', 'ninguno activo: el primero con alguien');
-        igual(blq(), [CLIENTE2], 'ninguno activo: los leads');
-        await M.estadoCliente(CLIENTE, 'activo'); await M.estadoCliente(CLIENTE2, 'activo');
-      }
-      // un cliente nuevo: el filtro pasa al suyo
-      await M.estadoCliente(CLIENTE2, 'cancelado'); await M.personal.render(); await elegir('cancelado');
-      await M._test.cobBorrarTodo(); await hfQuitar2(); ok(!M._in.CL.some(x => x.id === CLIENTE2), 'no se quitó el segundo cliente');
-      await M.addClient({ id: CLIENTE2, name: NOMBRE2 }); await M.personal.render(); await espera(30);
-      ok(!sel() || sel().value === 'activo', 'al crear un mensual el filtro no pasa a «Activos»'); ok(blq().includes(CLIENTE2), 'el recién creado no se ve');
+      await hfPersonal(); await hfCli2(); ok(M._in.CL.every(c => hfE().de(c) === 'activo'), 'la batería empieza con algún cliente que no está activo');
+      await paginaAbierta(); const c = await M.cobros.cargar([{ cliente: CLIENTE, periodo: '2026-10', importe: 200, emitida: '2026-10-01', vence: '2026-10-15' }, { cliente: CLIENTE2, periodo: '2026-10', importe: 100, emitida: '2026-10-01', vence: '2026-10-15' }]); ok(c && c.ok, 'los cobros');
+      await M.personal.render(); igual(ptN('cob'), '300 €', 'los totales con los dos'); await M.estadoCliente(CLIENTE2, 'pausa'); await M.personal.render(); await espera(30);
+      ok(blq().includes(CLIENTE) && !blq().includes(CLIENTE2), 'los de «Activos»: ' + json(blq())); await con('pausa'); igual(blq(), [CLIENTE2], 'los de «En pausa»'); igual(ptN('cob'), '300 €', 'lo que te deben cambia con el filtro');
+      igual(JSON.parse(W.sessionStorage.getItem('mesa-pp-cfil')).e, ['pausa'], 'la pestaña lo recuerda'); await con('activo', 'pausa'); igual(blq().sort(), [CLIENTE, CLIENTE2].sort(), 'los dos');
+      // uno nuevo se ve siempre: el esporádico nace lead; el mensual, activo
+      const e = await hfEsp('Esporádico HF10'); esps0.add(e); M.personal._p.salirEsp(); await M.personal.render(); await espera(30); ok(blq().includes(e), 'el esporádico recién creado no se ve');
+      await M.estadoCliente(CLIENTE, 'terminado'); await M.estadoCliente(CLIENTE2, 'lead'); await con('lead'); igual(blq(), [CLIENTE2], 'los leads'); await M.estadoCliente(CLIENTE, 'activo'); await M.estadoCliente(CLIENTE2, 'cancelado'); await con('cancelado');
+      await M._test.cobBorrarTodo(); await hfQuitar2(); ok(!M._in.CL.some(x => x.id === CLIENTE2), 'no se quitó el segundo cliente'); await M.addClient({ id: CLIENTE2, name: NOMBRE2 }); await M.personal.render(); await espera(30); ok(blq().includes(CLIENTE2), 'el recién creado no se ve');
     } finally { paginaCerrada(); await sinTareas(); await M._test.cobBorrarTodo(); await hfQuitar2(); }
   });
   prueba('HF11', 'Cambiar el estado en el Mac (D-641): el clic derecho del bloque de un mensual da «Abrir», «Editar cliente…» y «Estado» (con el suyo); «Estado» cambia el menú, en su sitio, a los cinco con ✓ en el suyo; elegir uno lo cambia y lo dice; «Cancelado» pregunta el motivo (vacío vale); con «Programado» por delante, Terminado lo pregunta diciendo cuántas y «No» lo deja; el menú de un esporádico suma «Estado»; el desplegable de «Editar cliente» y el de la página del esporádico, lo mismo', async () => {
     await tablero([pub(1), pub(2)]); await sinTareas();
     const menuTxt = () => qa('.pp-menu button').map(b => b.textContent.trim());
-    const blq = id => q(`.pp-clientes :is(.pp-blq,.tj-b)[data-pp="cliente"][data-c="${id}"]`);
+    const blq = id => q(`.pp-clientes .clf[data-pp="cliente"][data-c="${id}"] .clf-b`);
     try {
-      await hfPersonal(); await hfCli2(); await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render(); await espera(30);
+      await hfPersonal(); await hfCli2(); await paginaAbierta(); await ppLista('mensuales'); await espera(30);
       clicDerecho(blq(CLIENTE2)); await espera(40);
       igual(menuTxt(), ['Abrir', 'Editar cliente…', 'EstadoActivo'], 'el menú del bloque');
       const est = q('.pp-menu [data-a="estado"]'); ok(est.querySelector('.kb') && est.getAttribute('role') === 'menuitem', 'su «Activo» no va como atajo');
@@ -278,7 +245,7 @@
       igual(['r1', 'r2'].map(id => M._in.estadoDe(slot(id), M.board())), ['programado', 'programado'], 'tocó las Programadas');
       await M.estadoCliente(CLIENTE, 'activo');
       // el menú de un esporádico
-      const e = await hfEsp('Esporádico HF11'); M.personal._p.salirEsp(); M.personal._p.cvistaPoner('esporadicos'); await M.personal.render(); await espera(30);
+      const e = await hfEsp('Esporádico HF11'); M.personal._p.salirEsp(); await ppLista('esporadicos'); await espera(30);
       clicDerecho(q(`.pp-clientes [data-pp="esp"][data-id="${e}"]`)); await espera(30);
       ok(menuTxt()[0] === 'EstadoLead' && menuTxt().includes('Borrar esporádico'), 'el menú del esporádico: ' + json(menuTxt()));
       q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-terminado"]').click();
@@ -407,15 +374,14 @@
       await hfPersonal(); const P = M.personal._p;
       // 2 · «+ Esporádico» (su diálogo) lleva la lista a «Leads»
       const a = await hfEsp('Activo HF14'), b = await hfEsp('Pausa HF14'); await M.estadoCliente(a, 'activo'); await M.estadoCliente(b, 'pausa');
-      await paginaAbierta(); P.cvistaPoner('esporadicos'); await M.personal.render(); await espera(30);
-      const sel = () => q('.pp-clientes [data-pp="cest"]');
-      igual(sel() && sel().value, 'activo', 'la lista empieza en «Activos»');
+      await paginaAbierta(); await ppLista('esporadicos'); await espera(30);
+      P.cfPon({ e: ['activo'] });
       q('[data-pp="esp-nuevo"]').click(); await hasta(() => q('#pp-esp-n'), 3000, 'su diálogo');
       q('#pp-esp-n').value = 'Nuevo HF14'; q('.pp-espf').requestSubmit();
       await hasta(() => P.esps().some(e => e.txt === 'Nuevo HF14'), 4000, 'el esporádico nuevo'); await espera(150);
       const n = P.esps().find(e => e.txt === 'Nuevo HF14'); nuevos.push(n.id);
       if (P.salirEsp) P.salirEsp(); await M.personal.render(); await espera(40);
-      igual(sel() && sel().value, 'lead', 'la lista no pasó a «Leads»');
+      ok(P.st.cf.e.includes('lead'), 'el filtro no suma los leads');
       ok(qa('.pp-clientes .pp-bw[data-c]').some(x => x.dataset.c === n.id), 'el nuevo no se ve');
       // 3 · «Pasar a mensual…» de un cancelado: su motivo y su fecha
       await M.estadoCliente(b, 'cancelado', { motivo: 'Cerró el local' }); const at0 = (await M._in.idbGet('tareas', b)).estadoAt;
@@ -457,12 +423,12 @@
     let e = null;
     try {
       await hfPersonal(); await hfCli2(); await M.estadoCliente(CLIENTE2, 'pausa'); e = await hfEsp('Esporádico HF15');
-      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render(); await espera(40);
+      await paginaAbierta(); await ppLista('mensuales'); await espera(40);
       const SM = vaSM(), cl = el => SM.clasificar(el, 'clic');
-      const cest = q('.pp-clientes .pp-cest .mx-sel'); ok(cest, 'sin el desplegable');
-      igual(cl(cest), 'ver', 'el desplegable de los estados');
+      const cest = q('.pp-clientes [data-pp="pt-cfil"]'); ok(cest, 'sin el filtro');
+      igual(cl(cest), 'ver', 'el filtro');
       // el clic derecho del bloque: «Abrir» y «Editar cliente…», ver; «Estado», cambiar
-      const blq = q(`.pp-clientes .tj-b[data-pp="cliente"][data-c="${CLIENTE}"]`); ok(blq, 'sin la tarjeta');
+      const blq = q(`.pp-clientes .clf[data-pp="cliente"][data-c="${CLIENTE}"] .clf-b`); ok(blq, 'sin la tarjeta');
       vaMenu(blq); await hasta(() => q('.cpmenu [role="menuitem"]'), 2000, 'su menú');
       const it = t => [...qa('.cpmenu [role="menuitem"]')].find(x => x.textContent.trim().startsWith(t));
       igual([cl(it('Abrir')), cl(it('Editar cliente')), cl(it('Estado'))], ['ver', 'ver', 'ver'], 'su menú (abrir los cinco es mirar el suyo)');
@@ -478,10 +444,10 @@
       vaOff(); M.personal._p.cerrarMenu && M.personal._p.cerrarMenu(); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(60);
       // mirando, el desplegable filtra
       vaOn(); vaSinAviso();
-      const s = q('.pp-clientes [data-pp="cest"]'); s.value = 'pausa'; s.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
+      vaClic(q('.pp-clientes [data-pp="pt-cfil"]')); await hasta(() => im7Fil(), 2000, 'el filtro'); await espera(60); vaClic(im7Op('e', 'En pausa')); await espera(60); vaClic(im7Op('e', 'Activos')); await espera(80);
       ok(qa('.pp-clientes .pp-bw[data-c]').some(b => b.dataset.c === CLIENTE2) && !qa('.pp-clientes .pp-bw[data-c]').some(b => b.dataset.c === CLIENTE), 'mirando, el desplegable no filtra');
       ok(!vaAviso(), 'filtrar da el aviso');
-      vaOff(); s.value = 'activo'; s.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(60);
+      vaOff(); M.personal._p.EXT.portada.cerrar(); await ppLista('mensuales');
       // la página de un esporádico y «Editar cliente»
       M.personal._p.abrirEsp(e); await hasta(() => q('.pp-ep-est .mx-sel'), 3000, 'su desplegable');
       igual(cl(q('.pp-ep-est .mx-sel')), 'cambiar', 'el desplegable del esporádico');

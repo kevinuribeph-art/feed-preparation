@@ -192,7 +192,7 @@
 
   // ---------- Ajustes de la 4.55, lote 3: Tareas con el formato de Avisos (D-371) ----------
   const taSes = (id, o) => { const t = '2026-11-01T09:00:00.000Z'; return M._in.idbPut('tareas', id, { id, tipo: 'sesion', txt: o.txt, creada: t, at: t, clientes: o.clientes || [], fecha: o.fecha, ...(o.hora ? { hora: o.hora } : {}), ...(o.fin ? { fin: o.fin } : {}), sesion: { clase: o.clase || 'foto', visible: o.visible !== false, plantilla: 1, apartados: [] } }); };
-  const taAbrir = async (o = {}) => { await paginaAbierta(); await M.personal.set({ plg: { tareas: false, clientes: false, avisos: false }, vista: 'lista', alcance: '1m', ttodas: false, tcli: null, ...o }); await M.personal.render(); await espera(30); };
+  const taAbrir = async ({ cvista, ...o } = {}) => { await paginaAbierta(); if (cvista) M.personal._p.cfPon({ ...M.personal._p.CF0, t: [cvista === 'esporadicos' ? 'esp' : 'men'] }); await M.personal.set({ plg: { tareas: false, clientes: false, avisos: false }, vista: 'lista', alcance: '1m', ttodas: false, tcli: null, ...o }); await M.personal.render(); await espera(30); };
   const taRegla = (re, el) => deRegla(re, 'background-color', el) || deRegla(re, 'background', el);
   const taFila = id => q(`.pp-tareas .pp-tk[data-tid="${id}"]`);
   // where a task is on the Mac's Lista: its group, «man» after Hoy's «Mañana», «sinfecha» in its column

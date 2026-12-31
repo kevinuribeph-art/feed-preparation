@@ -392,8 +392,8 @@
       q('[data-pp="cmp-volver"]').click();
       await hasta(() => !M.personal.abierta() && M._in.S && M._in.S.key === `${CLIENTE}-2027-01`, 3000, '«‹» no vuelve a su tablero');
       // its line under its block, and Avisos
-      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render();
-      const l = await hasta(() => q(`.pp-bw[data-c="${CLIENTE}"] .cmp-bl[data-cmp="${id}"]`), 3000, 'su línea bajo el bloque').catch(e => { throw new Error(e.message + ' · ' + json([qa('.pp-bw').map(b => b.dataset.c), M.personal._p.st.cvista, M.campanasUI.bloqueHTML(CLIENTE).length, !!q('.pp-ep'), qa('.pp-plg').map(x => x.dataset.panel + (x.classList.contains('fold') ? ':fold' : ''))])); });
+      await paginaAbierta(); await ppLista('mensuales');
+      const l = await hasta(() => q(`.pp-clientes .clf-cs .cmp-bl[data-cmp="${id}"]`), 3000, 'su línea bajo el bloque').catch(e => { throw new Error(e.message + ' · ' + json([qa('.pp-bw').map(b => b.dataset.c), M.personal._p.st.cf, M.campanasUI.bloqueHTML(CLIENTE).length, !!q('.pp-ep'), qa('.pp-plg').map(x => x.dataset.panel + (x.classList.contains('fold') ? ':fold' : ''))])); });
       ok(/Campaña de prueba/.test(cnTxt(l)) && /faltan 17 días/.test(cnTxt(l)), 'su línea: ' + cnTxt(l));
       ok(ppLineas('pasado').includes('campana'), 'un entregable pasado no está en «Se ha pasado»: ' + json(ppLineas('pasado')));
       ok(!ppGrupo('espera') && ptN('esp') !== '0', 'el que espera aprobación no está en su tarjeta: ' + ptN('esp'));   // al día a propósito (D-930)
@@ -435,9 +435,9 @@
       ok(tl.querySelector('.cmp-pt').getBoundingClientRect().left > ic[1].right, 'su primer hito no va después de ellas');
       paginaCerrada();
       await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: '2027-01', slots: [pub(1, 'Foto', 5, '2027-01')], past: [], force: true }); await M.flush();
-      await paginaAbierta(); M.personal._p.cvistaPoner('mensuales'); await M.personal.render();
+      await paginaAbierta(); await ppLista('mensuales');
       const b1 = await hasta(() => q(`.pp-bw[data-c="${CLIENTE}"]`), 3000, 'su bloque'), b2 = await hasta(() => q(`.pp-bw[data-c="${CLIENTE2}"]`), 3000, 'el bloque del otro cliente');
-      igual([b1.querySelectorAll('.cmp-bl').length, b1.querySelectorAll('.cmp-bl[data-cmp]').length, b2.querySelectorAll('.cmp-bl').length], [1, 1, 0], 'su línea, o un hueco en la otra');   // al día a propósito (D-768)
+      igual([b1.querySelectorAll('.cmp-bl').length, b2.querySelectorAll('.cmp-bl').length, qa('.pp-clientes .clf-cs .cmp-bl[data-cmp]').length], [0, 0, 1], 'su línea, al final de la lista (D-952)');   // al día a propósito (D-768)
       if (Math.round(b1.getBoundingClientRect().top) === Math.round(b2.getBoundingClientRect().top)) igual(Math.round(b2.getBoundingClientRect().height), Math.round(b1.getBoundingClientRect().height), 'en la misma fila, de otra altura');
     } finally { await cnFin(); paginaCerrada(); if ((await M.clients()).some(c => c.id === CLIENTE2)) await M.removeClient(CLIENTE2); }
   });
@@ -491,7 +491,7 @@
       const e = { id: 'es-cn12', tipo: 'esporadico', txt: 'Esporádico CN12', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() };
       await P0.hacer([{ id: e.id, despues: e }]);
       await M.campanas.cargar([{ cliente: e.id, nombre: 'Sola', ancla: { fecha: '2027-01-20' } }]);
-      P0.salirCamp(false); P0.cvistaPoner('esporadicos'); await M.personal.render();
+      P0.salirCamp(false); await ppLista('esporadicos');
       (await hasta(() => q(`[data-pp="esp"][data-id="${e.id}"]`), 3000, 'su bloque')).dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 })); await espera(40);
       ok(q('.pp-menu [data-a="borrar"]').disabled, '«Borrar esporádico» encendido con una campaña'); P0.cerrarMenu();
       // «Crear campaña» without its date
@@ -1124,7 +1124,7 @@
       await hasta(() => actual() === 'Por programar', 3000, 'la barra en Por programar');
       igual(qa('.side > .cal .cleg button.cpaso').map(e => e.dataset.paso), ['programado'], 'lo hecho se pulsa');
       await paginaAbierta();
-      ok(/Por programar/.test((q(`.tj[data-c="${CLIENTE}"] .tj-m`) || {}).textContent || ''), 'la página personal no enseña el mismo paso');
+      ok(/Por programar/.test((q(`.clf[data-c="${CLIENTE}"] .clf-p`) || {}).textContent || ''), 'la página personal no enseña el mismo paso');
       paginaCerrada();
       M.setEstado('r2', 'programado');
       igual(paso(), 'programado', 'al marcar el reel no pasa a Programado');
@@ -1160,7 +1160,7 @@
       await M.flush();
       await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [], past: [], force: true });   // el del cliente de prueba ya no es el abierto
       await paginaAbierta();
-      const nov = qa(`.tj[data-c="${CLIENTE}"] .tj-m>span`).find(e => /noviembre/i.test(e.textContent));
+      const nov = qa(`.clf[data-c="${CLIENTE}"] :is(.clf-i,.clf-r)`).find(e => /^nov /i.test(e.textContent));
       ok(nov && nov.querySelector('b').textContent === 'Captions', 'la página no enseña el mismo paso: ' + (nov && nov.textContent));
     } finally {
       paginaCerrada(); if (antes == null) W.localStorage.removeItem(LS); else W.localStorage.setItem(LS, antes);

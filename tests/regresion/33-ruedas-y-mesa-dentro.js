@@ -452,7 +452,7 @@
     try {
       ok(M._test.barra, 'la Mesa no mide su hueco'); await epListo(); await hasta(() => M.campanasUI && M.personal._p.EXT.camp && M.escritura, 8000, 'los módulos'); M._test.barra(MD_B); await mdMarco(1280 + MD_B); const x = MD_B + 1;
       mdNoPisa('la página personal');
-      const blq = await hasta(() => q(`.pp-clientes .tj-b[data-pp="cliente"][data-c="${CLIENTE}"]`), 3000, 'su tarjeta'); mdDerecho(blq, x); mdBorde(await hasta(() => q('.pp-menu'), 2000, 'su menú'), 'el clic derecho de un cliente');
+      const blq = await hasta(() => q(`.pp-clientes .clf[data-pp="cliente"][data-c="${CLIENTE}"] .clf-b`), 3000, 'su tarjeta'); mdDerecho(blq, x); mdBorde(await hasta(() => q('.pp-menu'), 2000, 'su menú'), 'el clic derecho de un cliente');
       q('.pp-menu [data-a="estado"]').click(); await espera(30); q('.pp-menu [data-a="est-cancelado"]').click(); mdBorde(await hasta(() => q('.pp-estq'), 3000, 'la pregunta'), 'la pregunta de su estado'); q('.pp-estq [data-q="no"]').click(); await espera(60);
       M.personal._p.estadoPedir(CLIENTE, 'cancelado'); { const r = (await hasta(() => q('.pp-estq'), 3000, 'la pregunta sin su menú')).getBoundingClientRect(); ok(Math.abs(r.left + r.width / 2 - MD_B - 640) < 2, 'sin su menú, la pregunta no va en el centro de la Mesa: ' + (r.left + r.width / 2)); } q('.pp-estq [data-q="no"]').click(); await espera(60);
       // «Hechas hoy»: bajo su cuenta, alineada a su derecha

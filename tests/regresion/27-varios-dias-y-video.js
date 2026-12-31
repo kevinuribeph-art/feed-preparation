@@ -691,7 +691,7 @@
       await M.personal.set({ vista: 'lista', modo: 'semana', desp: 0, plg: { ...M.personal.estado().plg, tareas: false, clientes: false, avisos: false }, avTareas: true, ttodas: true, alcance: 'sem' }); await M.personal.render(); await espera(60);
       ok(q(`.pp-tk[data-tid="${a.id}"]`), 'con «Todas», la que empezó antes del alcance y sigue no está');
       igual((await M.personal.datos({ avTareas: true })).items.filter(x => x.k && x.k.id === b.id).map(x => x.cat), ['pasado'], 'en los avisos del iPhone, «Se ha pasado»');   // al día a propósito (D-930): en el Mac, las tareas no van en Avisos
-      igual(qa(`.tj[data-c="${CLIENTE}"] .tj-x:is(.ok,.falta)`).length, 0, 'su tarjeta cuenta una tarea como publicación');   // al día a propósito (D-768): las tareas no van en la tarjeta
+      igual(qa(`.clf[data-c="${CLIENTE}"] .clf-d :is(.ok,.falta)`).length, 0, 'su tarjeta cuenta una tarea como publicación');   // al día a propósito (D-768): las tareas no van en la tarjeta
       const ahora = new W.Date().toISOString(), z = { id: 'tkgf7viejo', tipo: 'tarea', txt: 'Viejo GF7', fecha: '2026-12-10', fin: { fecha: '2026-12-08' }, creada: ahora, at: ahora };
       await M._in.diario.sinDiario('tareas', 'readwrite', st => st.put(z, z.id)); M.personal._test.olvidar();
       igual(await M.personal.campo(z.id, 'fin'), { v: '' }, 'un fin guardado antes de su fecha no es un fin');

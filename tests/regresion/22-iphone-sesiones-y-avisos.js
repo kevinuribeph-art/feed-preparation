@@ -240,7 +240,7 @@
       ok(!cd.matches('.pp-card.nota .pp-cn') && /inset/.test((regla('#mesa .pp-card.ed .pp-cd:focus') || { style: {} }).style.boxShadow), '«Detalles» pierde su línea fina al escribir');
       ppTecla('Escape'); ppTecla('Escape'); await espera(200);
       // el nombre de un cliente ya no lleva «.pp-cn», que es solo de la nota
-      await M.personal._p.hacer([{ id: 'ya6esp', despues: { id: 'ya6esp', tipo: 'esporadico', txt: 'Esporádico YA6', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: true } }); M.personal._p.cvistaPoner('esporadicos'); await M.personal.render();   // al día a propósito: el de un mensual es de su tarjeta (D-768)
+      await M.personal._p.hacer([{ id: 'ya6esp', despues: { id: 'ya6esp', tipo: 'esporadico', txt: 'Esporádico YA6', creada: '2026-10-14T09:00:00.000Z', at: new Date().toISOString() } }]); await M.personal.set({ plg: { tareas: true, clientes: false, avisos: true } }); await ppLista('esporadicos');   // al día a propósito: el de un mensual es de su tarjeta (D-768)
 await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .pp-cn').length, 0, 'el nombre de un cliente lleva la clase de la nota');   // al día a propósito: desde D-786 el de un esporádico es de su tarjeta (.tj-n)
     } finally { paginaCerrada(); await sinTareas(); }
   });

@@ -142,7 +142,7 @@
     await tablero([pub(1, 'Foto', 11)]); await im1Abre(); const T = M.personal._p, de = T.EXT.portada, C = W.MESA_CARGA, c0 = C.portada, sitio = () => ['.pp-dia', '.pp-clientes', '.pp-rail'].map(s => Math.round(q(s).getBoundingClientRect().top)), f = $('mesa'), w0 = f.style.width;
     try {
       igual(c0, 'ok', 'portada.js no dice que ha cargado'); for (const w of [1500, 1240, 900]) { await mdMarco(w); T.EXT.portada = de; C.portada = 'ok'; T.pintar(); const con = sitio(); T.EXT.portada = null; T.pintar(); igual([qa('.pp-top .pt-t').length, q('.pt-fila').getAttribute('aria-hidden'), q('.pt-fila').textContent, sitio()], [4, 'true', '', con], `el hueco a ${w} px`); }
-      for (const x of ['fallo', undefined]) { C.portada = x; T.pintar(); igual([!!q('.pt-fila'), im1SinNb(q('.pt-mal')), q('.pp-dia').textContent, !!q('.pp-clientes .tj'), !!q('.pp-avisos')], [false, 'No se han cargado las tarjetas de arriba. Recarga la Mesa.', 'Martes 10, de Noviembre', true, true], 'si no carga: ' + x); }
+      for (const x of ['fallo', undefined]) { C.portada = x; T.pintar(); igual([!!q('.pt-fila'), im1SinNb(q('.pt-mal')), q('.pp-dia').textContent, !!q('.pp-clientes .clf'), !!q('.pp-avisos')], [false, 'No se han cargado las tarjetas de arriba. Recarga la Mesa.', 'Martes 10, de Noviembre', true, true], 'si no carga: ' + x); }
       const v = await (await W.fetch('vigia.js?jt=' + Date.now())).text(); ok(v.split('|portada|').length === 3, 'vigia.js no la vigila');
     } finally { T.EXT.portada = de; C.portada = c0; f.style.width = w0; T.pintar(); }
   }));
@@ -630,7 +630,7 @@
   }));
 
   prueba('JT104', 'Si portada.js no carga, Avisos lo dice y el resto de la página sale igual; al llegar, sale (D-937, D-906)', IM1_CON(async () => {
-    await im1Sale(); await im1Abre(); const T = M.personal._p, de = T.EXT.portada, C = W.MESA_CARGA, c0 = C.portada; try { T.EXT.portada = null; C.portada = 'fallo'; T.pintar(); const na = M.nube.avisosHTML; try { M.nube.avisosHTML = () => '<p class="jt104nube">nube</p>'; T.pintar(); ok(q('.pp-avisos .jt104nube'), 'sin él, los de la nube se pierden'); } finally { M.nube.avisosHTML = na; T.pintar(); } igual([im1SinNb(q('.pp-avisos .pp-orden')), !!q('.pp-clientes .tj'), qa('.pp-avisos .pp-av').length], ['No se han cargado los avisos. Recarga la Mesa.', true, 0], 'sin él'); } finally { T.EXT.portada = de; C.portada = c0; T.pintar(); } igual(im5G().length, 4, 'al llegar');
+    await im1Sale(); await im1Abre(); const T = M.personal._p, de = T.EXT.portada, C = W.MESA_CARGA, c0 = C.portada; try { T.EXT.portada = null; C.portada = 'fallo'; T.pintar(); const na = M.nube.avisosHTML; try { M.nube.avisosHTML = () => '<p class="jt104nube">nube</p>'; T.pintar(); ok(q('.pp-avisos .jt104nube'), 'sin él, los de la nube se pierden'); } finally { M.nube.avisosHTML = na; T.pintar(); } igual([im1SinNb(q('.pp-avisos .pp-orden')), !!q('.pp-clientes .clf'), qa('.pp-avisos .pp-av').length], ['No se han cargado los avisos. Recarga la Mesa.', true, 0], 'sin él'); } finally { T.EXT.portada = de; C.portada = c0; T.pintar(); } igual(im5G().length, 4, 'al llegar');
   }));
   // ---- /inicio-mesa · lote 5 ----
 
@@ -819,5 +819,160 @@
     const reg = []; const ve = l => { for (const r of l) { if (r.cssRules && r.type !== 1) ve(r.cssRules); else if (r.selectorText && /\.pt-v \.pp-fi:is\(:hover, ?:has\(\.pp-ck:focus-visible\)\)/.test(r.selectorText)) reg.push(r.style.cssText); } }; for (const s of D.styleSheets) { try { ve(s.cssRules); } catch (e) {} } igual([reg.length, reg.some(x => /box-shadow/.test(x))], [3, false], 'con el ratón, lo mismo que con el foco');
   }));
   // ---- /inicio-mesa · lote 6 ----
+
+  // ---- inicio-mesa · lote 7 ---- Clientes, en el Mac y en el iPhone (D-946 a D-953). El reloj, el martes 10/11/2026 a las 10:00
+  const im7P = () => M.personal._p, im7F = (id = CLIENTE) => q(`.pp-clientes .pp-bw.clf[data-c="${id}"]`), im7T = (f, s) => im1SinNb(f.querySelector(s)), im7Cf = o => { im7P().cfPon({ ...im7P().CF0, ...o }); };
+  const im7Lista = () => qa('.pp-clientes .pp-bw[data-c]').map(f => f.dataset.c), im7Dias = f => [...f.querySelectorAll('.clf-d i')].map(i => (i.className || '-')[0] === 'e' ? 'p' : (i.className === 'sesion' ? 'x' : i.className === 'sin' ? 'n' : i.className || '-')[0]).join('');   // f falta, p espera, o programado, x sesión, n su mes sin crear
+  // lo que se lee de una fila
+  const im7Lee = (id = CLIENTE) => { const f = im7F(id), u = f.querySelector('.clf-u'), c = f.querySelector('.clf-c'); return { u: [u.className.replace('clf-u', '').trim(), im1SinNb(u)], dias: im7Dias(f), s: im7T(f, '.clf-s'), m: [...f.querySelectorAll('.clf-i, .clf-r')].map(im1SinNb), cr: im7T(f, '.clf-cr'), c: c ? [c.tagName, c.className.replace('clf-c', '').trim(), im1SinNb(c)] : null }; };
+  const im7Cero = () => { for (const [s, k] of [[W.sessionStorage, 'mesa-pp-cfil'], [W.localStorage, 'mesa-pp-clifila']]) s.removeItem(k); const p = im7P(); p.EXT.portada.cerrar(); p.st.cf = { ...p.CF0 }; p.st.fila = 1; };
+  const IM7_CON = fn => IM1_CON(async () => { im7Cero(); for (const c of await M.clients()) if (c.id !== CLIENTE && c.id !== CLIENTE2) await M.removeClient(c.id);   // aquí se cuentan los clientes: fuera el que otra prueba se dejó (jye1, de JY13)
+    try { await fn(); } finally { await im1Mod(); im7Cero(); const f = $('mesa'); f.style.width = f.dataset.im7 || ''; try { await M.estadoCliente(CLIENTE, 'activo'); await M.updateClient(CLIENTE2, { servicio: '', entregasDia: '' }); } catch (e) { /* */ } for (const c of await M.clients()) if (/^jt7/.test(c.id)) await M.removeClient(c.id); await jwFin(); } });
+  const im7Ancho = async w => { const f = $('mesa'); f.style.width = w ? w + 'px' : ''; W.dispatchEvent(new W.Event('resize')); await espera(120); await M.personal.render(); };
+  const im7Esp = async (id, txt) => cmEsp(id, txt);
+
+  prueba('JT123', 'La fila de un cliente en el Mac (D-946): lo que urge con su tono, sus siete días, «Sale…», sus dos meses y su cobro con el importe entero; nada se dice de los 14 días; lo que no está activo no pide nada y su cobro se queda', IM7_CON(async () => {
+    await sinTareas(); await tablero([jwP(1, 'Foto', 10), jwP(2, 'Reel', 14), jwP(3, 'Foto', 20)]); await jwPon({ r1: 'programado', r2: 'programado' }); await jwRamo(CLIENTE, { importe: 1452, base: 1200, iva: 21, vence: '2026-11-03' }); await im1Abre();
+    const l = im7Lee(); igual([l.u, l.dias, l.s, l.cr, l.c], [['red', 'Factura retrasada 7 días'], 'o---o--', 'Sale foto, hoy 19:00', 'Crear diciembre', ['BUTTON', 'tarde', '1.452 € retrasada 7 días']], 'con una factura retrasada');
+    ok(/^Nov \S/.test(im7Lee().m[0]), 'su mes: ' + im7Lee().m[0]); ok(/IVA/.test(im7F().querySelector('.clf-c').title), 'el IVA no se dice al pasar');
+    const t = im7F().textContent + im7F().querySelector('.clf-b').getAttribute('aria-label'); ok(!/14 días|Programado hasta|Falta desde|Siguiente/.test(t), 'algo de lo de antes: ' + t);
+    ok((await M.estadoCliente(CLIENTE, 'pausa')).ok, 'no se puso en pausa'); im7Cf({ e: ['pausa'] }); await M.personal.render();
+    const p = im7Lee(); igual([p.u, p.dias, p.s, p.cr, p.c[2]], [['red', 'En pausa · Factura retrasada 7 días'], '', null, null, '1.452 € retrasada 7 días'], 'en pausa'); ok(!/Sin crear/.test(im7F().textContent), 'pide un mes a uno en pausa');
+  }));
+
+  prueba('JT124', 'Un cliente nuevo sin nada, uno de «Solo contenido» y uno con el mes partido (D-946, D-947): sin cobro ni publicaciones no se rompe; sus entregas, «Entrega…»; el ciclo dice sus fechas y pide su mes, y lo de fuera del ciclo sale a trazos', IM7_CON(async () => {
+    await sinTareas(); await hfCli2(); await tablero([jwP(1, 'Foto', 12)]); const X = M._in; await M.updateClient(CLIENTE2, { servicio: 'contenido', entregasDia: 5 }); await X.ent.leer();
+    await X.ent.nueva({ cliente: CLIENTE2, fecha: '2026-11-14', que: 'Fotos', cuanto: '20 fotos' }); const b = await X.ent.nueva({ cliente: CLIENTE2, fecha: '2026-11-11', que: 'Reels', cuanto: '4 reels' }); await X.ent.cambiar(b.id, { entregada: '2026-11-10' });
+    await jwCli('jt7-nuevo', 'Nuevo JT124'); await jwCli('jt7-ciclo', 'Ciclo JT124', { cycleDay: 15 }); await im1Abre();
+    const n = im7Lee('jt7-nuevo'); igual([n.dias, n.s, n.c, n.cr], ['nnnnnnn', 'Sale nada todavía', null, 'Crear diciembre'], 'el nuevo');
+    const k = im7Lee(CLIENTE2); igual([k.dias, k.s, k.cr, k.m[0]], ['-o--f--', 'Entrega sáb 14', null, 'Nov 1 de 2 entregadas'], 'solo contenido'); igual(sp(im7F(CLIENTE2).querySelectorAll('.clf-d i')[1].title), 'mañana: 1 entrega, entregada', 'su día');
+    const z = im7Lee('jt7-ciclo'); ok(/15/.test(z.m[0]) && z.cr === 'Crear noviembre', 'el ciclo: ' + json(z));
+  }));
+
+  prueba('JT125', 'Los siete días (D-947): cada uno enseña lo que más importa (falta, espera al cliente, programado, sesión, mes sin crear), lo dice con palabras y con cuántas, y son los mismos que cuenta «Falta programar»; una cancelada y lo de otro cliente no cuentan', IM7_CON(async () => {
+    await sinTareas(); await hfCli2(); await tablero([jwP(1, 'Foto', 10), jwP(2, 'Foto', 10, '20:00'), jwP(3, 'Foto', 11), jwP(4, 'Foto', 12), jwP(5, 'Foto', 13), jwP(6, 'Foto', 17)]); await jwPon({ r1: 'programado', r3: 'aprobar', r4: 'programado', r5: 'cancelado' });
+    const S = M.sesiones._test.crear; await S({ txt: 'Sesión JT125', clase: 'foto', fecha: '2026-11-14', cliente: CLIENTE }); await S({ txt: 'Otra JT125', clase: 'foto', fecha: '2026-11-12', cliente: CLIENTE }); await S({ txt: 'Reunión JT125', clase: 'reunion', fecha: '2026-11-15', cliente: CLIENTE }); await im1Abre();
+    igual(im7Lee().dias, 'fpo-x--', 'los días'); const t = [...im7F().querySelectorAll('.clf-d i')].map(i => sp(i.title));
+    igual([t[0], t[1], t[2], t[4], t[5]], ['hoy: 2 publicaciones, 1 sin programar y 1 programada', 'mañana: 1 publicación, espera al cliente', 'jue 12: 1 publicación, programada; sesión', 'sáb 14: sesión', 'dom 15'], 'con palabras');
+    const v = sp(im7F().querySelector('.clf-b').getAttribute('aria-label')); ok(v.startsWith(NOMBRE + '. ') && v.includes('Próximos 7 días. hoy: 2 publicaciones') && !/dom 15|14 días/.test(v), 'la frase: ' + v);
+    ok(im7F(CLIENTE2) && im7Lee(CLIENTE2).dias === 'nnnnnnn', 'el otro, sin mes: ' + im7Lee(CLIENTE2).dias);
+  }));
+
+  prueba('JT126', 'Los días y el cambio de mes (D-947, D-948): a finales de mes los del siguiente salen a trazos y se pide; en diciembre se pide «enero»; creado, deja de pedirse; a las doce de la noche la semana empieza en el día nuevo', IM7_CON(async () => {
+    await sinTareas(); await tablero([jwP(1, 'Foto', 28)]); relojEn('2026-11-27T10:00:00+01:00'); await im1Abre(); igual([im7Lee().dias, im7Lee().cr], ['-f--nnn', 'Crear diciembre'], 'el 27 de noviembre');
+    relojEn('2026-11-28T00:00:05+01:00'); await M.personal.render(); igual([im7Lee().dias, im1SinNb(q('.clf-cab .hoy'))], ['f--nnnn', 'sáb 28'], 'a las 00:00');
+    await tablero([jwP(1, 'Foto', 4, '19:00', '2026-12')], { mes: '2026-12' }); await im1Abre(); igual([im7Lee().dias, im7Lee().cr, im7Lee().m.length], ['nnn---f', null, 2], 'creado');
+    relojEn('2026-12-20T10:00:00+01:00'); await M.personal.render(); igual([im7Lee().cr, im7F().querySelector('.clf-cr').dataset.t], ['Crear enero', 'calendario de enero de ' + NOMBRE], 'en diciembre');
+  }));
+
+  prueba('JT127', '«Crear diciembre» (D-948): no crea nada ni abre el cliente; copia lo que se le pide a Claude y lo dice; si no se puede copiar, lo dice también; vale con el teclado', IM7_CON(async () => {
+    await sinTareas(); await tablero([jwP(1, 'Foto', 12)]); await im1Abre(); const foto = async () => json([(await M._in.idbAll('boards')).map(b => b.key).sort(), im6P().H.u.length]), a0 = await foto();
+    await im4Papel(async c => {
+      const b = im7F().querySelector('.clf-cr'); igual([b.tagName, b.getAttribute('aria-label'), !!b.closest('button:not(.clf-cr)')], ['BUTTON', 'Crear diciembre de ' + NOMBRE, false], 'el botón'); b.click(); await espera(120);
+      igual([c.textos, M.personal.abierta(), !!im7F()], [['calendario de diciembre de ' + NOMBRE], true, true], 'lo copiado'); ok(im6Toast().includes(`Copiado: «calendario de diciembre de ${NOMBRE}». Pégaselo a Claude.`), 'no lo dice: ' + im6Toast());
+      M._in.clearToasts(); c.mal = true; im7F().querySelector('.clf-cr').click(); await hasta(() => /No se ha podido copiar/.test(im6Toast()), 2000, 'no dice que no se copió');
+    });
+    igual(await foto(), a0, 'creó o apuntó algo');
+  }));
+
+  const im7Seis = async () => {   // cuatro mensuales y dos esporádicos, cada uno con lo suyo
+    await sinTareas(); await hfCli2(); await tablero([jwP(1, 'Foto', 12)]); await jwCli('jt7-pausa', 'Pausa JT7'); ok((await M.estadoCliente('jt7-pausa', 'pausa')).ok, 'en pausa'); await jwCli('jt7-lead', 'Lead JT7'); ok((await M.estadoCliente('jt7-lead', 'lead')).ok, 'lead');
+    await jwRamo(CLIENTE, { vence: '2026-11-05' }); await jwRamo('jt7-pausa', { vence: '2026-11-20' }); await jwRamo(CLIENTE2, { vence: '2026-11-05', cobrada: '2026-11-04' }); await im7Esp('es-jt7a', 'Álbum JT7'); await im7Esp('es-jt7b', 'Zeta JT7');
+    const c = await M.campanas.cargar([{ id: 'ca-jt7', cliente: CLIENTE2, nombre: 'Campaña JT7', ancla: { fecha: '2026-11-25' }, entregables: [{ nombre: 'Uno', d: 0, estado: 'pendiente' }, { nombre: 'Dos', d: 0, estado: 'hecho' }] }]); ok(c && c.ok, 'la campaña'); await im1Abre();
+  };
+  const im7Fil = () => q('.pt-glo.pt-cfi'), im7R = k => im7Fil().querySelector(`[data-r="${k}"] .rcol`), im7Op = (k, t) => [...im7R(k).children].find(x => x.querySelector('span:last-child').textContent === t), im7N = (k, t) => +im7Op(k, t).querySelector('em').textContent, im7Nom = () => im7Lista().map(id => id.replace('jt7-', '').replace('es-jt7', 'e').replace(CLIENTE2, '2').replace(CLIENTE, '1')).sort().join(' ');
+  const im7Filtro = async () => { if (!im7Fil()) q('.pp-clientes [data-pp="pt-cfil"]').click(); await hasta(() => im7Fil(), 2000, 'el filtro'); await espera(60); }, im7Pon = async (k, ...l) => { for (const t of l) { im7Op(k, t).click(); await espera(40); } }, im7Pie = () => im1SinNb(im7Fil().querySelector('.pt-fn2')), im7Et = () => im1SinNb(q('.pp-clientes .pt-bfb span'));
+
+  prueba('JT128', '«1 · 2» (D-949): de serie 1, con los días en la cabecera; lo elegido se recuerda en su clave nueva y lo que había en la de antes ni se lee ni se borra; con 2, dos por fila mientras quepan', IM7_CON(async () => {
+    W.localStorage.setItem('mesa-pp-fila', '2'); await im7Seis(); await im7Ancho(1440); const cols = () => W.getComputedStyle(q('.clf-g')).gridTemplateColumns.split(' ').length, f = () => q('.pp-pfn [aria-pressed="true"], .pp-pfn .on').dataset.n;
+    try {
+      igual([cols(), f(), !!q('.pp-clientes .clf-cab'), W.localStorage.getItem('mesa-pp-clifila')], [1, '1', true, null], 'de serie'); await ppClic('.pp-pfn [data-n="2"]'); igual([cols(), f(), !!q('.pp-clientes .clf-cab'), W.localStorage.getItem('mesa-pp-clifila'), W.localStorage.getItem('mesa-pp-fila')], [2, '2', false, '2', '2'], 'con 2');
+      await im7Ancho(720); igual(cols(), 2, 'a 720 px, caben'); await im7Ancho(660); igual(cols(), 1, 'a 660 px, no'); await im7Ancho(1440); await ppClic('.pp-pfn [data-n="1"]'); igual([cols(), W.localStorage.getItem('mesa-pp-clifila')], [1, '1'], 'otra vez 1');
+    } finally { W.localStorage.removeItem('mesa-pp-fila'); }
+  }));
+
+  prueba('JT129', 'El filtro de Clientes (D-950): cinco ruedas, de serie los mensuales activos por lo que urge; cada cifra dice cuántos saldrían; marcar cambia la lista en el momento, el botón dice cuántos filtros y su × o «Quitar filtros» lo dejan como de serie', IM7_CON(async () => {
+    await im7Seis(); igual([im7Nom(), im7Et()], ['1 2', null], 'de serie'); await im7Filtro(); igual([im7Fil().getAttribute('role'), [...im7Fil().querySelectorAll('h3')].map(x => x.textContent), D.activeElement === im7R('t'), im7Fil().querySelector('.pt-fqu').disabled, im7Pie()], ['dialog', ['Tipo', 'Estado', 'Qué necesita', 'Que tenga', 'Orden'], true, true, '2 clientes'], 'al abrirlo');
+    igual([['Todos', 'Mensuales', 'Esporádicos'].map(t => im7N('t', t)), ['Todos', 'Activos', 'Leads', 'En pausa', 'Terminados', 'Cancelados'].map(t => im7N('e', t)), ['Por cobrar', 'Sin diciembre', 'Campaña'].map(t => im7N('c', t))], [[4, 2, 2], [4, 2, 1, 1, 0, 0], [1, 2, 1]], 'las cifras');
+    await im7Pon('e', 'En pausa'); igual([im7Nom(), im7Et(), im7Pie()], ['1 2 pausa', '1 filtro', '3 clientes'], 'también en pausa'); await im7Pon('c', 'Por cobrar'); igual([im7Nom(), im7Et()], ['1 pausa', '2 filtros'], 'por cobrar'); await im7Pon('c', 'Campaña'); igual(im7Nom(), '1 2 pausa', 'por cobrar o con campaña');
+    im7Fil().querySelector('.pt-fqu').click(); await espera(60); igual([im7Nom(), im7Et(), !!im7Fil()], ['1 2', null, true], '«Quitar filtros»'); await im7Pon('t', 'Todos'); await im7Pon('e', 'Todos'); await im7Pon('o', 'Nombre'); igual([im7Nom(), im7Et()], ['1 2 ea eb lead pausa', '3 filtros'], 'todos');
+    igual(im7Lista()[0], 'es-jt7a', 'por nombre, «Álbum» delante'); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await hasta(() => !im7Fil(), 2000, 'Esc no lo cierra'); q('.pp-clientes [data-pp="pt-cfqx"]').click(); await espera(60); igual([im7Nom(), im7Et()], ['1 2', null], 'su ×');
+  }));
+
+  prueba('JT130', 'El filtro dura lo que la pestaña, no se rompe con algo raro guardado, y uno recién creado o que cambia de lista se ve siempre (D-950); sin nadie que lo cumpla lo dice; un dato que llega no mueve las ruedas; el segundo clic de uno doble no marca a la vecina', IM7_CON(async () => {
+    await im7Seis(); im7Cf({ e: ['pausa'], u: ['hoy'] }); const cf0 = im7P().CF0, L = im7P().cfLeer; igual([L(W.sessionStorage.getItem('mesa-pp-cfil')), L(''), L('{'), L('[]'), L('{"t":["zz"],"e":"activo","o":"zz"}').o], [{ ...cf0, e: ['pausa'], u: ['hoy'] }, cf0, cf0, cf0, ''], 'lo guardado');
+    im7Cf({ e: ['cancelado'] }); ok(!im7Lista().length && /Nadie|Ning/.test(q('.pp-clientes').textContent), 'vacío, no lo dice: ' + q('.pp-clientes').textContent); im7P().cestPoner('mensuales', 'lead'); await M.personal.render(); ok(im7Lista().includes('jt7-lead'), 'uno recién creado no se ve'); im7P().cestPoner('esporadicos', 'activo'); await M.personal.render(); ok(im7Lista().includes('es-jt7a'), 'un esporádico recién creado no se ve');
+    im7Cf({}); await M.personal.render(); await im7Filtro(); const r = im7R('e'), cen = () => { const b = r.getBoundingClientRect(), y = b.top + b.height / 2; return [...r.children].find(k => { const z = k.getBoundingClientRect(); return z.top <= y && z.bottom > y; }).querySelector('span:last-child').textContent; }; r.focus(); r.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true })); await hasta(() => cen() === 'Cancelados', 3000, 'no gira hasta el final');
+    await jwCli('jt7-llega', 'Llega JT7'); D.dispatchEvent(new W.CustomEvent('mesa-tareas')); await M.personal.render(); await espera(300); igual([im7R('e') === r, cen(), im7N('e', 'Activos')], [true, 'Cancelados', 3], 'llega un cliente');
+    const pulsa = (t, detail) => im7Op('t', t).dispatchEvent(new W.MouseEvent('click', { bubbles: true, cancelable: true, detail, view: W })); pulsa('Todos', 1); pulsa('Mensuales', 2); await espera(60); igual(im7P().st.cf.t, [], 'el segundo clic marca a la vecina'); pulsa('Esporádicos', 1); await espera(40); igual(im7P().st.cf.t, ['esp'], 'uno normal, no');
+  }));
+
+  prueba('JT131', 'Los esporádicos (D-951): solos, sus tarjetas de siempre, en sus grupos y con su botón; con los mensuales, en la fila nueva, sin meses ni botones suyos; un clic abre su página y al volver la lista sigue igual', IM7_CON(async () => {
+    await im7Seis(); im7Cf({ t: ['esp'] }); igual([qa('.pp-clientes .tje .tj-b').length, qa('.pp-clientes .clf').length, !!q('.pp-clientes [data-pp="esp-nuevo"]'), qa('.pp-clientes .tje-g').length > 0], [2, 0, true, true], 'solos');
+    im7Cf({ t: [] }); await M.sesiones._test.crear({ txt: 'Sesión JT131', clase: 'foto', fecha: '2026-11-11', cliente: 'es-jt7a' }); await M.personal.render(); const e = im7Lee('es-jt7a'); igual([qa('.pp-clientes .tje').length, im7Nom(), e.dias, e.s, e.m, e.cr], [0, '1 2 ea eb', '-x-----', null, [], null], 'mezclados');
+    im7F('es-jt7a').querySelector('.clf-b').click(); await hasta(() => q('.pp-ep'), 3000, 'su página'); q('[data-pp="ep-volver"]').click(); await hasta(() => q('.pp-clientes'), 3000, 'la vuelta'); igual([im7P().st.cf.t, im7Nom()], [[], '1 2 ea eb'], 'al volver');
+  }));
+
+  prueba('JT132', 'En una ventana que solo mira (D-541): el filtro, su × y «Crear diciembre» valen, y nada escribe', IM7_CON(async () => {
+    await im7Seis(); const foto = async () => json([await M._in.idbAll('boards'), await M._in.idbAll('tareas')]), a0 = await foto();
+    const src = await (await W.fetch('solomira.js?jt132')).text(), ver = /ver: '(logo pt-prog [^']*)'/.exec(src); ok(ver, 'la tabla de solomira.js'); for (const k of ['pt-cfil', 'pt-cfqx', 'pt-ccr']) ok(ver[1].split(' ').includes(k), k + ' no está entre lo que se mira');
+    ok(!ver[1].split(' ').some(k => k === 'cvista' || k === 'cest'), 'la tabla nombra lo que ya no existe'); igual(await foto(), a0, 'escribió');
+  }));
+
+  prueba('JT133', 'Un clic en cualquier sitio de la fila abre el cliente, su cobro sus cobros y el clic derecho su menú; ningún botón va dentro de otro; la campaña, al final y con el nombre de su cliente (D-946, D-952)', IM7_CON(async () => {
+    await im7Seis(); const f = () => im7F(); ok(!qa('.pp-clientes button button, .pp-clientes button a').length, 'un botón dentro de otro'); igual([...f().querySelectorAll('button')].map(b => b.className.split(' ')[0]), ['clf-b', 'clf-cr', 'clf-c'], 'sus botones');
+    const cs = qa('.pp-clientes .clf-cs button'); igual([cs.length, im1SinNb(cs[0]).includes('Campaña JT7'), (cs[0].getAttribute('aria-label') || '').includes(NOMBRE2), !!f().parentElement.querySelector('.cmp-bl')], [1, true, true, false], 'la campaña');
+    f().querySelector('.clf-d i').dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 300, clientY: 300, view: W })); await espera(80); ok(qa('.pp-menu button, .cpmenu [role="menuitem"]').some(x => /Editar cliente/.test(x.textContent)), 'el clic derecho'); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(80);
+    f().querySelector('.clf-c').click(); await hasta(() => dialogo() || q('.cpmenu, .cb-dlg, [role="dialog"]:not([hidden])'), 3000, 'sus cobros'); M._in.closeDetail(); D.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(150); if (!M.personal.abierta()) await paginaAbierta();
+    f().querySelector('.clf-s').click(); await hasta(() => !M.personal.abierta() && M.board() && M.board().key === `${CLIENTE}-${MES}`, 5000, 'su mes');
+  }));
+
+  prueba('JT134', 'La fila a cualquier ancho (D-946, D-949, MD20): a 1728, 1440, 1280, 900 y 720 px, con la barra de Finanzas abierta y plegada, de 1 y de 2, con un nombre y un importe largos y las cinco ruedas abiertas, nada se sale, se corta ni se monta', IM7_CON(async () => {
+    await im7Seis(); await jwCli('jt7-largo', 'Restaurante y Terraza del Mirador de Santa Eulalia del Río JT134'); await jwRamo('jt7-largo', { importe: 14883.5, base: 12300.41, iva: 21, vence: '2026-10-03' }); im7Cf({ t: [], e: [] });
+    for (const [w, b] of [[1728, 236], [1440, 236], [1440, 64], [1280, 236], [900, 0], [720, 0]]) for (const n of [1, 2]) {
+      M._test.barra(b); im7P().st.fila = n; await im7Ancho(w); const que = `a ${w} px, barra ${b}, de ${n}: `, c = q('.pp-clientes').getBoundingClientRect(); ok(qa('.clf-g .clf').length === 7, que + 'no están todos');
+      for (const x of qa('.clf-g .clf')) { const r = x.getBoundingClientRect(); ok(r.left >= c.left - .5 && r.right <= c.right + .5, que + 'una fila se sale'); for (const h of x.querySelectorAll('.clf-b, .clf-u, .clf-d i, .clf-s, .clf-i, .clf-r, .clf-cr, .clf-c, .clf-c span')) { const s = h.getBoundingClientRect(); if (s.width) ok(s.left >= r.left - .5 && s.right <= r.right + .5 && s.bottom <= r.bottom + .5, que + `se sale «${h.textContent}»`); }
+        const z = [...x.querySelectorAll('.clf-n, .clf-d, .clf-s, .clf-i, .clf-r, .clf-cr, .clf-c')].map(h => [h.className, h.getBoundingClientRect()]).filter(y => y[1].width); z.forEach((a, i) => z.slice(i + 1).forEach(k => ok(a[1].right <= k[1].left + 1 || k[1].right <= a[1].left + 1 || a[1].bottom <= k[1].top + 1 || k[1].bottom <= a[1].top + 1, que + `se montan ${a[0]} y ${k[0]} en «${im7T(x, '.tj-n')}»`))); }
+      const hs = [...q('.pp-clientes .pp-phr').querySelectorAll('.pp-fold, .clf-f, .clf-cab, .pp-pfn')].map(h => h.getBoundingClientRect()).filter(r => r.width); ok(hs.every(r => r.right <= c.right + .5), que + 'la cabecera se sale'); hs.forEach((a, i) => hs.slice(i + 1).forEach(k => ok(a.right <= k.left + .5 || k.right <= a.left + .5 || a.bottom <= k.top + .5 || k.bottom <= a.top + .5, que + 'se monta la cabecera')));
+      const cab = qa('.pp-clientes .clf-cab > span').map(h => h.getBoundingClientRect()).filter(r => r.width), ds = [...q('.clf-g .clf .clf-d') ? qa('.clf-g .clf')[0].querySelectorAll('.clf-d i') : []].map(h => h.getBoundingClientRect()); if (cab.length && ds.length) ok(cab.every((r, i) => Math.abs((r.left + r.right) / 2 - (ds[i].left + ds[i].right) / 2) < 1.5), que + 'los días no caen bajo su letra: ' + json([cab.map(r => [r.left, r.right]), ds.map(r => [r.left, r.right])]));
+      if (n === 1) { await im7Filtro(); await espera(200); const g = im7Fil().getBoundingClientRect(), rs = [...im7Fil().querySelectorAll('.pt-frr')].map(h => h.getBoundingClientRect()); ok(g.left >= b && g.right <= w + .5 && rs.every(r => r.right <= g.right + .5 && r.left >= g.left - .5) && rs.every(r => Math.abs(r.top - rs[0].top) < 1), que + 'el filtro se sale o parte sus ruedas: ' + json(rs.map(r => [r.left, r.top]))); im7P().EXT.portada.cerrar(); await espera(260); }
+      ok(D.documentElement.scrollWidth <= D.documentElement.clientWidth + 1, que + 'se desliza de lado');
+    }
+  }));
+
+  prueba('JT135', 'En el iPhone (D-953): la misma tarjeta en el mismo orden que el Mac; siete días con su número, sin segunda semana, sin frase y sin flecha; tocarla abre su mes, su cobro sus cobros y «Crear diciembre» copia y lo dice sin abrir nada; a 375 y 430 px nada se sale y todo se toca a 44', IM7_CON(async () => {
+    await im7Seis(); await jwCli('jt7-largo', 'Restaurante y Terraza del Mirador de Santa Eulalia del Río JT135'); await jwRamo('jt7-largo', { importe: 14883.5, base: 12300.41, iva: 21, vence: '2026-10-03' }); await M.personal.render(); const mac = im7Lista().map(id => [id, im7Lee(id)]); paginaCerrada();
+    W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
+    await enMovilPagina(async () => {
+      const S = s => [...W.document.querySelectorAll(s)]; W.MESA._test.reloj(Date.parse(IM1_HOY)); (await hasta(() => W.document.querySelector('#movil .tab[data-ir="clientes"]'), 6000, 'Clientes')).click(); await hasta(() => S('#movil .cli.clf').length === mac.length, 6000, 'las tarjetas'); await espera(150);
+      const F = id => W.document.querySelector(`#movil .cli.clf[data-c="${id}"]`), lee = f => { const u = f.querySelector('.clf-u'), c = f.querySelector('.clf-c'); return { u: [u.className.replace('clf-u', '').trim(), im1SinNb(u)], dias: im7Dias(f), s: im7T(f, '.clf-s'), m: [...f.querySelectorAll('.clf-i, .clf-r')].map(im1SinNb), cr: im7T(f, '.clf-cr'), c: c ? im1SinNb(c) : null }; };
+      igual(S('#movil .cli.clf').map(f => [f.dataset.c, lee(f)]), mac.map(([id, x]) => [id, { ...x, c: x.c && x.c[2] }]), 'no son las del Mac'); igual([S('#movil .cli.clf button button').length, S('#movil .cli.clf .chev').length, F(CLIENTE2).querySelector('.clf-c').tagName, im1SinNb(F(CLIENTE).querySelector('.clf-d i'))], [0, 0, 'DIV', 'M 10'], 'sus piezas');
+      for (const w of [375, 430]) { fr$().style.width = w + 'px'; await espera(150); ok(S('#movil .cli.clf, #movil .cli.clf *').every(n => { const r = n.getBoundingClientRect(); return !r.width || (r.left >= 0 && r.right <= w + .5); }), `a ${w} px algo se sale`); ok(W.document.documentElement.scrollWidth <= w, `a ${w} px se desliza de lado`);
+        for (const b of S('#movil .cli.clf :is(.clf-cr, button.clf-c)')) { const r = b.getBoundingClientRect(), a = W.getComputedStyle(b, '::after'), h = r.height - 2 * parseFloat(a.top); ok(h >= 43.5, `a ${w} px «${im1SinNb(b)}» se toca a ${h}`); } }
+      await im4Papel(async c => { F(CLIENTE).querySelector('.clf-cr').click(); await espera(150); igual([c.textos, W.location.hash], [['calendario de diciembre de ' + NOMBRE], '#clientes'], 'lo copiado'); ok(/Pégaselo a Claude/.test(W.document.body.textContent), 'no lo dice'); });
+      F(CLIENTE).querySelector('button.clf-c').click(); await hasta(() => S('#movil .hoja.on').length, 3000, 'sus cobros'); igual(W.location.hash, '#clientes', 'el cobro abre también el cliente'); W.document.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(500);
+      F(CLIENTE).querySelector('.clf-b').click(); await espera(400); igual(decodeURIComponent(W.location.hash), `#mes/${CLIENTE}-${MES}/lista/${MES}`, 'no abre su mes');
+    }, { w: 375 });
+  }));
+
+  prueba('JT136', 'Cada texto de Clientes se lee (4,5 a 1) en claro y en oscuro, en el Mac y en el iPhone: los días de cada color, lo que urge, el cobro, los meses y el filtro abierto (D-946, D-947, D-950, D-953)', IM7_CON(async () => {
+    const siete = async () => { await im7Seis(); await tablero([jwP(1, 'Foto', 10), jwP(2, 'Foto', 11), jwP(3, 'Foto', 12)]); await jwPon({ r1: 'programado', r2: 'aprobar' }); await M.sesiones._test.crear({ txt: 'Sesión JT136', clase: 'foto', fecha: '2026-11-14', cliente: CLIENTE }); };
+    const fondo = e => { for (let x = e; x; x = x.parentElement) { const c = W.getComputedStyle(x).backgroundColor; if (rgbDe(c).length && !/, 0\)|transparent/.test(c)) return c; } return 'rgb(255,255,255)'; };
+    const mira = async (raiz, que) => { for (const t of ['light', 'dark']) await jrTema(t, () => { for (const a of W.document.getAnimations()) if (a.transitionProperty) a.finish(); let n = 0; for (const e of W.document.querySelectorAll(raiz)) { if (![...e.childNodes].some(k => k.nodeType === 3 && k.textContent.trim()) || e.getBoundingClientRect().width < 2) continue; n++; const c = contraste(W.getComputedStyle(e).color, fondo(e)); ok(c >= 4.5, `${que}, ${t}: «${im1SinNb(e)}» (${e.className || e.tagName}, ${e.parentElement.className}) ${c.toFixed(2)}`); } ok(n > 20, que + ': no miró nada'); }); };
+    await siete(); await im1Abre(); for (const n of [1, 2]) { im7P().st.fila = n; im7Cf({ t: [], e: [] }); await M.personal.render(); await mira('.pp-clientes *', 'Mac, de ' + n); } await im7Filtro(); await mira('.pt-cfi :is(h3, .pt-fqu, .pt-fn2), .pp-clientes *', 'el filtro'); im7P().EXT.portada.cerrar(); im7Cf({}); paginaCerrada();
+    W.sessionStorage.removeItem('mesa-movil-cest'); W.sessionStorage.setItem('mesa-movil-cvista', 'mensuales');
+    await enMovilPagina(async () => { W.MESA._test.reloj(Date.parse(IM1_HOY)); (await hasta(() => W.document.querySelector('#movil .tab[data-ir="clientes"]'), 6000, 'Clientes')).click(); await hasta(() => W.document.querySelector('#movil .cli.clf .clf-d'), 6000, 'las tarjetas'); await espera(200); await mira('#movil .clis *', 'iPhone'); });
+  }));
+
+  prueba('JT137', 'Lo de la revisión en frío del lote 7: en la ventana que solo mira, el nombre abre su cliente; pasar a mensual deja ver al cliente con su estado; las cifras de las demás ruedas se ponen al día aunque la lista no cambie; «No lo aprobó», en terracota como su día; todas las campañas en marcha, y el foco, en la suya (D-946, D-947, D-950, D-952)', IM7_CON(async () => {
+    await im7Seis(); im7Cf({ t: ['men'], e: ['pausa'], u: ['espera'] }); await im7Filtro(); igual([im7Lista().length, im7N('u', 'Todos')], [0, 1], 'antes'); await im7Pon('e', 'Leads'); igual([im7Lista().length, im7Et(), im7N('u', 'Todos')], [0, '2 filtros', 2], 'la lista igual, las cifras no'); im7P().EXT.portada.cerrar();
+    im7Cf({ t: ['esp'], e: ['lead'], u: ['hoy'] }); im7P().cvistaPoner('mensuales', 'activo'); igual([im7P().st.cf.t, im7P().st.cf.e, im7P().st.cf.u], [['esp', 'men'], ['lead', 'activo'], []], 'pasado a mensual');
+    const pas = (await (await W.fetch('sesiones.js?jt137')).text()).match(/cvistaPoner\([^)]*\)/g); igual(pas, ["cvistaPoner('mensuales', est)"], 'quien lo pasa');
+    const ent = [{ nombre: 'Uno', d: 0, estado: 'pendiente' }]; ok((await M.campanas.cargar(['b', 'c'].map(x => ({ id: 'ca-jt7' + x, cliente: CLIENTE2, nombre: 'Campaña ' + x, ancla: { fecha: '2026-11-26' }, entregables: ent })))).ok, 'más campañas'); im7Cf({}); await M.personal.render(); const cs = () => qa('.pp-clientes .clf-cs button'); igual(cs().length, 3, 'las tres');
+    const id = cs()[2].dataset.cmp; cs()[2].focus(); im7P().st.fila = 2; im7P().pintar(); await espera(30); igual(D.activeElement && D.activeElement.dataset.cmp, id, 'el foco');
+    im7P().st.fila = 1; await jwRamo(CLIENTE, { vence: '2026-11-05', cobrada: '2026-11-04' }); await tablero([jwP(1, 'Foto', 12)]); await jwPon({ r1: 'noaprobado' }); await im1Abre(); { const c = im7F().querySelector('.clf-u'); igual([im1SinNb(c), c.className, im7Dias(im7F()).includes('f')], ['No lo aprobó', 'clf-u ter', true], 'no aprobado'); }
+    im7P().st.fila = 1; await M.personal.render(); M._test.soloMira(true, { quien: 'otra ventana' }); try { await espera(60); im7F().querySelector('.clf-b').click(); await hasta(() => !M.personal.abierta(), 3000, 'solo mira: su nombre no abre'); } finally { M._test.soloMira(false); }
+  }));
+  // ---- /inicio-mesa · lote 7 ----
 
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

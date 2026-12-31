@@ -937,7 +937,7 @@
   // =====================================================================================================
   async function paginaAbierta() {
     await hasta(() => M.personal, 8000, 'personal.js');
-    try { for (const k of ['mesa-pp-tareas', 'mesa-pp-cvista', 'mesa-pp-esp', 'mesa-pp-camp', 'mesa-pp-cest']) W.sessionStorage.removeItem(k); } catch (e) { /* */ }   // and no campaign's (D-392)   // each opening as a new tab's: Tareas folded (D-225), «Mensuales», no sporadic page (D-377)
+    try { for (const k of ['mesa-pp-tareas', 'mesa-pp-cvista', 'mesa-pp-esp', 'mesa-pp-camp', 'mesa-pp-cfil']) W.sessionStorage.removeItem(k); W.localStorage.removeItem('mesa-pp-clifila'); const p = M.personal._p; p.st.cf = { ...p.CF0 }; p.st.fila = 1; } catch (e) { /* */ }   // and no campaign's (D-392)   // each opening as a new tab's: Tareas folded (D-225), «Mensuales», no sporadic page (D-377)
     ok(M.personal.abrir() !== false || M.personal.abierta(), 'no se abrió la página personal');
     await M.personal.render(); await espera(30);
   }
@@ -957,6 +957,8 @@
   const ppNube = async () => { const b = q('[data-pp="pt-avn"]'); if (b && b.getAttribute('aria-expanded') !== 'true') { b.click(); await espera(60); } return q('.pp-grupo[data-cat="nube"]'); };   // la línea de la nube, desplegada (D-935)
   const relojEn = iso => M._test.reloj(Date.parse(iso));
   const relojVuelve = () => M._test.reloj(RELOJ_PRUEBAS);
+  // la lista de Clientes: los mensuales activos, como sale de serie, o los esporádicos, estén como estén (D-950)
+  const ppLista = async v => { const p = M.personal._p, esp = v === 'esporadicos'; p.cfPon({ ...p.CF0, t: [esp ? 'esp' : 'men'], ...(esp ? { e: [] } : {}) }); await M.personal.render(); };
   const ppClic = async sel => { const e = q(sel); ok(e, 'no está ' + sel); e.click(); await espera(40); if (M.personal.abierta()) await M.personal.render(); };
 
   prueba('PP1', 'La página personal: la mesa arranca en ella, el logo es su botón y vuelve a ella, una pestaña de cliente la cierra, al recargar dentro de un cliente se vuelve a ese cliente; en «Vista cliente» el logo no hace nada; claro / oscuro solo con ella abierta (D-180)', async () => {
@@ -1035,7 +1037,7 @@
       // una tarjeta abre su ventana y no toca Avisos, Clientes ni Tareas (al día a propósito, D-928: antes, filtraba Avisos)
       await ppClic('.pt-t[data-t="esp"]');
       igual([qa('.pt-ven .pt-ef').length, qa('.pp-grupo').length], [3, 4], 'la tarjeta no abre su ventana, o cambia Avisos');
-      ok(q('.pp-clientes .tj') && q('.pp-tabs [data-p="tareas"]'), 'la tarjeta cambió Clientes o Tareas');
+      ok(q('.pp-clientes .clf') && q('.pp-tabs [data-p="tareas"]'), 'la tarjeta cambió Clientes o Tareas');
       q('.pt-ven .pt-vx').click(); await espera(300);
       // Mes y la semana siguiente, que ya solo pide el iPhone (D-907: la página no tiene «Semana · Mes»); Se ha pasado no cambia
       ok(!q('.pp-periodo') && !q('.pp-cifras'), 'siguen las cifras o el periodo');
@@ -1065,8 +1067,8 @@
       const hs = q('.pp-grupo[data-cat="man"] .pp-av[data-pp="hs"]');
       ok(hs && /3 historias/.test(hs.textContent) && /2 sin programar/.test(hs.textContent), 'la línea de las historias: ' + (hs && hs.textContent));
       ok(!q('.pp-grupo[data-cat="pasado"] .pp-av[data-pp="hs"]'), 'una historia pasada entra en Se ha pasado');
-      igual(qa('.pp-clientes .tj').map(b => b.dataset.c).sort(), M._in.CL.map(c => c.id).filter(DE_PRUEBA).sort(), 'una tarjeta por cliente');   // al día a propósito (D-768, D-770): por urgencia (JW6), y la tarjeta no cuenta publicaciones
-      { const conP = c => qa(`.tj[data-c="${c}"] .tj-x:is(.ok,.falta)`).length; ok(conP(CLIENTE) >= 1 && conP(CLIENTE2) >= 1, 'la collab no sale en los dos: ' + conP(CLIENTE) + ' y ' + conP(CLIENTE2)); }
+      igual(qa('.pp-clientes .clf').map(b => b.dataset.c).sort(), M._in.CL.map(c => c.id).filter(DE_PRUEBA).sort(), 'una tarjeta por cliente');   // al día a propósito (D-768, D-770): por urgencia (JW6), y la tarjeta no cuenta publicaciones
+      { const conP = c => qa(`.clf[data-c="${c}"] .clf-d :is(.ok,.falta,.espera)`).length; ok(conP(CLIENTE) >= 1 && conP(CLIENTE2) >= 1, 'la collab no sale en los dos: ' + conP(CLIENTE) + ' y ' + conP(CLIENTE2)); }
     } finally { paginaCerrada(); relojVuelve(); }
   });
 
@@ -1211,7 +1213,7 @@
       igual(W.getComputedStyle(q('.pp-grupos')).columnWidth, '380px', 'solo Avisos no va en columnas');
       await ppClic('.pp-tabs [data-p="clientes"]');
       await ppClic('.pp-pfn [data-n="1"]');
-      igual(W.localStorage.getItem('mesa-pp-fila'), '1', '«por fila» no se recuerda');
+      igual(W.localStorage.getItem('mesa-pp-clifila'), '1', '«por fila» no se recuerda');
       paginaCerrada(); await paginaAbierta();
       igual(qa('.pp-tabs .pp-plg').map(x => x.dataset.panel), ['tareas'], 'al volver no está como al entrar');
       igual(M.personal.estado().fila, 1, 'al volver se olvida «por fila»');
@@ -1374,20 +1376,20 @@
     try {
       await tablero([pub(1, 'Foto', 12)]);
       await M.init({ client: CLIENTE2, clientName: NOMBRE2, month: MES, slots: [pub(2, 'Foto', 13)], past: [], force: true });
-      W.localStorage.setItem('mesa-pp-fila', '2');
+      W.localStorage.setItem('mesa-pp-clifila', '2');
       await paginaAbierta(); M.personal.set({ fila: 2 }); await M.personal.render();
-      const cols = () => W.getComputedStyle(q('.tj-g')).gridTemplateColumns.split(' ').length;
+      const cols = () => W.getComputedStyle(q('.clf-g')).gridTemplateColumns.split(' ').length;
       igual(cols(), 2, 'con sitio, no van los dos clientes en una fila');
       fr.style.width = '800px'; W.dispatchEvent(new W.Event('resize')); await espera(300);
       // al día a propósito (D-771): la tarjeta se mide por el sitio que tiene; a 740 px es lo más estrecho, con «Avisos» al lado
       for (const w of [800, 740]) {
         fr.style.width = w + 'px'; W.dispatchEvent(new W.Event('resize')); await espera(300); igual(cols(), 1, `a ${w} px no baja a una por fila`);
-        ok(qa('.tj .tj-n').every(e => e.scrollWidth <= e.clientWidth + 1), `a ${w} px el nombre del cliente se corta`);
-        ok(qa('.tj').every(t => { const r = t.getBoundingClientRect(); return [...t.querySelectorAll('.tj-t, .tj-f, .tj-m, .tj-m b, .tj-mn')].every(e => { const s = e.getBoundingClientRect(); return s.right <= r.right + 0.5 && s.left >= r.left; }); }), `a ${w} px algo se sale de la tarjeta`);
-        const g = D.createRange(); ok(qa('.tj .tj-x').filter(x => x.lastChild.nodeType === 3).every(x => { g.selectNodeContents(x.lastChild); return g.getBoundingClientRect().width <= x.getBoundingClientRect().width + 3; }), `a ${w} px un número se monta con el de al lado`);
+        ok(qa('.clf .tj-n').every(e => e.scrollWidth <= e.clientWidth + 1), `a ${w} px el nombre del cliente se corta`);
+        ok(qa('.clf').every(t => { const r = t.getBoundingClientRect(); return [...t.querySelectorAll('.clf-d, .clf-u, .clf-s, .clf-i, .clf-r, .clf-cr, .clf-c')].every(e => { const s = e.getBoundingClientRect(); return s.right <= r.right + 0.5 && s.left >= r.left; }); }), `a ${w} px algo se sale de la tarjeta`);
+        ok(qa('.clf .clf-d span').every(x => x.scrollWidth <= x.parentElement.clientWidth + 1), `a ${w} px un número se monta con el de al lado`);
       }
       igual(M.personal.estado().fila, 2, 'se olvida lo elegido');
-    } finally { fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); paginaCerrada(); relojVuelve(); W.localStorage.removeItem('mesa-pp-fila'); }
+    } finally { fr.style.width = w0; W.dispatchEvent(new W.Event('resize')); paginaCerrada(); relojVuelve(); W.localStorage.removeItem('mesa-pp-clifila'); }
   });
 
   // =====================================================================================================
@@ -1404,13 +1406,13 @@
       const l = q('.pp-av[data-slot="r1"]').textContent;
       ok(/se programa a mano/.test(l), 'la línea del reel: ' + l);
       ok(!/se programa a mano/.test(q('.pp-av[data-slot="r2"]').textContent), 'una foto dice «se programa a mano»');
-      const faltan = () => qa(`.tj[data-c="${CLIENTE}"] .tj-x`).map(e => e.classList.contains('falta') ? 'f' : e.classList.contains('ok') ? 'o' : '-').join('');   // al día a propósito (D-768): en sus días, no en un recuento
-      igual(faltan(), '---fffo-------', 'su tarjeta no marca los reels sin programar');
+      const faltan = () => qa(`.clf[data-c="${CLIENTE}"] .clf-d i`).map(e => e.classList.contains('falta') ? 'f' : e.classList.contains('ok') ? 'o' : '-').join('');   // al día a propósito (D-768): en sus días, no en un recuento
+      igual(faltan(), '---fffo', 'su tarjeta no marca los reels sin programar');
       M.personal.cerrar();
       M.setEstado(['r1', 'r3'], 'programado'); await M.flush();
       await paginaAbierta();
       igual(ppLineas('prox'), ['r2'], 'un reel Programado sigue en Más adelante');
-      igual(faltan(), '---ofoo-------', 'su tarjeta marca un reel Programado');
+      igual(faltan(), '---ofoo', 'su tarjeta marca un reel Programado');
     } finally { paginaCerrada(); relojVuelve(); }
   });
 
@@ -1820,7 +1822,7 @@
   prueba('PF1', 'La foto de perfil elegida en «Editar cliente» y guardada sale en la página personal: al guardar, al recargar y tras importarla; cerrar sin «Guardar» no la cambia; «Quitar» y «Guardar» vuelven a las iniciales (D-180)', async () => {
     await tablero([pub(1)]);
     const fotoCli = () => (M._in.CL.find(c => c.id === CLIENTE) || {}).foto || null;
-    const enPagina = async () => { await paginaAbierta(); const a = q(`.tj[data-c="${CLIENTE}"] .pp-ava`); const i = a && a.querySelector('img'); const r = i ? i.getAttribute('src') : (a ? 'iniciales:' + a.textContent : 'sin bloque'); paginaCerrada(); return r; };
+    const enPagina = async () => { await paginaAbierta(); const a = q(`.clf[data-c="${CLIENTE}"] .pp-ava`); const i = a && a.querySelector('img'); const r = i ? i.getAttribute('src') : (a ? 'iniciales:' + a.textContent : 'sin bloque'); paginaCerrada(); return r; };
     const dialogo = async () => { await M.openClient(CLIENTE); await pulsar('[data-act="editclient"]'); return hasta(() => q('.detail[data-dlg="editclient"] .avin'), 3000, '«Editar cliente»'); };
     const elegir = async (inp, nombre, color) => { const dt = new W.DataTransfer(); dt.items.add(await foto(nombre, 400, 400, color)); inp.files = dt.files; inp.dispatchEvent(new W.Event('change', { bubbles: true })); await hasta(() => q('.detail .avprev img'), 4000, 'la foto en el diálogo'); };
     const guardar = async () => { q('.detail[data-dlg="editclient"] button[type="submit"]').click(); await hasta(() => !q('.detail:not([hidden])'), 4000, 'que se cierre «Editar cliente»'); await espera(60); };
@@ -1840,7 +1842,7 @@
       M = W.MESA; M._test.reloj(RELOJ_PRUEBAS); djGuarda();
       await hasta(() => M.personal.abierta(), 4000, 'que arranque en la página');
       await M.personal.render();
-      await hasta(() => { const i = q(`.tj[data-c="${CLIENTE}"] .pp-ava img`); return i && i.complete && i.naturalWidth > 0; }, 4000, 'la foto en la página tras recargar');
+      await hasta(() => { const i = q(`.clf[data-c="${CLIENTE}"] .pp-ava img`); return i && i.complete && i.naturalWidth > 0; }, 4000, 'la foto en la página tras recargar');
       M.personal.cerrar();
       // tras importarla: un archivo con una elección más nueva
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());

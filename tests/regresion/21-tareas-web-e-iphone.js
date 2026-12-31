@@ -101,7 +101,7 @@
       const { e, t } = await epCliente('xc3esp', 'Esporádico XC3', { sinCobro: true });
       const h = await M.personal.tarea({ txt: 'Hecha hoy XC3', fecha: '2026-11-19', cliente: e.id });
       await M.personal.hecha(h.id);
-      q('[data-pp="cvista"][data-v="esporadicos"]').click(); await espera(60);
+      await ppLista('esporadicos'); await espera(60);
       q(`[data-pp="esp"][data-id="${e.id}"]`).click();
       await hasta(() => q(`.pp .pp-ep[data-esp="${e.id}"]`), 3000, 'su página');
       ok(q(`.pp-ep-tn [data-tid="${t.id}"]`) && !q(`.pp-ep-tn .pp-tk[data-tid="${h.id}"]`), 'su lista enseña la hecha de hoy o pierde la que queda');
@@ -321,7 +321,7 @@
       const { e } = await epCliente('xc9esp', 'Esporádico XC9', { sinCobro: true });
       const h = await M.personal.tarea({ txt: 'Hecha hoy XC9', fecha: '2026-11-19', cliente: e.id }); await M.personal.hecha(h.id);
       const s = await M.sesiones._test.crear({ txt: 'Sesión XC9', clase: 'foto', fecha: '2026-11-19', hora: '09:00', cliente: e.id }); await M.personal.hecha(s.id);
-      q('[data-pp="cvista"][data-v="esporadicos"]').click(); await espera(60);
+      await ppLista('esporadicos'); await espera(60);
       q(`[data-pp="esp"][data-id="${e.id}"]`).click(); await hasta(() => q(`.pp .pp-ep[data-esp="${e.id}"]`), 3000, 'su página');
       igual(xcNum('.pp-ep-tn'), 1, 'su contador cuenta su sesión');
       xcCont('.pp-ep-tn').click(); const w = await hasta(() => q('.pp-ep-tn .pp-hh'), 2000, 'su ventana');
@@ -1061,8 +1061,8 @@
       let L = M._in.cob.linea(CLIENTE);
       igual([L.k, L.id], ['tarde', 'xf8c1'], 'la línea de una retrasada');
       ok(/^Retrasada 5 días · /.test(L.txt), 'su texto: ' + L.txt);
-      await M.personal.render(); const b = await hasta(() => q(`.pp-cob[data-c="${CLIENTE}"]`), 3000, 'la línea en el Mac');
-      igual(b.querySelector('span').textContent, L.txt, 'la del Mac no es la del núcleo');
+      await M.personal.render(); const b = await hasta(() => q(`.clf-c[data-c="${CLIENTE}"]`), 3000, 'la línea en el Mac');
+      igual([b.title, b.getAttribute('aria-label').endsWith(L.txt), b.textContent.replace(/\s+/g, ' ').trim()], [L.txt, true, '605 € retrasada 5 días'], 'la del Mac no es la del núcleo');   // desde D-946: a la vista, el importe entero y qué pasa; al pasar, con su IVA
       ok(b.classList.contains('tarde'), 'la del Mac sin su clase');
       await M._in.cob.parche('xf8c1', { vence: '2027-01-20' }); L = M._in.cob.linea(CLIENTE);
       ok(L.k === 'pend' && /vence el 20 ene/.test(L.txt), 'la pendiente: ' + json(L));
@@ -1174,24 +1174,24 @@
           const esc = contarEscrituras();
           await irMensuales(`#movil .mv-clw [data-ir="cmp/${id}"]`);
           const w = W.document.querySelector(`#movil .mv-clw [data-ir="cmp/${id}"]`).closest('.mv-clw');
-          ok(w.querySelector(`.cli[data-ir^="mes/"]`) && !w.querySelector('.cli [data-ir],.cli [data-a]'), 'su bloque no abre su mes o lleva un botón dentro de otro');
+          ok(w.querySelector(`.cli[data-ir^="mes/"]`) && !w.querySelector('button button, button a'), 'su bloque no abre su mes o lleva un botón dentro de otro');
           ok(/Campaña de prueba/.test(mvTxt(w.querySelector('.mv-clc'))) && /faltan 22 días/.test(mvTxt(w.querySelector('.mv-clc'))), 'su campaña: ' + mvTxt(w.querySelector('.mv-clc')));
           ok(w.querySelector('.mv-clc').getBoundingClientRect().right <= w.getBoundingClientRect().right - 10, 'un nombre largo se sale de su bloque');
-          igual(mvTxt(w.querySelector('.mv-clo')), L.txt, 'su cobro no es el del núcleo'); ok(w.querySelector('.mv-clo').classList.contains('tarde'), 'su cobro sin su clase');
+          ok(w.querySelector('.clf-c').getAttribute('aria-label').endsWith(L.txt) && /^605 € retrasada 5 días$/.test(mvTxt(w.querySelector('.clf-c'))), 'su cobro no es el del núcleo: ' + mvTxt(w.querySelector('.clf-c'))); ok(w.querySelector('.clf-c').classList.contains('tarde'), 'su cobro sin su clase');
           clicCara('#movil [data-a="cvista"][data-v="esporadicos"]'); await hasta(() => W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"]`), 4000, 'el esporádico');
           { const t = W.document.querySelector(`#movil .cli[data-ir="esp/${e.id}"]`); ok(t.closest('.tje-g') && !W.document.querySelector('#movil .mv-clq') && !/1 tarea|1 nota/.test(mvTxt(t)), 'su tarjeta, sin grupo o con las cuentas de antes: ' + mvTxt(t)); }   // al día a propósito: las cuentas, en su página (D-786)
           igual(esc.total, 0, 'mirar escribió: ' + esc.de.join(', '));
-          clicCara('#movil [data-a="cvista"][data-v="mensuales"]'); await hasta(() => W.document.querySelector('#movil .mv-clo.tarde'), 4000, 'la línea de cobro');
-          clicCara('#movil .mv-clo.tarde'); const h = await hojaCara('[data-cb]', 'la hoja de sus cobros');
+          clicCara('#movil [data-a="cvista"][data-v="mensuales"]'); await hasta(() => W.document.querySelector('#movil .clf-c.tarde'), 4000, 'la línea de cobro');
+          clicCara('#movil .clf-c.tarde'); const h = await hojaCara('[data-cb]', 'la hoja de sus cobros');
           ok(/XF-12/.test(h.innerText) && /retrasada 5 días/.test(h.innerText) && /en el escritorio/.test(h.innerText), 'la hoja de sus cobros: ' + h.innerText);
           h.querySelector('[data-cb]').click(); await xfGuardado('«cobrada»');
           igual((await M._in.idbGet('cobros', 'xf12c1')).cobrada, '2027-01-10', 'no quedó cobrada');
-          const lo = await hasta(() => W.document.querySelector('#movil .mv-clo.ok'), 6000, 'la línea de cobrada'); ok(lo.tagName === 'DIV' && !lo.dataset.a, 'al día, la línea se toca y abre una hoja vacía');
+          const lo = await hasta(() => W.document.querySelector('#movil .clf-c.ok'), 6000, 'la línea de cobrada'); ok(lo.tagName === 'DIV' && !lo.dataset.a, 'al día, la línea se toca y abre una hoja vacía');
           const t = await hasta(() => W.document.querySelector('#movil .toast.on .mv-tacc'), 4000, '«Deshacer»'); t.click();
           await hasta(async () => (await M._in.idbGet('cobros', 'xf12c1')).cobrada === '', 15000, '«Deshacer» no la devolvió');
           // paid on the Mac another day while its sheet was open: «ya», and no «Deshacer» (it would undo the Mac's; segunda ronda)
           await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); sinAviso(); await espera(300);
-          clicCara('#movil .mv-clo.tarde'); const h2 = await hojaCara('[data-cb]', 'la hoja otra vez');
+          clicCara('#movil .clf-c.tarde'); const h2 = await hojaCara('[data-cb]', 'la hoja otra vez');
           const rc = await M._in.idbGet('cobros', 'xf12c1'); C.sv.escribirMac('cobros', 'xf12c1', { ...rc, cobrada: '2027-01-08', at: new W.Date().toISOString() });
           h2.querySelector('[data-cb]').click();
           await hasta(() => !M.movil._ST.guardando && /Guardado/.test(avisoCara()), 15000, '«Guardado» sin choque');

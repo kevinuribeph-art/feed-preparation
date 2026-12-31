@@ -3282,7 +3282,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
 #mesa .pp-esn{margin:6px 0 2px 8px}
 #mesa .pp-bw{display:flex;flex-direction:column;min-width:0;border-radius:var(--r-md);transition:background var(--d1) var(--ease)}
 #mesa .pp-cmas:disabled,#mesa .pp-cmas:disabled:hover,#mesa .pp-cmas:disabled:active{color:var(--faint);background:none;cursor:default;transform:none}
-#mesa .pp-clientes > .pp-phr{flex-wrap:wrap}
+#mesa .pp-clientes > .pp-phr{flex-wrap:wrap;margin:-2px 0 8px}#mesa .pp-avisos > .pp-ph{display:flex;align-items:center;min-height:28px}   /* the three titles of the row, level with «Tu día» (D-964) */
 /* a task or a note big (D-182): one card over the page, to read; a double click writes in it */
 #mesa .pp-ov{position:absolute;inset:0;z-index:4;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px}
 #mesa .pp-ov.entra{animation:pp-ovin var(--d2) var(--ease)}#mesa .pp-ov.entra .pp-card{animation:pp-cardin var(--d2) var(--ease)}

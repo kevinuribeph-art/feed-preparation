@@ -783,7 +783,8 @@
     const lee = () => { const R = !pag && V && V.R ? V.R : p.calcular(p.D); return pag ? cosasD(R) : p.cosasV(R); }, cuantas = f => C.dentro.filter(k => p.pasaV(k, { ...p.st.tf, ...f })).length;
     const quienes = () => { const con = new Set([...C.l.filter(k => !k.hecha), ...C.dentro].flatMap(k => p.clis(k))), R = p.calcular(p.D); return [...R.filas.map(f => f.c.id), ...p.esps().map(e => e.id)].filter(c => con.has(c) || p.st.tf.q.includes(c)); };
     const pie = () => { caja.querySelector('[data-f="noh"]').setAttribute('aria-checked', String(p.st.tf.noh)); caja.querySelector('.pt-fn2').textContent = pl(cuantas({}), 'cosa', 'cosas'); };
-    const mide = () => { const t = pag && enPag('.pt-dia'); if (t) caja.style.width = Math.min(440, t.offsetWidth - 18) + 'px'; };   // de lado a lado de su tarjeta
+    const mide = () => { const t = pag && enPag('.pt-dia'); if (t) caja.style.width = Math.max(261, Math.min(440, t.offsetWidth - 18)) + 'px'; };   // de lado a lado de su tarjeta; con menos de 261, sus nombres no caben
+    const borde = () => { const t = enPag('.pt-dia'), c = t && t.getBoundingClientRect(); return t && { getBoundingClientRect: () => ({ left: c.left + (c.width - caja.offsetWidth) / 2 }) }; };   // en medio de ella
     const todas = () => { if (!caja) return; mide(); C = lee(); for (const k in W) W[k].poner(); pie(); };   // también si la página se queda igual: las cifras de una rueda dependen de las otras
     const RU = [
       ['q', 'De quién', { marcas: () => p.st.tf.q, alTocar: v => { pon({ q: mete(p.st.tf.q, v) }); todas(); }, opciones: () => [{ v: '', t: 'Todos', ico: ico('reunion'), n: cuantas({ q: [] }) }, { v: p.TRAB, t: 'Trabajo', ico: ico('maletin') }, { v: p.PERS, t: 'Personal', ico: ico('cliente') }, ...quienes().map(c => ({ v: c, t: nombre(c), ico: p.avatar(c, 'xs') }))].map(x => ({ n: cuantas({ q: [x.v] }), ...x })) }],
@@ -791,7 +792,7 @@
       ['t', 'Qué', { marcas: () => p.st.tf.t, alTocar: v => { pon({ t: mete(p.st.tf.t, v) }); todas(); }, opciones: () => [{ v: '', t: 'Todo', ico: '', n: cuantas({ t: [] }) }, ...TIPOS.map(([v, x, i]) => ({ v, t: x, ico: ico(i), n: cuantas({ t: [v] }) }))] }]
     ];
     abrir({
-      de: pag ? 'fdia' : 'filtro', ancla: () => botonFiltro(pag), nombre: 'Filtrar las tareas', clase: 'pt-fil' + (pag ? ' pt-fdi' : ''), izq: true, alCerrar: () => p.pintar(), ...(pag ? { sep: 5, borde: () => enPag('.pt-dia .pt-h') } : {}),
+      de: pag ? 'fdia' : 'filtro', ancla: () => botonFiltro(pag), nombre: 'Filtrar las tareas', clase: 'pt-fil' + (pag ? ' pt-fdi' : ''), izq: true, alCerrar: () => p.pintar(), ...(pag ? { sep: 5, borde } : {}),
       armar(pop) {
         caja = pop; mide(); C = lee();
         pop.innerHTML = RU.map(([k, t]) => `<div class="pt-fr"><h3>${t}</h3><div class="pt-frr" data-r="${k}"></div></div>`).join('')
@@ -1056,10 +1057,10 @@
 #mesa .pt-ah{display:flex;align-items:center;gap:8px;height:18px;font-size:11.5px;font-weight:600;line-height:18px;white-space:nowrap;color:var(--acc-ink)}#mesa .pt-ah::after{content:'';flex:1;height:2px;border-radius:1px;background:currentColor}
 #mesa .pt-dia .pt-dg{margin:11px 0 3px;font-size:13.5px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--ink)}#mesa .pt-dia .pt-dg:first-child{margin-top:4px}#mesa .pt-dg span{margin-left:4px;font-weight:400;color:var(--mute)}
 #mesa .pt-baj .pt-dv{margin:0;padding:10px 0;font-size:14px;color:var(--mute)}
-#mesa .pt-fdi .pt-fr+.pt-fr{margin-top:3px}#mesa .pt-fdi .pt-fpi{margin-top:4px}
+#mesa .pt-fdi .pt-fr{grid-template-columns:minmax(58px,86px) minmax(min(100% - 66px,196px),1fr)}#mesa .pt-fdi .pt-fr+.pt-fr{margin-top:3px}#mesa .pt-fdi .pt-rv.rcol>div{gap:6px}#mesa .pt-fdi .pt-fpi{margin-top:4px}
 /* ---- /inicio-mesa · lote 9 ---- */
 /* Avisos (D-930): la nube, los cuatro botones y las filas */
-#mesa .pt-av4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:560px;margin:10px -6px 11px;flex:none}
+#mesa .pt-av4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;max-width:560px;margin:3px -6px 11px;flex:none}
 #mesa .pt-av4 button{display:grid;justify-items:center;min-width:0;margin:0;padding:7px 0 6px;border:0;border-radius:12px;background:var(--bg-2);font:inherit;font-size:12.5px;line-height:1.15;color:var(--mute);white-space:nowrap;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-av4 b{font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}#mesa .pt-av4 .red{color:var(--red)}
 #mesa .pt-av4 button:hover,#mesa .pt-av4 [aria-pressed="true"]{background:var(--bg-3);color:var(--ink-2)}#mesa .pt-av4 button:active{transform:scale(.97)}

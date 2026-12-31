@@ -39,7 +39,7 @@ Aquí, el mapa y las reglas.
   | `kits/motor.js` · `diseno.js` · `libre.js` | el motor de diseño · el diseñador · el editor de diapositivas |
   | `calendario.js` | los calendarios, la ventana del día (D-390), lo de varios días (D-632 a D-635), «Por qué» y «Pagos» (D-627 a D-631) |
   | `revisar.js` · `historias.js` · `carpetas.js` · `descargar.js` · `controles.js` | revisar · historias · subir y crear carpetas · descargar · desplegables, fecha y hora |
-  | `personal.js` · `portada.js` · `escritura.js` · `sesiones.js` | la página personal · sus cuatro tarjetas de arriba, «Tu día» y sus ventanas (D-906, D-916, D-966) · su escritura rápida · sesiones y esporádicos |
+  | `personal.js` · `portada.js` · `buscador.js` · `escritura.js` · `sesiones.js` | la página personal · sus cuatro tarjetas de arriba, «Tu día» y sus ventanas (D-906, D-916, D-966) · el buscador, ⌘K y la lupa (D-982) · su escritura rápida · sesiones y esporádicos |
   | `cobros.js` · `estilo.js` · `entregas.js` · `informe.js` | cobros y facturas · el estilo de cada cliente · un cliente de solo contenido · el porqué y «Cómo fue» |
   | `web.js` · `copia.js` · `campanas.js` · `avisos.js` · `video.js` | «Web del cliente» (D-241) · «Exportar» (D-249) · campañas (D-391) · la fila «Aviso» (D-475) · el vídeo de un reel (D-599) |
   | `finanzas.js` | Finanzas y Personal en su marco, dentro de la Mesa del Mac y solo para Kevin (D-816 a D-822, D-826, D-827): ver «Finanzas dentro» |
@@ -47,7 +47,7 @@ Aquí, el mapa y las reglas.
   | `movil.js` | la cara del iPhone: ninguna regla de la Mesa aquí, todo sale del núcleo |
   | `kits/<marca>.json` + `kits/fonts/` | los kits de marca del diseñador y del editor |
 - **Finanzas dentro (D-816 a D-822, D-826, D-827, D-912, D-976):** la barra de la izquierda y todo lo que hay detrás son de Finanzas (`finanzas-personal`), en un marco
-  debajo de `#mesa`; aquí solo están `finanzas.js` y el menú del + (`portada.js`). Se hablan con `postMessage` y el origen exacto, sin un solo dato: el contrato, en `MAPA.md`. Lo que abre algo de Finanzas, solo si ella dijo `sabe` (D-912): si calla, ni se abre ni lo parece.
+  debajo de `#mesa`; aquí solo están `finanzas.js`, el menú del + (`portada.js`) y el buscador (`buscador.js`). Se hablan con `postMessage` y el origen exacto, sin un solo dato: el contrato, en `MAPA.md`. Lo que abre algo de Finanzas, solo si ella dijo `sabe` (D-912): si calla, ni se abre ni lo parece.
   Lo nuevo de la Mesa que flote va dentro de `#mesa` (si no, se quedaría encima de Finanzas), una recarga propia pasa por `MESA._in.recargar()`
   (D-821; si no se acaba de pulsar, dentro de `MESA._in.finanzas.alVolver`) y una «Vista cliente» nueva se suma a `vista()` de `finanzas.js` (D-820).
 - **El iPhone** aplica cada cambio como una operación en una cola que una Mesa anterior no lee: lo nuevo de cada lote, en su propia
@@ -92,7 +92,7 @@ Aquí, el mapa y las reglas.
   comprueba). Si el proyecto real cambiara de dirección, cambia las dos `_headers`.
 - En cada publicación sube la versión: `M.version` en `mesa.js` y el `?v=` de `mesa.js` en
   `index.html` y en `movil.html`, los tres iguales. Si cambias `nube-fotos.js` (el worker de las fotos), sube `FOTOS_V` en `nube.js` y el `?v=` de
-  `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `portada.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `video.js`, `finanzas.js`, `portal/supa.js` o `kits/motor.js`, sube también
+  `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `portada.js`, `buscador.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `video.js`, `finanzas.js`, `portal/supa.js` o `kits/motor.js`, sube también
   su `?v=` en `index.html` (y en `movil.html` si la carga; `movil.js`, solo allí). Sin esto el navegador sigue sirviendo la versión en caché.
 - **La caché larga (D-721):** `mesa/_headers` guarda un año en el navegador cada `.js` (`/*.js`, `immutable`: todos se piden con `?v=`); las dos
   páginas, el manifiesto, `kits/*.json`, `kits/fonts/` y `portal/marca/` siguen sin ella. Un archivo cambiado sin subir su `?v=` (el worker,

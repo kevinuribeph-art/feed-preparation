@@ -812,6 +812,13 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-978 · 31/12 · El menú del + se cierra con la ×, Esc o fuera, también a medias, y si cambia un ancho; ninguna tecla llega debajo y el foco vuelve
 - D-979 · 31/12 · Cada fila del +: Tarea, al campo de «Tu día»; Sesión y Reunión, su hoja; el resto, en Finanzas. No pisa lo que esté abierto: avisa
 - D-980 · 31/12 · En una Mesa que solo mira, el + no abre nada: el aviso de siempre
+- D-982 · 31/12 · La lupa de la barra, con la Mesa delante, y ⌘K abren el buscador de la Mesa (`buscar`), que la tapa a ella y a la barra
+- D-983 · 31/12 · El buscador: vacío, lo que pide tu atención, lo siguiente de hoy, lo último que abriste y Crear; con texto, hasta cuatro de cada tipo y «Ver las N», de todos los meses y clientes
+- D-984 · 31/12 · El buscador se cierra con ⌘K, Esc o fuera; ↑ ↓ y, con el cursor en la punta, ← → cambian de tipo; no se abre sobre una publicación, una ficha, una hoja ni una pregunta: avisa
+- D-985 · 31/12 · Cada resultado abre lo que ya abre la Mesa; ⌥ Intro marca hecha o cobrada sin cerrarlo, con «Deshacer»; crear una tarea pasa por el campo de «Tu día» sin pisar lo que haya
+- D-986 · 31/12 · El buscador no espera a leer: sale con lo que hay (el mes abierto) y se completa solo; una lista larga se pinta por partes
+- D-987 · 31/12 · Lo que se busca no se guarda en ningún sitio; «Lo último que abriste», solo en este navegador, solo claves y seis como mucho
+- D-988 · 31/12 · En una Mesa que solo mira se busca y se abre igual, sin crear ni marcar
 
 ## Sustituidas
 

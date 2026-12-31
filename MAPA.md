@@ -183,6 +183,10 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   `dias` (7, `k`: falta, espera, ok, sesion, sin); `u`, su línea de `urgencia`; `o`, lo de cada cara: `av`, `bt`, `cob(c, id, nombre)` → `[etiqueta, atributos]` y `crea(f, frase)`. Las clases, `clf-…`; `.tj-…` es ya solo de los esporádicos.
 - **El filtro de Clientes (D-950):** `st.cf` `{ t, e, u, c, o }`; las reglas, en `personal.js` (`cliTodos(R)`, `pasaCF(x, f)`, `cfPon`, `cfN`, `CF0`); el globo, en `portada.js` (`cliFiltroAbrir`). `cestPoner(lista, estado)` hace que se vea
   uno recién creado. `ruedaVarias` admite `una: true` (marca redonda, una sola).
+- **La tarea nueva (D-956 a D-961):** el campo y su pastilla, en `personal.js` (`nuevaHTML(ven)`, `pastillaN`, `camposNueva(ven)`, `avisoN`, `ponAviso`, `ponerNueva`;
+  lo elegido, en `st.nueva` y, el de la ventana de Tareas, en `st.nuevaV`); su ventana, en `portada.js`: `EXT.portada.campo` = `{ abrir(ven, teclado), abierto(ven), cerrar(foco), soltar() }`
+  (`soltar`, al pasar a solo mirar: `vvSoltarCampo`, en `mesa.js`). El botón y la pastilla, `data-pp="ntodo"`. Con ella abierta, `alTeclear` de `personal.js` no hace nada.
+- **La hora con dos ruedas (D-959):** `EXT.portada.ruedasHora({ hora: 'HH:MM', alMover(h) })` → `{ el, armar(), valor(), tecla(e), foco() }`; `armar` ya con el elemento en la página; `valor()`, al confirmarla.
 - **El globo de un filtro:** `EXT.portada.globo.abrir({ de, ancla, nombre, opciones, valor, alMover, alCerrar })`, con la rueda de `rueda.js`, que
   desde D-913 carga también `index.html`. Cuelga de `#mesa` (`.pt-glo`), fuera de la página: un dato que llega la redibuja y él sigue abierto.
 - **Un clic:** `data-pp` con prefijo `pt-` va a `portada.js`. Cada uno nuevo, con su línea en la tabla de `solomira.js` (`ver` o `cambiar`).

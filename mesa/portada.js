@@ -6,7 +6,7 @@
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.5', M = window.MESA, D = document;
+  const VERSION = '1.6', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
@@ -178,23 +178,24 @@
   //   { de, ancla: () => el botón, nombre, opciones, valor, alMover(v), alCerrar() }
   // Uno con más cosas dentro (D-942): { de, ancla, nombre, clase, izq (se alinea por la izquierda), armar(pop) → dónde va el foco, poner(): lo de
   // ahora, tras cada dibujo de la página, tecla(e) → si era suya, alCerrar(), borde() → de quién es esa izquierda, si no la de su botón }. Ese no se cierra al pulsar dentro, y el tabulador da la vuelta
+  // Y, si hace falta (D-956): sep (a cuánto queda), tabs() → por dónde pasa el tabulador, vuelve() → dónde va el foco al cerrar, esc() → si Esc era de algo de dentro, antes(): a punto de irse, aún en la página, alIrse(): si se va muda, en vez de alCerrar
   let G = null;
   function colocar() {
     if (!G) return; const n = G.o.ancla(), A = I().anchura; if (!n) return cerrar();
-    const r = n.getBoundingClientRect(), iz = ((G.o.borde && G.o.borde()) || n).getBoundingClientRect().left, w = G.pop.offsetWidth, h = G.pop.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8, sobre = r.bottom + 6 + h > vh - m && r.top - 6 - h >= m;
+    const r = n.getBoundingClientRect(), iz = ((G.o.borde && G.o.borde()) || n).getBoundingClientRect().left, w = G.pop.offsetWidth, h = G.pop.offsetHeight, s = G.o.sep || 6, vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8, sobre = r.bottom + s + h > vh - m && r.top - s - h >= m;
     G.pop.style.left = Math.round(Math.max(A.barra() + m, Math.min(G.o.izq ? iz : r.right - w, vw - m - w))) + 'px';
-    G.pop.style.top = Math.round(sobre ? r.top - 6 - h : r.bottom + 6) + 'px'; G.pop.classList.toggle('arriba', sobre);
+    G.pop.style.top = Math.round(sobre ? r.top - s - h : G.o.sep ? Math.max(m, Math.min(r.bottom + s, vh - m - h)) : r.bottom + s) + 'px'; G.pop.classList.toggle('arriba', sobre);
   }
   const elige = v => { if (!G || v == null || v === G.v) return; G.v = v; G.o.alMover(v); };
-  const fuera = e => { if (G && !G.pop.contains(e.target) && !(G.o.ancla() || D.createElement('i')).contains(e.target)) cerrar(); };
+  const fuera = e => { if (G && !G.pop.contains(e.target) && !(G.o.ancla() || D.createElement('i')).contains(e.target) && !(G.o.tabs && e.target.closest && e.target.closest('.mx-pop'))) cerrar(); };
   const mueve = e => { if (G && !(e && e.target && e.target.nodeType === 1 && G.pop.contains(e.target))) colocar(); };
   const alMarco = () => setTimeout(() => { if (G && D.activeElement && D.activeElement.tagName === 'IFRAME') cerrar(); }, 0);   // un clic en la barra de Finanzas: esta página no lo ve
   function tecla(e) {
     if (!G) return; const c = G.c, k = e.key;
     if (G.o.armar) {
       const cede = (M.controles && M.controles.abierto && M.controles.abierto()) || I().root().querySelector('.lock'); if (cede) return;
-      if (k === 'Escape' && !e.isComposing) cerrar(true);
-      else if (k === 'Tab') { const l = [...G.pop.querySelectorAll('button:not([disabled]),input,[tabindex="0"]')], i = l.indexOf(D.activeElement); if (l.length) l[(i + (e.shiftKey ? l.length - 1 : 1) + (i < 0 && e.shiftKey ? 1 : 0)) % l.length].focus(); }
+      if (k === 'Escape' && !e.isComposing) { if (!(G.o.esc && G.o.esc())) cerrar(true); }
+      else if (k === 'Tab') { const l = G.o.tabs ? G.o.tabs() : [...G.pop.querySelectorAll('button:not([disabled]),input,[tabindex="0"]')], i = l.indexOf(D.activeElement); if (l.length) l[(i + (e.shiftKey ? l.length - 1 : 1) + (i < 0 && e.shiftKey ? 1 : 0)) % l.length].focus(); }
       else if (!(G.o.tecla && G.o.tecla(e))) return;
       e.preventDefault(); e.stopImmediatePropagation(); return;
     }
@@ -223,11 +224,12 @@
   // foco: vuelve a su botón. mudo: la página se va, y no hay nada que elegir
   function cerrar(foco, mudo) {
     const g = G; if (!g) return;
+    if (!mudo && g.o.antes) g.o.antes();
     if (!mudo) elige(g.toca !== undefined ? g.toca : g.c ? g.c.valor() : null);   // parada a medias, la que se ve
     G = null; g.pop.remove();
     D.removeEventListener('pointerdown', fuera, true); D.removeEventListener('scroll', mueve, true); window.removeEventListener('resize', mueve); window.removeEventListener('blur', alMarco); window.removeEventListener('keydown', tecla, true);
-    if (!mudo && g.o.alCerrar) g.o.alCerrar();
-    const n = foco && !mudo && g.o.ancla(); if (n) n.focus({ preventScroll: true });
+    if (mudo) { if (g.o.alIrse) g.o.alIrse(); } else if (g.o.alCerrar) g.o.alCerrar();
+    const n = foco && !mudo && (g.o.vuelve ? g.o.vuelve() : g.o.ancla()); if (n) n.focus({ preventScroll: true });
   }
   const tras = enInicio => { if (G) { if (enInicio && G.o.ancla()) { if (G.o.poner) G.o.poner(); colocar(); } else cerrar(false, true); } if (V) { if (enInicio) fotos(); else venCerrar(false, true); } };
 
@@ -486,22 +488,25 @@
   // ---- /inicio-mesa · lote 4 ----
 
   // ---- inicio-mesa · lote 6 ----
+  // el segundo clic de uno doble. Safari le da `detail` 1 si debajo ya hay otra cosa (la rueda ha girado): entonces, por el sitio y el tiempo
+  let ULT = null;
+  const repe = e => { const u = ULT; if (e.detail > 1) return true; if (!e.detail || (u && u.e === e)) return false; const si = !!u && (e.clientX || e.clientY) && e.timeStamp - u.t < 400 && Math.abs(e.clientX - u.x) < 5 && Math.abs(e.clientY - u.y) < 5; if (!si && e.type === 'click') ULT = { e, t: e.timeStamp, x: e.clientX, y: e.clientY }; return si; };
   // ---------- la rueda que marca varias (D-941) ----------
   // Girar es mirar; pulsar una opción (o Intro o espacio, la del centro) la marca o la quita. La primera es «todas», lo que vale sin ninguna marcada. rueda.js,
   // tal cual: aquí va lo que ella no hace en el Mac. ↑ y ↓ giran, y Inicio y Fin; el segundo clic de uno doble no marca a la vecina, que la rueda ya ha puesto bajo
   // el ratón; y, para un lector de pantalla, «seleccionada» es la marcada y no la del centro.
-  //   { nombre, opciones(): [{ v, t (texto), ico (HTML), n (cuántas) }], marcas(): [v…], alTocar(v) } → { el, armar(): ya en la página, poner(): lo de ahora, sin
+  //   { nombre, opciones(): [{ v, t (texto), ico (HTML), n (cuántas) }], marcas(): [v…], alTocar(v), nada (sin ninguna marcada, ninguna lo parece) } → { el, armar(): ya en la página, poner(): lo de ahora, sin
   //   moverla, tecla(e): true si era suya } · Sus estilos, .pt-rv
   function ruedaVarias(o) {
     const RC = window.RuedaComun; if (!RC) return null;
     const lee = () => o.opciones().map(x => ({ v: x.v, txt: x.t, n: x.n, antes: `<b class="pt-cas">${P().ICO.hecho}</b>${x.ico || ''}<em></em>` }));
     let c = null, l = lee();
-    const marca = () => { if (!c) return; const m = o.marcas(); [...c.el.children].forEach((f, i) => { const x = l[i], si = m.length ? m.includes(x.v) : !i, em = f.querySelector('em'); f.classList.toggle('on', si); f.setAttribute('aria-selected', String(si)); if (x.n != null) { em.textContent = x.n; f.setAttribute('aria-label', `${x.txt}, ${x.n}`); } }); };
+    const marca = () => { if (!c) return; const m = o.marcas(); [...c.el.children].forEach((f, i) => { const x = l[i], si = m.length || o.nada ? m.includes(x.v) : !i, em = f.querySelector('em'); f.classList.toggle('on', si); f.setAttribute('aria-selected', String(si)); if (x.n != null) { em.textContent = x.n; f.setAttribute('aria-label', `${x.txt}, ${x.n}`); } }); };
     c = RC.columna({ nombre: o.nombre, opciones: l, valor: l[0] && l[0].v, alMover: marca, quieto: () => P().pocoMov() });
     c.el.classList.add('pt-rv'); c.el.setAttribute('aria-multiselectable', String(!o.una)); if (o.una) c.el.classList.add('una');
     const poner = () => { const n = lee(), igual = n.length === l.length && n.every((x, i) => x.v === l[i].v && x.txt === l[i].txt); l = n; if (!igual) c.poner(l, c.visto()); marca(); };
     const toca = i => { if (l[i]) { o.alTocar(l[i].v); poner(); } };
-    c.el.addEventListener('click', e => { if (e.detail > 1) e.stopImmediatePropagation(); }, true);
+    c.el.addEventListener('click', e => { if (repe(e)) e.stopImmediatePropagation(); }, true);
     c.el.addEventListener('click', e => { const f = e.target.closest('[data-i]'); if (f) toca(+f.dataset.i); });
     const tecla = e => {
       const k = e.key; if (e.metaKey || e.ctrlKey || e.altKey) return false;
@@ -511,6 +516,184 @@
     };
     return { el: c.el, armar: () => { c.colocar((l.find(x => o.marcas().includes(x.v)) || l[0] || {}).v); marca(); }, poner, tecla, medir: c.medir };
   }
+
+  // ---- inicio-mesa · lote 8 ----
+  // ---------- la hora, con dos ruedas (D-959) ----------
+  // Horas de 00 a 23 y minutos de cinco en cinco; una de antes que no caiga en cinco sale también, en su sitio. Girar ya la cambia (alMover);
+  // `valor()`, al confirmarla, la que se ve, o a la que iba por una flecha o un toque, y las para. ↑ ↓ giran, ← → pasan de una a otra.
+  //   ruedasHora({ hora: 'HH:MM', alMover(h) }) → { el, armar(): ya en la página, valor(), tecla(e): true si era suya, foco() }
+  function ruedasHora(o) {
+    const RC = window.RuedaComun; if (!RC) return null;
+    const dos = n => String(n).padStart(2, '0'), [h0, m0] = o.hora.split(':'), M5 = Array.from({ length: 12 }, (x, i) => dos(i * 5)); if (!M5.includes(m0)) M5.push(m0), M5.sort();
+    const el = D.createElement('div'); el.className = 'pt-hor'; let ya = false;
+    const mueve = () => { if (ya) o.alMover(`${h.visto()}:${m.visto()}`); }, una = (nombre, opciones, valor) => RC.columna({ nombre, opciones, valor, alMover: mueve, quieto: () => P().pocoMov() });
+    const h = una('Hora', Array.from({ length: 24 }, (x, i) => dos(i)), h0), m = una('Minutos', M5, m0); el.append(h.el, Object.assign(D.createElement('b'), { textContent: ':', ariaHidden: 'true' }), m.el);
+    const tecla = e => {
+      const c = [h, m].find(x => x.el === D.activeElement), k = e.key; if (!c || e.metaKey || e.ctrlKey || e.altKey) return false;
+      if (k === 'ArrowDown' || k === 'ArrowUp') c.mover(k === 'ArrowDown' ? 1 : -1); else if (k === 'Home' || k === 'End') c.ir(k === 'Home' ? 0 : c.opciones().length - 1);
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') (k === 'ArrowLeft' ? h : m).el.focus({ preventScroll: true }); else return false;
+      return true;
+    };
+    return { el, armar: () => { h.colocar(h0); m.colocar(m0); ya = true; }, valor: () => { ya = false; const v = `${h.valor()}:${m.valor()}`; ya = true; return v; }, tecla, foco: () => h.el.focus({ preventScroll: true }) };
+  }
+
+  // ---------- la ventana de la tarea nueva (D-956 a D-961) ----------
+  // Cuelga de su campo (personal.js: lo elegido vive allí, en st.nueva y st.nuevaV, y su pastilla lo dice): el calendario con la hora y, al lado, para
+  // quién y el aviso. Cada cosa entra al elegirla; se cierra con Esc, pulsando fuera o creando. Con el ratón, el foco no sale del campo: se sigue escribiendo.
+  const TDO = '#t', MAXAV = 6, UNI = [['m', 'minutos'], ['h', 'horas'], ['d', 'días'], ['s', 'semanas']];
+  let T = null;   // { ven, pop, mes: 'AAAA-MM', dia (el del teclado), rh (las ruedas de la hora, abiertas), era (lo de antes de abrirlas), q, a, falta }
+  const tN = () => P().nuevaN(T.ven), tCampo = () => P().campoN(T.ven);
+  const mesMas = (m, n) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + n, 1)).toISOString().slice(0, 7);
+  const DIAL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], diaLargo = d => { const p = P(); return `${DIAL[p.dow(d)]} ${+d.slice(8)} de ${p.MESL[+d.slice(5, 7) - 1]} de ${d.slice(0, 4)}`; };
+  function campoAbrir(ven, teclado) {
+    const p = P(), N = p.nuevaN(ven), i = p.campoN(ven); if (!i) return false; const base = N.fecha || I().hoy();
+    const ok = abrir({
+      de: 'nueva', ancla: () => p.cajaN(ven), nombre: 'Fecha, aviso y para quién', clase: 'pt-tdo' + (ven ? '' : ' izq'), izq: !ven, sep: 8, vuelve: () => p.campoN(ven),
+      armar(pop) {
+        T = { ven, pop, mes: base.slice(0, 7), dia: base, rh: null, era: null, q: null, a: null, falta: false };
+        pop.innerHTML = `<div class="pt-tca"></div><div class="pt-tdr"><section><h3 id="pt-tqh">Para quién</h3><div class="pt-frr" data-r="q"></div></section><section><h3>Aviso en tu iPhone</h3><div class="pt-tav"></div></section><div class="pt-tpi"><button type="button" class="pt-tcr" data-n="crear">Crear tarea <span>Intro</span></button></div></div>`;
+        const ico = k => `<span class="pt-ric">${p.ICO[k]}</span>`, quien = () => { const q = p.nuevaDe(ven); if (q === p.PERS) return [p.PERS]; if (!q) return []; const l = q.filter(c => p.cliDe(c)); return l.length ? l : [TDO]; };
+        T.q = ruedaVarias({ nombre: 'Para quién', nada: true, marcas: quien, opciones: () => { const l = p.calcular(p.D).filas.map(f => f.c.id); return [{ v: p.PERS, t: 'Personal', ico: ico('cliente') }, { v: TDO, t: 'Trabajo, sin cliente', ico: ico('maletin') }, ...[...new Set([...l, ...p.esps().map(e => e.id), ...quien().filter(c => c !== TDO && c !== p.PERS)])].map(c => ({ v: c, t: nombre(c), ico: p.avatar(c, 'xs') }))]; }, alTocar: tQuien });
+        if (T.q) pop.querySelector('[data-r="q"]').append(T.q.el); else pop.querySelector('[data-r="q"]').innerHTML = '<p class="pt-no">No se ha cargado la lista. Recarga la Mesa.</p>';
+        calDibuja(); avDibuja(); if (T.q) T.q.armar(); if (T.a) T.a.armar();
+        pop.addEventListener('mousedown', e => { if (!e.target.closest('input,select,.mx-f,.mx-sel')) e.preventDefault(); });   // el foco sigue en el campo
+        pop.addEventListener('click', e => { if (!e.target.closest('[data-n="ant"],[data-n="sig"],input,.mx-f,.mx-sel') && repe(e)) { e.stopPropagation(); e.preventDefault(); } }, true);   // el segundo de uno doble cae en lo que haya puesto el primero
+        pop.addEventListener('click', tClic); pop.addEventListener('change', tCambia); pop.addEventListener('keydown', tNumero);
+        return teclado ? pop.querySelector('[data-d][tabindex="0"]') : i;
+      },
+      poner: () => { calDibuja(); if (T.q) T.q.poner(); avDibuja(); },
+      tabs: () => [tCampo(), ...T.pop.querySelectorAll('button:not([disabled]),input,select,[tabindex="0"]')].filter(x => x && x.tabIndex >= 0 && x.offsetParent),
+      esc: () => { if (!T.rh) return false; Object.assign(tN(), T.era); horaCierra(); p.camposNueva(ven); return true; },
+      tecla: tTecla,
+      antes: () => { if (T.rh) horaVale(); const n = T.pop.querySelector('[data-pz="n"]'); const a = D.activeElement; if (n && n === a) tCambia({ target: n }); else if (a && T.pop.contains(a) && a.matches('.mx-in')) a.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); },   // lo tecleado sin confirmar entra
+      alIrse: () => { T = null; p.clasesN(ven); if (p.page) p.page.style.paddingBottom = ''; },
+      alCerrar: () => { T = null; p.trasClic(() => { p.clasesN(ven); if (!T && p.page) p.page.style.paddingBottom = ''; }); }
+    });
+    if (!ok) return false; p.clasesN(ven); hueco(); colocar(); return true;
+  }
+  // si no cabe ni debajo ni encima, la página sube lo justo, sin que el campo se vaya; si es corta y no puede subir, con sitio de más hasta que se cierre
+  function hueco() {
+    const n = P().cajaN(T.ven), c = n && !T.ven && n.closest('.pp'); if (!c) return; const r = n.getBoundingClientRect(), h = T.pop.offsetHeight + 16, falta = r.bottom + h - window.innerHeight;
+    if (falta <= 0 || r.top - h >= 0) return; const s = Math.ceil(Math.min(falta, Math.max(0, r.top - c.getBoundingClientRect().top - 8))), y = c.scrollTop + s;
+    if (y > c.scrollHeight - c.clientHeight) { const de = parseFloat(getComputedStyle(c).paddingBottom) + c.clientHeight; c.style.paddingBottom = de + 'px'; c.style.paddingBottom = Math.ceil(de - (c.scrollHeight - c.clientHeight - y)) + 'px'; }
+    c.scrollTop = y;
+  }
+  // el calendario o, en su sitio y del mismo alto, las dos ruedas de la hora
+  function calDibuja() {
+    const p = P(), N = tN(), hoy = I().hoy(), c = T.pop.querySelector('.pt-tca'), a = D.activeElement, era = c.contains(a) ? a.dataset.d ? '[data-d][tabindex="0"]' : a.dataset.n ? `[data-n="${a.dataset.n}"]` : '' : '';
+    if (T.rh) { c.querySelector('.pt-tch b').textContent = p.diaN(N.fecha); horaLinea(); return; }
+    const d1 = T.mes + '-01', desde = p.addD(d1, -((p.dow(d1) + 6) % 7)), b = (k, i, t) => `<button type="button" class="pt-tci" data-n="${k}" aria-label="${t}" title="${t}">${p.ICO[i]}</button>`;
+    if (T.dia.slice(0, 7) !== T.mes) T.dia = N.fecha.slice(0, 7) === T.mes ? N.fecha : hoy.slice(0, 7) === T.mes ? hoy : d1;
+    c.innerHTML = `<div class="pt-tch">${b('ant', 'der', 'Mes anterior')}<b aria-live="polite">${p.MESL[+T.mes.slice(5) - 1].replace(/^./, x => x.toUpperCase())} ${T.mes.slice(0, 4)}</b>${b('sig', 'der', 'Mes siguiente')}</div>`
+      + `<div class="pt-tcd" role="group" aria-label="Día">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<small aria-hidden="true">${x}</small>`).join('')}${Array.from({ length: 42 }, (x, i) => p.addD(desde, i)).map(d => `<button type="button" data-d="${d}" tabindex="${d === T.dia ? 0 : -1}" aria-pressed="${d === N.fecha}"${d === hoy ? ' aria-current="date"' : ''}${d.slice(0, 7) === T.mes ? '' : ' class="ot"'} aria-label="${diaLargo(d)}">${+d.slice(8)}</button>`).join('')}</div>`
+      + `<div class="pt-tho"></div><div class="pt-tcp"><button type="button" class="pt-tgr" data-n="sin">Sin fecha</button><button type="button" class="pt-tac" data-n="hoy">Hoy</button></div>`;
+    horaLinea(); if (era) { const n = c.querySelector(era); if (n) n.focus({ preventScroll: true }); }
+  }
+  function horaLinea() {
+    const p = P(), N = tN(), h = T.pop.querySelector('.pt-tho'), t = `<button type="button" class="pt-thb${N.hora ? '' : ' va'}" data-n="hora" aria-expanded="${!!T.rh}" aria-label="${N.hora ? 'Hora: ' + N.hora : 'Sin hora. Ponerle una'}">${p.ICO.reloj}<b>${N.hora || 'Sin hora'}</b>${p.ICO.chev}</button>${T.rh ? '<button type="button" class="pt-tac" data-n="listo">Listo</button>' : ''}${N.hora ? '<button type="button" class="pt-tgr" data-n="sinh">Quitar la hora</button>' : ''}`;
+    if (h._t === t) return; const a = D.activeElement, k = h.contains(a) && a.dataset.n; h.innerHTML = h._t = t; if (k) { const n = h.querySelector(`[data-n="${k}"]`) || h.querySelector('[data-n="hora"]'); n.focus({ preventScroll: true }); }
+  }
+  function horaAbre() {
+    const p = P(), N = tN(), c = T.pop.querySelector('.pt-tca'), era = { fecha: N.fecha, hora: N.hora }, h = N.hora || '10:00';
+    const rh = ruedasHora({ hora: h, alMover: v => { if (T && T.rh === rh) { tN().hora = v; p.pastillaPon(T.ven); horaLinea(); avDibuja(); } } }); if (!rh) return;
+    N.fecha = N.fecha || I().hoy(); N.hora = h; T.era = era; T.rh = rh;
+    c.innerHTML = `<div class="pt-tch"><button type="button" class="pt-tci" data-n="listo" aria-label="Volver al calendario" title="Volver al calendario">${p.ICO.der}</button><b></b><span class="pt-tci"></span></div><div class="pt-thc"></div><div class="pt-tho"></div>`;
+    c.querySelector('.pt-thc').append(rh.el); rh.armar(); calDibuja(); p.pastillaPon(T.ven); avDibuja(); rh.foco();
+  }
+  const horaCierra = () => { T.rh = null; T.era = null; T.mes = (tN().fecha || T.mes).slice(0, 7); T.dia = tN().fecha || T.dia; calDibuja(); avDibuja(); const i = tCampo(); if (i) i.focus({ preventScroll: true }); };
+  const horaVale = () => { tN().hora = T.rh.valor(); P().camposNueva(T.ven); };
+  function tDia(d, teclado) {
+    const N = tN(); N.fecha = d; if (!d) N.hora = ''; if (d) { T.dia = d; if (teclado) T.mes = d.slice(0, 7); }
+    P().camposNueva(T.ven); calDibuja(); avDibuja();
+  }
+  function tQuien(v) {
+    const p = P(), q = p.nuevaDe(T.ven), l = Array.isArray(q) ? q : [];
+    p.ponerNueva(v === p.PERS ? (q === p.PERS ? null : p.PERS) : v === TDO ? (Array.isArray(q) && !q.length ? null : []) : mete(l, v), T.ven); p.camposNueva(T.ven); avDibuja();
+    if (T.falta) { tFalta(false); const i = tCampo(); if (i) i.focus({ preventScroll: true }); }   // ya está dicho: Intro crea
+  }
+  function tFalta(si) { T.falta = si; const h = T.pop.querySelector('#pt-tqh'); h.textContent = si ? '¿Para quién?' : 'Para quién'; h.parentNode.classList.toggle('falta', si); if (si && T.q) T.q.el.focus({ preventScroll: true }); }
+  // ----- el aviso: los de siempre (D-475), y uno a su manera. Sin día no hay cuándo, y con lo ya pasado no llegaría: se dice
+  const tAv = () => P().avisoN(T.ven), esPz = x => typeof x === 'object';
+  function avDibuja() {
+    const p = P(), N = tN(), c = T.pop.querySelector('.pt-tav'), pasado = N.fecha && p.pasoN(N);
+    const no = !N.fecha ? 'Ponle un día y podrás avisarte.' : !pasado ? '' : N.fecha === I().hoy() && !N.hora ? 'Sin hora, avisa a las 09:00 y ya ha pasado. Ponle una hora.' : 'Ya ha pasado: no puede avisarte.';
+    if (no) { T.a = null; const t = `<p class="pt-tno">${no}</p>`; if (c._t !== t) c.innerHTML = c._t = t; return; }
+    if (T.a) T.a.poner();
+    else {
+      const A = M.avisos, l = () => tAv(), otros = () => l().filter(esPz).slice(1);
+      T.a = ruedaVarias({
+        nombre: 'Aviso en tu iPhone', marcas: () => { const pz = l().filter(esPz); return [...l().filter(x => !esPz(x)), ...pz.slice(1).map((x, i) => 'o' + i), ...(pz.length ? ['pz'] : [])]; },
+        opciones: () => [{ v: '', t: 'Sin aviso' }, ...A.opciones('tar', l().filter(x => !esPz(x))).map(k => ({ v: k, t: A.texto1(k, p.cuandoN(tN())) })), ...otros().map((x, i) => ({ v: 'o' + i, t: A.texto1(x, p.cuandoN(tN())) })), { v: 'pz', t: 'Personalizado' }], alTocar: tAviso
+      });
+      if (!T.a) { c.innerHTML = c._t = '<p class="pt-tno">No se ha cargado la lista. Recarga la Mesa.</p>'; return; }
+      c._t = ''; c.innerHTML = '<div class="pt-frr" data-r="a"></div><div class="pt-tpz" hidden></div>'; c.firstChild.append(T.a.el); T.a.armar();
+    }
+    pzDibuja();
+  }
+  function avGuarda(l) { const ops = M.avisos.opciones('tar', l.filter(x => !esPz(x))); P().ponAviso([...ops.filter(k => l.includes(k)), ...l.filter(esPz)], T.ven); }
+  function tAviso(v) {
+    const l = tAv(), pz = l.filter(esPz), x = v === 'pz' ? pz[0] : /^o\d+$/.test(v) ? pz[+v.slice(1) + 1] : v;
+    if (!v) avGuarda([]); else if (x !== undefined && l.includes(x)) avGuarda(l.filter(y => y !== x));
+    else if (l.length >= MAXAV) avisa(`Como mucho ${MAXAV} avisos.`, { key: 'pt-avmax' }); else avGuarda([...l, v === 'pz' ? { n: 2, u: 'd', h: '18:00' } : v]);
+    pzDibuja();
+  }
+  function pzDibuja() {
+    const c = T.pop.querySelector('.pt-tpz'), z = tAv().find(esPz); if (!c) return; const era = !c.hidden; c.hidden = !z; if (!z) { c.innerHTML = ''; c._u = ''; if (era) colocar(); return; }
+    const ho = z.u === 'd' || z.u === 's'; if (c._u === z.u) { const n = c.querySelector('[data-pz="n"]'); if (n !== D.activeElement) n.value = z.n; return; }
+    c._u = z.u; c.innerHTML = `<input type="text" role="spinbutton" aria-valuemin="1" aria-valuemax="999" aria-valuenow="${z.n}" inputmode="numeric" maxlength="3" autocomplete="off" value="${z.n}" aria-label="Cuántos" data-pz="n"><select aria-label="Unidad" data-pz="u">${UNI.map(([k, t]) => `<option value="${k}"${z.u === k ? ' selected' : ''}>${t}</option>`).join('')}</select>${ho ? `<span class="pt-tph">antes, a las<input type="time" value="${esc(z.h || '')}" aria-label="Hora" data-pz="h"></span>` : '<span>antes</span>'}`;
+    if (M.controles && M.controles.mejorar) M.controles.mejorar(c); if (!era) { hueco(); colocar(); }
+  }
+  function tCambia(e) {
+    const k = e.target.dataset && e.target.dataset.pz, l = tAv(), z = l.find(esPz); if (!k || !z) return; let n = { ...z };
+    if (k === 'n') { const v = Math.round(+e.target.value); if (v >= 1 && v <= 999) n.n = v; e.target.value = String(n.n); e.target.setAttribute('aria-valuenow', String(n.n)); }
+    else if (k === 'u') { n.u = e.target.value; if (n.u === 'm' || n.u === 'h') delete n.h; else if (!n.h) n.h = '18:00'; }
+    else if (/^\d\d:\d\d$/.test(e.target.value)) n.h = e.target.value; else delete n.h;
+    avGuarda(l.map(x => (x === z ? n : x))); pzDibuja();
+  }
+  function tNumero(e) {   // ↑ y ↓ en cuántos, como en el resto de la Mesa
+    const t = e.target; if (!t.dataset || t.dataset.pz !== 'n' || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault(); t.value = String(Math.min(999, Math.max(1, (parseInt(t.value, 10) || 0) + (e.key === 'ArrowUp' ? 1 : -1)))); tCambia({ target: t });
+  }
+  // ----- lo que se pulsa y lo que se teclea
+  function tClic(e) {
+    const b = e.target.closest('button'); if (!b || !T) return; const k = b.dataset.n, d = b.dataset.d;
+    if (d) return tDia(d, !e.detail);
+    if (k === 'ant' || k === 'sig') { T.mes = mesMas(T.mes, k === 'ant' ? -1 : 1); calDibuja(); }
+    else if (k === 'hoy') { T.mes = I().hoy().slice(0, 7); tDia(I().hoy()); }
+    else if (k === 'sin') tDia('');
+    else if (k === 'hora') { if (T.rh) { horaVale(); horaCierra(); } else horaAbre(); }
+    else if (k === 'listo') { horaVale(); horaCierra(); }
+    else if (k === 'sinh') { tN().hora = ''; if (T.rh) horaCierra(); P().camposNueva(T.ven); calDibuja(); avDibuja(); }
+    else if (k === 'crear') campoCrear(e.detail > 0);
+  }
+  const FLE = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+  function tTecla(e) {
+    const a = D.activeElement, k = e.key, w = [T.q, T.a].find(x => x && x.el === a);
+    if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === 'z' && a && a.tagName !== 'INPUT') return true;   // ⌘Z aquí no deshace lo de debajo
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return false;
+    if (a === tCampo()) { if (k !== 'Enter' || (M.escritura && M.escritura.menuDe(a))) return false; if (!e.repeat) campoCrear(); return true; }
+    if (T.rh && a && a.closest('.pt-hor')) { if (k === 'Enter') { horaVale(); horaCierra(); return true; } return T.rh.tecla(e); }
+    if (w) return w.tecla(e);
+    if (a && a.dataset.d && T.pop.contains(a)) {
+      const p = P(), d = a.dataset.d; let n = '';
+      if (FLE[k]) n = p.addD(d, FLE[k]); else if (k === 'Home') n = p.addD(d, -((p.dow(d) + 6) % 7)); else if (k === 'End') n = p.addD(d, 6 - ((p.dow(d) + 6) % 7));
+      else if (k === 'PageUp' || k === 'PageDown') { const m = mesMas(d.slice(0, 7), k === 'PageUp' ? -1 : 1), u = +p.addD(mesMas(m, 1) + '-01', -1).slice(8); n = `${m}-${String(Math.min(u, +d.slice(8))).padStart(2, '0')}`; }
+      if (!n) return false; T.dia = n; T.mes = n.slice(0, 7); calDibuja(); T.pop.querySelector(`[data-d="${n}"]`).focus({ preventScroll: true }); return true;
+    }
+    return false;
+  }
+  function campoCrear(raton) {
+    const p = P(), ven = T.ven, i = tCampo(); if (T.rh) { horaVale(); horaCierra(); }
+    if (!i.value.trim()) { i.focus({ preventScroll: true }); avisa('Escribe antes la tarea.', { key: 'pt-tdo' }); return; }
+    if (p.nuevaDe(ven) == null) return tFalta(true);
+    cerrar(true); if (raton) unSolo(); p.crearDesdeCampo(undefined, ven);
+  }
+  // creada con el ratón, el segundo clic de uno doble cae en lo que había debajo: no pulsa nada ni se lleva el foco
+  function unSolo() { const n = ['mousedown', 'click', 'dblclick'], f = e => { if (repe(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }; n.forEach(t => window.addEventListener(t, f, true)); setTimeout(() => n.forEach(t => window.removeEventListener(t, f, true)), 450); }
+  // «/» en el campo abre su menú: la ventana le deja el sitio
+  D.addEventListener('input', () => setTimeout(() => { if (T && M.escritura && M.escritura.menuAbierto()) cerrar(); }, 0));
+  const campo = { abrir: campoAbrir, abierto: v => !!T && (v === undefined || T.ven === !!v), cerrar: foco => { if (T) cerrar(foco); }, soltar: () => { if (!T) return; if (T.rh) { Object.assign(tN(), T.era); T.rh = null; P().camposNueva(T.ven); } cerrar(); } };
+  // ---- /inicio-mesa · lote 8 ----
 
   // ---------- el filtro de Clientes (D-950) ----------
   // Cinco ruedas: qué marca cada una y qué cumple cada cliente lo dice personal.js (cliTodos, pasaCF). La cifra de una opción es cuántos saldrían con
@@ -836,7 +1019,7 @@
 #mesa .pt-bf:not(.act) .pt-bfb:is(:hover,[aria-expanded="true"]){background:var(--bg-3);color:var(--ink)}#mesa .pt-bf.act :is(.pt-bfb,.pt-bfx):hover{background:color-mix(in srgb,var(--acc) 16%,transparent)}
 #mesa .pt-vnv{flex:none;display:inline-flex;align-items:center;gap:4px;margin:0 auto}#mesa .pt-vnv .pt-vi{margin:0}#mesa .pt-vnv .pp-ant svg{rotate:180deg}#mesa .pt-vnv b{min-width:124px;padding:3px 6px;border-radius:8px;font-size:15px;font-weight:600;text-align:center;white-space:nowrap;cursor:default;-webkit-user-select:none;user-select:none}
 #mesa .pt-vht .pt-vx{margin-left:0}
-#mesa .pt-vt{flex:none;display:flex;gap:12px;margin:0 0 12px}#mesa .pt-vt .pp-nueva{flex:1;min-width:0;height:38px;margin:0;padding:0 4px 0 13px;border-color:transparent;border-radius:12px;background:var(--bg-2)}#mesa .pt-vt .pp-nin{font-size:14px}#mesa .pt-vt .pp-nueva:focus-within{border-color:var(--pp-escr)}
+#mesa .pt-vt{flex:none;display:flex;gap:12px;margin:0 0 12px}#mesa .pt-vt .pp-nueva{flex:1;min-width:0;margin:0;border-radius:12px}
 #mesa .pt-vre{flex:none;display:inline-flex;align-items:center;gap:7px;height:38px;margin:0;padding:0 12px 0 14px;border:0;border-radius:12px;background:var(--acc);font:inherit;font-size:13.5px;white-space:nowrap;color:var(--on-acc);cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pt-vre b{font-weight:800}#mesa .pt-vre svg{width:15px;height:15px}#mesa .pt-vre:hover{background:var(--acc-hover)}
 #mesa .pt-vtc{display:grid;grid-template-columns:176px minmax(0,1fr);gap:22px;align-content:stretch}#mesa .pt-vdd{min-width:0}
 #mesa :is(.pt-bfb,.pt-bfx,.pt-vre):active{transform:scale(.96)}#mesa :is(.pt-bfb,.pt-bfx,.pt-vre,.pt-vnv b):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -854,6 +1037,23 @@
 #mesa .pt-fr{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:8px}#mesa .pt-fr+.pt-fr{margin-top:5px}#mesa .pt-fr h3{margin:0;font-size:13px;font-weight:600;color:var(--ink)}
 #mesa .pt-frr{position:relative}#mesa .pt-frr::before{content:'';position:absolute;left:0;right:0;top:40px;height:34px;border-radius:10px;background:var(--bg-3)}#mesa .pt-frr:has(.rcol:focus-visible)::before{box-shadow:inset 0 0 0 2px var(--focus)}#mesa .pt-frr .pt-ric{background:var(--bg-2)}#mesa .pt-frr[data-r="t"] .pt-ric{width:18px;background:none}#mesa .pt-frr[data-r="t"] .pt-ric svg{width:15px;height:15px}
 #mesa .pt-fno{margin-top:8px;padding:6px 0;border-block:1px solid var(--line)}#mesa .pt-fno button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;margin:0;padding:0;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;text-align:left;color:var(--ink-2);cursor:pointer}#mesa .pt-fno [aria-checked="true"]{font-weight:600;color:var(--ink)}
+/* la ventana de la tarea nueva (D-956): el calendario, o la hora en su sitio, y al lado dos ruedas */
+#mesa .pt-tdo{display:grid;grid-template-columns:262px 280px;gap:20px;width:590px;max-width:calc((100vw - var(--md-barra, 0px)) - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:14px;border:0;border-radius:20px;box-shadow:0 0 0 1px var(--line2),var(--shadow-lg);font-size:14.5px;transform:scale(.95);transform-origin:top left;transition:opacity .17s var(--ease),transform .17s var(--ease)}#mesa .pt-tdo.arriba{transform:scale(.95);transform-origin:bottom left}#mesa .pt-tdo:not(.izq){transform-origin:top right}#mesa .pt-tdo.on{transform:none}
+#mesa :where(.pt-tdo button){margin:0;border:0;font-family:inherit;cursor:pointer;color:inherit}#mesa .pt-tdo button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+#mesa .pt-tca{display:flex;flex-direction:column;min-width:0;height:348px;-webkit-user-select:none;user-select:none}#mesa .pt-tch{display:flex;align-items:center;justify-content:space-between;height:28px;margin:0 0 6px}#mesa .pt-tch b{font-weight:800}
+#mesa .pt-tci{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:9px;background:none}#mesa .pt-tci svg{width:15px;height:15px;stroke-width:2.4}#mesa button.pt-tci:hover{background:var(--bg-3)}#mesa .pt-tch>:first-child svg{transform:rotate(180deg)}
+#mesa .pt-tcd{display:grid;grid-template-columns:repeat(7,1fr)}#mesa .pt-tcd small{display:grid;place-items:center;height:24px;font-size:11.5px;color:var(--mute)}#mesa .pt-tcd button{height:31px;padding:0;border-radius:9px;background:none;font-size:14px;font-variant-numeric:tabular-nums}#mesa .pt-tcd button:hover{background:var(--bg-3)}#mesa .pt-tcd .ot{color:var(--faint)}
+#mesa .pt-tcd [aria-current]{box-shadow:inset 0 0 0 1.6px var(--acc);font-weight:600}#mesa .pt-tcd [aria-pressed="true"]{background:var(--acc);font-weight:800;color:var(--on-acc)}
+#mesa .pt-tho{display:flex;align-items:center;gap:9px;margin-top:8px;padding-top:9px;border-top:1px solid var(--line)}#mesa .pt-thb{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 9px 0 8px;border-radius:10px;background:var(--bg-3);font-size:14px}#mesa .pt-thb b{font-weight:600}#mesa .pt-thb.va b{font-weight:400;color:var(--ink-2)}#mesa .pt-thb svg{width:17px;height:17px;stroke-width:2;color:var(--ink-2)}#mesa .pt-thb svg:last-child{width:13px;height:13px;stroke-width:2.4;color:var(--mute)}#mesa .pt-thb[aria-expanded="true"]{box-shadow:inset 0 0 0 1.6px var(--acc)}
+#mesa :is(.pt-tgr,.pt-tac){padding:4px 6px;margin:-4px -6px;border-radius:8px;background:none;font-size:13px;white-space:nowrap}#mesa .pt-tgr{color:var(--mute)}#mesa .pt-tac{font-weight:600;color:var(--acc-ink-p)}#mesa :is(.pt-tgr,.pt-tac):hover{background:var(--bg-3);color:var(--ink)}#mesa .pt-tho .pt-tgr{margin-left:auto}#mesa .pt-tho .pt-tac{margin-left:4px;font-size:14px}#mesa .pt-tcp{display:flex;align-items:center;justify-content:space-between;padding-top:8px}
+#mesa .pt-tdo :is(.pt-thb,.pt-tci,.pt-tcd button,.pt-tcr):active{transform:scale(.96)}
+#mesa .pt-hor{--fila:42px;position:relative;display:grid;grid-template-columns:1fr 10px 1fr;align-items:center;height:236px;font-variant-numeric:tabular-nums}#mesa .pt-hor::before{content:'';position:absolute;left:0;right:0;top:97px;height:42px;border-radius:12px;background:var(--bg-3)}#mesa .pt-hor>b{position:relative;font-size:23px;font-weight:800;line-height:1;text-align:center}
+#mesa .pt-hor .rcol{position:relative;box-sizing:border-box;height:236px;padding:97px 0;overflow:hidden scroll;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;outline:none;border-radius:12px;cursor:pointer;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}#mesa .pt-hor .rcol::-webkit-scrollbar{display:none}
+#mesa .pt-hor .rcol>div{display:flex;align-items:center;height:42px;padding:0 20px;scroll-snap-align:center;font-size:22px;font-weight:400}#mesa .pt-hor .rcol:first-child>div{justify-content:flex-end;transform-origin:right}#mesa .pt-hor .rcol:last-child>div{justify-content:flex-start;transform-origin:left}#mesa .pt-hor .rcol .sel{font-weight:800}#mesa .pt-hor .rcol:focus-visible .sel>span{box-shadow:0 0 0 2px var(--focus);border-radius:6px;padding:0 4px;margin:0 -4px}
+#mesa .pt-tdr{display:flex;flex-direction:column;gap:16px;min-width:0}#mesa .pt-tdr h3{margin:0 0 7px;font-size:14px;font-weight:800;line-height:19px}#mesa .pt-tdr .falta h3{color:var(--acc-ink-p)}#mesa .pt-tdr .falta .pt-frr::before{box-shadow:inset 0 0 0 2px var(--acc)}
+#mesa .pt-tav{min-height:114px}#mesa .pt-tno{margin:0;font-size:13.5px;line-height:1.4;color:var(--mute)}#mesa .pt-tpz{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--ink-2)}#mesa .pt-tpz[hidden]{display:none}#mesa .pt-tph{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}#mesa .pt-tpz [data-pz="n"]{box-sizing:border-box;width:46px;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--panel-2);font:inherit;font-variant-numeric:tabular-nums;color:var(--ink);outline:0}#mesa .pt-tpz [data-pz="n"]:focus{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring)}
+#mesa .pt-tpi{display:flex;justify-content:flex-end;margin-top:auto}#mesa .pt-tcr{height:36px;padding:0 16px;border-radius:18px;background:var(--acc);font-size:14px;font-weight:600;white-space:nowrap;color:var(--on-acc);transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}#mesa .pt-tcr span{margin-left:5px;font-weight:400;opacity:.85}#mesa .pt-tcr:hover{background:var(--acc-hover)}
+@media (max-width:606px){#mesa .pt-tdo{grid-template-columns:minmax(0,1fr);width:306px}}
 /* el de Clientes (D-950): cinco ruedas en fila, y las que quepan si es estrecho */
 #mesa .pt-cfi{width:766px;max-width:calc((100vw - var(--md-barra, 0px)) - 16px);padding:14px}#mesa .pt-cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}#mesa .pt-cfg h3{margin:0 0 4px;font-size:13.5px;font-weight:600;text-align:center;color:var(--ink)}
 #mesa .pt-cfi .pt-rv.rcol{height:170px;padding:68px 0}#mesa .pt-cfi .pt-rv.rcol>div{gap:6px;padding:0 6px}#mesa .pt-cfi .pt-frr::before{top:68px}#mesa .pt-rv.una .pt-cas{border-radius:50%}#mesa .pt-cfi .pt-fpi{padding-top:10px;border-top:1px solid var(--line)}#mesa .pt-fqu:disabled{color:var(--mute);background:none;cursor:default}
@@ -935,7 +1135,7 @@
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { html, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias };
+    P().EXT.portada = { html, avisos: avisosHTML, avisosN, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo };
     window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar

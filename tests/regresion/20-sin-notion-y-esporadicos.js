@@ -774,12 +774,10 @@
       if (ppCard()) { ppTecla('Escape'); await hasta(() => !ppCard(), 3000, 'cerrar la tarjeta'); }
       if (!M.personal.abierta()) await paginaAbierta();
       await ppClic('.pp-tabs [data-p="tareas"]');
-      (await hasta(() => q('[data-pp="nfecha"]'), 3000, 'la fecha de «Nueva tarea»')).click(); const pn = await hasta(() => q('.mx-calpop.on:not(.fuera)'), 3000, 'el calendario de «Nueva tarea»');
-      pn.querySelector('.mx-d:not(.otro):not(:disabled)').click(); await espera(120);
-      const an = D.activeElement, en = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true });
-      (an && an.classList.contains('mx-in') ? an : M.controles.gemelo(q('.pp-nfecha')).querySelector('input')).dispatchEvent(en);
-      ok(!en.defaultPrevented, '⌘Z en la fecha de «Nueva tarea» lo atiende la página'); await espera(150);
-      igual(await fe(), '2026-10-08', '⌘Z en «Nueva tarea» deshizo algo de la página');
+      await ntAbre(); ntPop().querySelector('[data-d]:not(.ot)').click(); await espera(60);   // al día a propósito (D-956): en su ventana
+      const en = o => { const e = new W.KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true, cancelable: true }); o.dispatchEvent(e); return e.defaultPrevented; };
+      ok(!en(q('[data-pp="nueva"]')), '⌘Z en el campo de «Nueva tarea» lo atiende la página'); const dd = ntPop().querySelector('[data-d][tabindex="0"]'); dd.focus(); en(dd); await espera(150);
+      igual(await fe(), '2026-10-08', '⌘Z en «Nueva tarea» deshizo algo de la página'); await ntCierra();
     } finally { ppTecla('Escape'); await espera(60); ppTecla('Escape'); await espera(60); paginaCerrada(); await sinTareas(); }
   });
 

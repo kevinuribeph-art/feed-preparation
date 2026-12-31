@@ -280,35 +280,22 @@
 
   prueba('GE7', 'La campana del campo «Nueva tarea» del Mac (D-588): solo con fecha que no ha pasado; sin elegir, lo de las tareas, en gris; su globo es el de la fila «Aviso» y elegir no escribe nada; quitar la fecha quita lo elegido; al crear la tarea, su aviso; sin elegir, ninguno propio; si la tarea no se crea, nada', async () => {
     await tablero([pub(1)]); await sinTareas(); await M._test.avBorrarTodo(); relojEn('2026-11-19T10:00:00+01:00');
-    const cam = () => q('.pp-nueva [data-pp="naviso"]'), avisos = async () => ((await M._in.idbAll('avisos').catch(() => [])) || []).length;
+    const avisos = async () => ((await M._in.idbAll('avisos').catch(() => [])) || []).length;
     try {
       await paginaAbierta(); await hasta(() => M.avisosUI, 8000, 'avisos.js');
       await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await espera(80);
-      await geNueva('', ''); await espera(60); ok(!cam(), 'la campana sin fecha');
-      await geNueva('2026-11-10', ''); await espera(60); ok(!cam(), 'la campana con una fecha pasada');
-      await geNueva('2026-11-25', ''); await espera(60);
-      let c = await hasta(() => cam(), 2000, 'la campana con fecha');
-      igual(c.querySelector('.av-v').textContent, 'Sin aviso', 'sin elegir y las tareas apagadas');
-      ok(c.classList.contains('av-de-tipo'), 'sin elegir, no va en gris');
-      ok(W.getComputedStyle(c.querySelector('.av-v')).color !== W.getComputedStyle(q('[data-pp="nueva"]')).color, 'sin elegir, el color de lo escrito');
-      ok((await M.avisos.tipo('tar', { on: true })).ok, 'no se encendieron las tareas'); await espera(80);
-      igual(cam().querySelector('.av-v').textContent, M.avisos.corto(M.avisos.ajustes().tipos.tar.cuando), 'sin elegir, lo de las tareas');
-      // su globo: el de la fila «Aviso»; elegir no escribe nada
-      const a0 = await avisos(), n0 = (await geTareas()).length;
-      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo');
-      ok(/Como las tareas/.test(q('.av-pop').textContent), 'no es el globo de la fila «Aviso»');
-      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1d"]').click();
-      ok(/Mar 24 nov/.test(q('.av-pop [data-av-op="1d"]').textContent), 'cuándo llega: ' + q('.av-pop [data-av-op="1d"]').textContent);
-      q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
-      c = await hasta(() => cam() && cam().querySelector('.av-v').textContent === '1 día antes' && cam(), 2000, 'el chip con lo elegido');
-      ok(!c.classList.contains('av-de-tipo'), 'lo elegido, en gris');
-      igual([await avisos(), (await geTareas()).length], [a0, n0], 'elegir escribió algo');
-      // quitar la fecha quita lo elegido
-      await geNueva('', ''); await espera(60); ok(!cam(), 'sin fecha, la campana sigue');
-      await geNueva('2026-11-25', ''); await espera(60); ok(cam() && cam().classList.contains('av-de-tipo'), 'quitar la fecha no quitó lo elegido');
+      // al día a propósito (D-956, D-958): en su ventana, con una rueda; lo que dice la pastilla y lo que se guarda, lo mismo
+      const pi = () => ntPill()[1], marca = () => ntOn('a'), dice = () => sqTxt(ntPop().querySelector('.pt-tno'));
+      await geNueva('', ''); await espera(60); igual(ntPill(), ['Sin fecha', 'Para quién'], 'el aviso sin fecha'); await ntAbre(); igual(dice(), 'Ponle un día y podrás avisarte.', 'sin fecha');
+      await ntDia('2026-11-10'); igual([dice(), pi()], ['Ya ha pasado: no puede avisarte.', 'Sin aviso'], 'con una fecha pasada'); await ntDia('2026-11-19'); igual(dice(), 'Sin hora, avisa a las 09:00 y ya ha pasado. Ponle una hora.', 'hoy, a las 10:00');
+      await ntDia('2026-11-25'); igual([marca(), pi()], [['Sin aviso'], 'Sin aviso'], 'sin elegir y las tareas apagadas'); await ntCierra();
+      ok((await M.avisos.tipo('tar', { on: true })).ok, 'no se encendieron las tareas'); await M.personal.render(); await espera(80); await ntAbre();
+      igual(pi(), M.avisos.corto(M.avisos.ajustes().tipos.tar.cuando, '2026-11-25'), 'sin elegir, lo de las tareas'); ok(marca().length && marca()[0] !== 'Sin aviso', 'sin elegir, no sale marcado lo suyo: ' + json(marca()));
+      // elegir no escribe nada; quitar la fecha quita lo elegido
+      const a0 = await avisos(), n0 = (await geTareas()).length; await ntAviso('1 día antes'); igual([pi(), json(M.personal._p.st.nueva.aviso)], ['1 día antes', '["1d"]'], 'lo elegido');
+      igual([await avisos(), (await geTareas()).length], [a0, n0], 'elegir escribió algo'); ntPop().querySelector('[data-n="sin"]').click(); await espera(40); await ntDia('2026-11-25'); ok(M.personal._p.st.nueva.aviso === undefined && pi() !== '1 día antes', 'quitar la fecha no quitó lo elegido');
       // elegir y crear: la tarea y su aviso
-      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo otra vez');
-      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1d"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre otra vez');
+      await ntAviso('1 día antes'); await ntCierra();
       const i = q('[data-pp="nueva"]'); i.focus(); i.value = 'Tarea con aviso GE7'; i.dispatchEvent(new W.InputEvent('input', { bubbles: true }));
       i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await dqTrabajo();
       const t = await geTarea('Tarea con aviso GE7'); igual(t.fecha, '2026-11-25', 'su fecha');
@@ -320,8 +307,7 @@
       const t2 = await geTarea('Tarea sin elegir GE7'); await espera(150); igual(M.avisos.propio('tar|' + t2.id), null, 'sin elegir se guardó uno propio');
       // si la tarea no se crea (sin texto), nada
       await geNueva('2026-11-27', ''); await espera(60);
-      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo, la tercera');
-      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1h"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre la tercera');
+      await ntAviso('1 h antes'); await ntCierra();
       const a1 = await avisos(), n1 = (await geTareas()).length; const i3 = q('[data-pp="nueva"]'); i3.focus(); i3.value = ''; i3.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await espera(200);
       igual([await avisos(), (await geTareas()).length], [a1, n1], 'sin tarea, se escribió algo');
     } finally { if (M.avisosUI) M.avisosUI.cerrar(); await geNueva('', ''); paginaCerrada(); relojVuelve(); await sinTareas(); await M._test.avBorrarTodo(); }
@@ -344,13 +330,12 @@
       vaOff();
       // las entradas nuevas del clic derecho y la campana, clasificadas como «cambiar»
       await paginaAbierta(); await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await geNueva('2026-11-25', ''); await espera(80);
-      const cam = await hasta(() => q('.pp-nueva [data-pp="naviso"]'), 2000, 'la campana');
-      vaOn(); vaSinAviso(); cam.click(); await espera(150); ok(!q('.av-pop'), 'mirando, la campana abre su globo'); ok(vaAviso(), 'la campana, sin el aviso'); vaOff();
+      vaOn(); vaSinAviso(); q('.pp-nueva .pp-nu').click(); await espera(150); ok(!ntPop(), 'mirando, la pastilla abre su ventana'); ok(vaAviso(), 'la pastilla, sin el aviso'); vaOff();   // al día a propósito (D-956): antes, su campana
     } finally { vaOff(); if (M.diaVentana) M.diaVentana.cerrar(); M._in.closeDetail(); if (M.avisosUI) M.avisosUI.cerrar(); await geNueva('', '').catch(() => {}); paginaCerrada(); await sinTareas(); }
   });
   prueba('GE9', 'Lo que vio la revisión del lote 5 (D-584, D-588): la tarea creada en la ventana del día del tablero entra en su ⌘Z; al volver de lo abierto a una lista que se vació, el foco va al campo; un aviso elegido se va si su fecha pasa y no se guarda; un segundo Intro en el campo no crea otra; el clic derecho en lo que hay en un día de la campaña no da el menú del día', async () => {
     paginaCerrada(); await tablero([pub(1, 'Foto', 10)]); await sinTareas(); await M._test.avBorrarTodo(); relojEn('2026-11-19T10:00:00+01:00');
-    const cam = () => q('.pp-nueva [data-pp="naviso"]'), campo = () => q('[data-pp="nueva"]');
+    const campo = () => q('[data-pp="nueva"]');
     const intro = (txt, veces = 1) => { const i = campo(); i.focus(); i.value = txt; i.dispatchEvent(new W.InputEvent('input', { bubbles: true })); for (let k = 0; k < veces; k++) i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); };
     try {
       await hasta(() => M.personal && M.diaVentana && M.avisosUI, 8000, 'personal.js, calendario.js y avisos.js');
@@ -387,13 +372,9 @@
       // 3 · un aviso elegido y una fecha que pasa
       await paginaAbierta(); await M.personal.set({ vista: 'lista', plg: { ...M.personal.estado().plg, tareas: false } }); await espera(80);
       await geNueva('2026-11-25', ''); await espera(60);
-      cam().click(); await hasta(() => q('.av-pop'), 2000, 'el globo');
-      q('.av-pop [data-av-modo="propio"]').click(); q('.av-pop [data-av-op="1d"]').click(); q('.av-pop [data-av-listo]').click(); await hasta(() => !q('.av-pop'), 2000, 'que se cierre');
-      await hasta(() => cam() && cam().querySelector('.av-v').textContent === '1 día antes', 2000, 'lo elegido');
-      const fi = q('.pp-nueva .pp-nfecha'); fi.value = '2026-11-10'; fi.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
-      ok(!cam(), 'con una fecha pasada, la campana sigue');
-      fi.value = '2026-11-25'; fi.dispatchEvent(new W.Event('change', { bubbles: true })); await espera(80);
-      ok(cam() && cam().classList.contains('av-de-tipo'), 'lo elegido sigue tras una fecha pasada');
+      await ntAviso('1 día antes'); igual(ntPill()[1], '1 día antes', 'lo elegido');   // al día a propósito (D-956): en su ventana
+      await ntDia('2026-11-10'); ok(ntPop().querySelector('.pt-tno'), 'con una fecha pasada, su rueda sigue');
+      await ntDia('2026-11-25'); ok(M.personal._p.st.nueva.aviso === undefined && ntPill()[1] !== '1 día antes', 'lo elegido sigue tras una fecha pasada'); await ntCierra();
       intro('Tras la fecha pasada GE9'); await dqTrabajo(); const t3 = await geTarea('Tras la fecha pasada GE9'); await espera(150);
       igual(M.avisos.propio('tar|' + t3.id), null, 'se guardó el aviso elegido con la fecha pasada');
       // 4 · dos Intro seguidos: una tarea

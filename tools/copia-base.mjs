@@ -38,6 +38,22 @@ export function conexion(cual, Fallo) {
 // Lee el SQL que da pg_restore, según llega: qué cosas trae (con la huella de cada una) y, de cada tabla, sus columnas, cuántas filas
 // y una huella que no depende del orden de las filas ni del de las columnas. Con `columnas` (las de otra lectura), solo esas: un
 // proyecto más nuevo puede tener columnas de más en `auth`.
+// Postgres escribe «((a AND b) AND c)» y, al volver a leerlo, «(a AND b AND c)»: es la misma regla con un paréntesis menos. Se quitan
+// solo los de un grupo de AND dentro de otro de AND (o de OR dentro de OR), que no cambian nada; todo lo demás se queda letra a letra.
+export function plana(texto) {   // la orden entera: una regla con un CASE ocupa varias líneas
+  const t = texto.match(/'(?:[^']|'')*'|"(?:[^"]|"")*"|[()]|[^'"()]+|['"]/g) || []; let i = 0, mal = false;
+  const grupo = dentro => {
+    const p = [];
+    for (; i < t.length && t[i] !== ')'; i++) if (t[i] === '(') { i++; p.push(grupo(true)); if (t[i] !== ')') mal = true; } else p.push(t[i]);
+    if (!dentro && i < t.length) mal = true;
+    const suelto = p.filter(x => typeof x === 'string' && !/^['"]/.test(x)).join('\0'), y = / AND /.test(suelto), o = / OR /.test(suelto), op = y === o ? '' : y ? ' AND ' : ' OR ';
+    return { op, texto: p.map((x, n) => (typeof x === 'string' ? x
+      : op && x.op === op && (n === 0 ? dentro : typeof p[n - 1] === 'string' && p[n - 1].endsWith(op)) && (n === p.length - 1 ? dentro : typeof p[n + 1] === 'string' && p[n + 1].startsWith(op)) ? x.texto : `(${x.texto})`)).join('') };
+  };
+  const g = grupo(false);
+  return mal ? texto : g.texto;
+}
+
 export class Lector {
   constructor(columnas = {}) { this.pedidas = columnas; this.cosas = new Map(); this.tablas = new Map(); this.entera = false; this.resto = ''; this.cosa = null; this.tabla = null; }
   trozo(b) {
@@ -68,7 +84,7 @@ export class Lector {
   }
   cerrar() {
     if (!this.cosa) return;
-    const { lineas } = this.cosa, l = / ?ACL /.test(this.cosa.k) ? lineas.sort() : lineas;   // los permisos, en cualquier orden
+    const { lineas } = this.cosa, l = / ?ACL /.test(this.cosa.k) ? lineas.sort() : /^(FUNCTION|PROCEDURE) /.test(this.cosa.k) ? lineas : [plana(lineas.join('\n'))];   // los permisos, en cualquier orden
     // Los permisos por omisión son de un usuario, y el nombre no lo dice: sin él, los de Supabase taparían los nuestros
     const de = this.cosa.k.startsWith('DEFAULT ACL ') ? (lineas.join('\n').match(/^ALTER DEFAULT PRIVILEGES FOR ROLE ("[^"]+"|\S+)/m) || [])[1] : '';
     const k = this.cosa.k + (de ? ' ' + de.replace(/"/g, '') : ''), s = createHash('sha256').update(l.join('\n'), 'latin1').digest('hex');

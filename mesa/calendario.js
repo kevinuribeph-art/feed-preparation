@@ -928,7 +928,7 @@
 #mesa .side>.cal{user-select:none;-webkit-user-select:none}
 #mesa .chip.cmoving,#mesa .pp-fi.cmoving,#mesa .pp-mt.cmoving{opacity:.35}
 #mesa.calmv .cbar,#mesa.calmv .pp-fb,#mesa.calmv .pp-mb{pointer-events:none}   /* a bar lies over its days: while something moves, the day under it is where it lands (D-635) */
-#mesa .chip.cbar.cghost,#mesa .pp-fi.cghost,#mesa .pp-mt.cghost{position:fixed;left:0;top:0;right:auto}   /* over the card's or the bar's own place, whichever sheet comes last */
+#mesa .chip.cbar.cghost,#mesa .pp-fi.cghost.cghost,#mesa .pp-mt.cghost.cghost{position:fixed;left:0;top:0;right:auto}   /* over the card's or the bar's own place, whichever sheet comes last */
 #mesa .cghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:var(--shadow-drag);opacity:.95}#mesa.calmv .cghost{box-shadow:var(--shadow-drag)}   /* over a card's own shadow too (D-373) */
 #mesa.calmv,#mesa.calmv *{cursor:grabbing !important;-webkit-user-select:none !important;user-select:none !important}   /* nothing is selected while it moves (D-412) */
 #mesa .cday.cover{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc)}

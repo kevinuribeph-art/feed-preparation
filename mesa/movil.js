@@ -985,7 +985,7 @@
 /* a monthly client's card (D-946): its pieces and their look, the core's (tarjetaCSS) */
 #movil .clis .tj-b{padding:12px 12px 13px}#movil .mv-clw .tj-b{padding-bottom:11px}#movil .mv-clw .mv-clx.tj-x2{margin:0 12px}
 #movil .cli.clf{padding:13px 12px 14px}#movil .clf .av{width:40px;height:40px;font-size:14px}#movil .clf-b:focus-visible{outline:none}#movil .clf:has(.clf-b:focus-visible){outline:2px solid var(--focus);outline-offset:-2px;border-radius:18px}
-#movil .clf-c{position:relative}#movil .clf-c::after{content:'';position:absolute;inset:-9px -10px}#movil .clf-cr::after{inset:-14px -12px}#movil :is(button.clf-c,.clf-cr):active{opacity:.6}
+#movil :is(.clf-b,.clf-c){position:relative}#movil .clf-b::after{content:'';position:absolute;inset:-10px 0 -14px}#movil .clf-c::after{content:'';position:absolute;inset:-9px -10px}#movil .clf-cr::after{inset:-14px -12px}#movil :is(button.clf-c,.clf-cr):active{opacity:.6}
 #movil .tj-h .av{width:32px;height:32px;font-size:13px}
 /* a sporadic client's card (D-786): its two boxes, the core's (tarjetaCSS) */
 #movil .tje-g{margin-top:22px}#movil .tje .tj-b{padding-bottom:12px}#movil .tje-b,#movil .tje-m{min-height:52px}#movil .tje-m{padding-left:11px;padding-right:11px}#movil .tje-k{width:22px;height:22px}#movil .tje-k svg{width:15px;height:15px}

@@ -756,7 +756,7 @@
       for (const b of qa('.pp-ov [data-hj="ap-mas"], .pp-ov [data-hj="it-asa"]').slice(0, 2)) { vaClic(b); await espera(80); if (q('.cpmenu')) { vaMira('menú de la hoja', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); } qa('.cpmenu').forEach(x => x.remove()); }
       M.personal._p.cerrarCard(true); await espera(80);
       // un esporádico y su página
-      vaClic(q('[data-pp="cvista"][data-v="esporadicos"]')); await espera(80); await M.personal.render();
+      await ppLista('esporadicos'); await espera(80); await M.personal.render();
       vaMira('esporádicos', q('.pp'));
       vaClic(q(`[data-pp="esp"][data-id="vaesp"]`)); await hasta(() => q('.pp .pp-ep[data-esp="vaesp"]'), 3000, 'la página del esporádico'); await espera(200); vaMira('página de un esporádico', q('.pp'));
       { const b = q('.pp-ep [data-pp="ep-mas"]'); if (b) { vaClic(b); await espera(80); if (q('.cpmenu')) vaMira('menú del esporádico', q('.cpmenu')); tecla('Escape', { en: D.activeElement || D.body }); await espera(60); qa('.cpmenu').forEach(x => x.remove()); } }
@@ -845,7 +845,7 @@
       cuenta.tarjeta = await pulsa('tarjeta de una tarea', () => q('.pp-ov')); M.personal._p.cerrarCard(true); await espera(80);
       M.personal._p.abrirCard(E.s.id); await hasta(() => seHoja(), 3000, 'la hoja'); await espera(150);
       cuenta.hoja = await pulsa('hoja de una sesión', () => q('.pp-ov')); M.personal._p.cerrarCard(true); await espera(80);
-      vaClic(q('[data-pp="cvista"][data-v="esporadicos"]')); await M.personal.render(); vaClic(q('[data-pp="esp"][data-id="vaesp"]')); await hasta(() => q('.pp .pp-ep[data-esp="vaesp"]'), 3000, 'el esporádico'); await espera(150);
+      await ppLista('esporadicos'); await M.personal.render(); vaClic(q('[data-pp="esp"][data-id="vaesp"]')); await hasta(() => q('.pp .pp-ep[data-esp="vaesp"]'), 3000, 'el esporádico'); await espera(150);
       cuenta.esporadico = await pulsa('página de un esporádico', () => q('.pp'));
       vaClic(q('.pp-ep [data-pp="ep-volver"]')); await M.personal.render();
       await cnAbre(E.camp); await espera(150); cuenta.campana = await pulsa('página de una campaña', () => q('.pp'));
@@ -1243,7 +1243,7 @@
         if (M.board().key !== E.key) { await M._in.ir.open(E.key); await hasta(() => M.board().key === E.key, 4000, 'su noviembre'); }
         // la página personal, un esporádico, una campaña y una sesión
         vaClic(q('.appbar .brand')); await hasta(() => M.personal.abierta(), 3000, 'la página personal'); await M.personal.render(); await espera(80);
-        vaClic(q('[data-pp="cvista"][data-v="esporadicos"]')); await M.personal.render(); await espera(60);
+        await ppLista('esporadicos'); await M.personal.render(); await espera(60);
         vaClic(q(`[data-pp="esp"][data-id="vaesp"]`)); await hasta(() => q('.pp .pp-ep[data-esp="vaesp"]'), 3000, 'la página del esporádico');
         vaClic(q('.pp-ep [data-pp="ep-volver"]')); await espera(80); await M.personal.render();
         await cnAbre(E.camp); await espera(120);

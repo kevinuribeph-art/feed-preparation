@@ -229,7 +229,7 @@
       jqMens(); await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
-          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .clf-c.tarde');
           const esc = contarEscrituras(); let h = await jqHoja(); igual(esc.total, 0, 'abrirla escribe: ' + esc.de.join(', '));
           const bs = [...h.querySelectorAll('.pie .botones button')]; igual(bs.map(mvTxt), ['Cerrar', 'Efectivo', 'Marcar cobrada'], 'sus botones');
           igual(bs.map(b => b.classList.contains('pri')), [false, false, true], 'la principal');
@@ -253,7 +253,7 @@
       jqMens(); await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
-          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .clf-c.tarde');
           let h = await jqHoja();
           for (const f of h.querySelectorAll('.mv-cbf')) {
             const l = [...f.querySelectorAll('.mv-cbl button')], r = l.map(b => b.getBoundingClientRect()); igual(l.map(mvTxt), ['Cambiar fecha', 'Marcar cobrada', 'Efectivo'], 'los de cada factura');
@@ -287,7 +287,7 @@
       jqMens(); await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
-          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .clf-c.tarde');
           let h = await jqHoja(); const ra = await jqRec('jq14-a'); C.sv.escribirMac('cobros', 'jq14-a', { ...ra, cobrada: '2027-01-08', efectivo: true, at: new W.Date().toISOString() });
           h.querySelector('[data-cb="jq14-a"]').click(); const ch = await hojaCara('[data-r="mio"]', 'la pregunta'), tx = ch.innerText.replace(/\u00a0/g, ' ');
           ok(/Lo tuyo\s*Cobrada el 10 ene · transferencia/.test(tx) && /En la Mesa\s*Cobrada el 8 ene · efectivo/.test(tx), 'no se distinguen: ' + tx);
@@ -310,7 +310,7 @@
       jqMens(); await enMovilPagina(async () => {
         const C = await nubeCara(key);
         try {
-          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .clf-c.tarde');
           const toca = async (sel, k) => { const h = await jqHoja(); sinAviso(); h.querySelector(sel).click(); await hasta(() => /sin subir/.test(avisoCara()), 15000, k); await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); };
           C.corte.red = false;
           await toca('[data-cb-e="jq12-a"]', 'en efectivo sin red'); igual([jqOps('mesa-movil-ops12'), jqOps('mesa-movil-ops4'), M.movil._ST.opsN], [['cobEfectivo'], [], 1], 'espera en su cola y cuenta en «sin subir»');
@@ -663,7 +663,7 @@
         const mac = async (id, o, baja) => { const n = { ...await jqRec(id), ...o, at: new W.Date().toISOString() }; if (!n.efectivo) delete n.efectivo; C.sv.escribirMac('cobros', id, n); if (baja) { const m = await C.n.mirar(); ok(m && m.nuevos >= 1, 'no bajó lo del Mac: ' + json(m)); await hasta(() => CB().get(id).cobrada === (o.cobrada || ''), 4000, 'el iPhone no leyó lo del Mac'); } };
         const listo = async () => { await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await espera(300); sinAviso(); };
         try {
-          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .mv-clo.tarde');
+          relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#clientes', '#movil .clf-c.tarde');
           for (const id of ['jt4-a', 'jt4-b', 'jt4-c']) {
             let h = await jqHoja(); (h.querySelector(`.mv-cbf [data-cb="${id}"]`) || h.querySelector(`[data-cb="${id}"]`)).click();
             await hasta(async () => (await jqRec(id)).cobrada === '2027-01-10', 15000, 'no quedó cobrada'); await listo();

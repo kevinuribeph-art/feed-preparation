@@ -250,7 +250,7 @@
     try {
       await epListo();
       const { e, s1, s2, s3, t, n } = await epCliente('ep1esp', 'Esporádico EP1');
-      q('[data-pp="cvista"][data-v="esporadicos"]').click(); await espera(60);
+      await ppLista('esporadicos'); await espera(60);
       q(`[data-pp="esp"][data-id="${e.id}"]`).click();
       const pg = await hasta(() => q(`.pp .pp-ep[data-esp="${e.id}"]`), 3000, 'su página');
       ok(!q('.pp-ov'), 'se abre una ventana encima de la página');
@@ -266,7 +266,7 @@
       ok(qa('.pp-ep-tn .pp-pt').length === 2 && q('.pp-ep .cal .cgrid') === cg, 'un redibujo de la página borra su calendario o no pinta la nota');
       ok(!q('.main .side > .cal .chip[data-ses]'), 'sus citas se pintan en el calendario del tablero');
       q('[data-pp="ep-volver"]').click(); await espera(80);
-      ok(!q('.pp-ep') && q('[data-pp="cvista"][data-v="esporadicos"]').classList.contains('on'), 'no vuelve a «Esporádicos»');
+      ok(!q('.pp-ep') && M.personal._p.st.cf.t.join() === 'esp', 'no vuelve a «Esporádicos»');
       ok(D.activeElement === q(`[data-pp="esp"][data-id="${e.id}"]`), 'el foco no vuelve a su bloque');
     } finally { await epFin(); }
   });
@@ -291,7 +291,7 @@
       M.personal._p.salirEsp(); await espera(60);
       ok(M.personal._p.abrirCard(e.id) && q(`.pp-ep[data-esp="${e.id}"]`) && !q('.pp-ov'), 'abrirCard no abre su página');
       M.personal._p.salirEsp(); await espera(60);
-      await M.cobros.cargar([{ id: 'ep2c2', cliente: e.id, periodo: s3.id, importe: 100, emitida: '2026-11-10', vence: '2026-11-15' }]); q('[data-pp="cvista"][data-v="esporadicos"]').click(); await M.personal.render(); await espera(60);
+      await M.cobros.cargar([{ id: 'ep2c2', cliente: e.id, periodo: s3.id, importe: 100, emitida: '2026-11-10', vence: '2026-11-15' }]); await ppLista('esporadicos'); await M.personal.render(); await espera(60);
       const cb = await hasta(() => q(`[data-pp="cobro"][data-c="${e.id}"]`), 3000, 'su línea de pago');
       cb.click(); await hasta(() => q(`.pp-ep[data-esp="${e.id}"]`), 3000, 'su página desde su pago'); await espera(80);
       ok(q('.pp-ep-cob').contains(D.activeElement), '«Cobros» no está a la vista con el foco');
@@ -307,9 +307,9 @@
     try {
       await epListo();
       const { e } = await epCliente('ep3esp', 'Esporádico EP3', { sinCobro: true });
-      q('[data-pp="cvista"][data-v="esporadicos"]').click(); await espera(60);
+      await ppLista('esporadicos'); await espera(60);
       M.personal.cerrar(); M.personal.abrir(); await M.personal.render(); await espera(60);
-      ok(q('[data-pp="cvista"][data-v="esporadicos"]').classList.contains('on'), 'otra visita no sigue en «Esporádicos»');
+      ok(M.personal._p.st.cf.t.join() === 'esp', 'otra visita no sigue en «Esporádicos»');
       await epAbre(e.id); igual(W.sessionStorage.getItem('mesa-pp-esp'), e.id, 'la pestaña no recuerda su página');
       M.personal.cerrar(); W.sessionStorage.setItem('mesa-pp-esp', e.id); M.personal.abrir({ recarga: true }); await M.personal.render();
       await hasta(() => q(`.pp-ep[data-esp="${e.id}"]`), 3000, 'al recargar, su página');
@@ -421,7 +421,7 @@
       await espera(200); ok(!q('.pp-ep') && M.personal.abierta(), 'su página sigue abierta o la página personal se cerró');
       const L = await M.personal.tareas(); igual([L.find(k => k.id === s1.id).clientes.join(), L.find(k => k.id === t.id).cliente], [nuevo, nuevo], 'no le pasa sus sesiones y tareas');
       ok(M.cobros.ver(nuevo).length === 1, 'no le pasa sus cobros');
-      igual(W.sessionStorage.getItem('mesa-pp-cvista'), 'mensuales', 'la pestaña sigue recordando «Esporádicos»');
+      ok(M.personal._p.st.cf.t.includes('men'), 'pasado a mensual, el filtro no lo enseña');
     } finally { await epFin(); if (nuevo) await M.removeClient(nuevo).catch(() => {}); }
   });
 

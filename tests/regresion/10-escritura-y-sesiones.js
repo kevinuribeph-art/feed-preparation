@@ -638,7 +638,7 @@
       igual(ppLineas('pasado'), [pas.id], '«Se ha pasado»');
       const rp = q(`.pp-av[data-tid="${pas.id}"] [data-pp="reprog"]`); ok(rp, 'sin «Reprogramar»');
       igual([ppCifras().pasado, ppCifras().hoy, ppCifras().man], [1, 1, 1], 'las cifras no cuentan las sesiones');   // «Hoy» y «Mañana» aparte desde D-212
-      { const tj = q(`.pp-bw.tj[data-c="${CLIENTE}"]`); ok(tj && !/tarea|sesi[oó]n/i.test(tj.textContent), 'la tarjeta del cliente cuenta sus tareas o sesiones: ' + (tj && tj.textContent)); }   // al día a propósito: sin recuentos (D-768)
+      { const tj = q(`.pp-bw.clf[data-c="${CLIENTE}"]`); ok(tj && !/tarea|sesi[oó]n/i.test(tj.querySelector('.clf-p').textContent), 'la tarjeta del cliente cuenta sus tareas o sesiones: ' + (tj && tj.textContent)); }   // al día a propósito: sin recuentos (D-768)
       // Reprogramar: el calendario de la Mesa; un paso de ⌘Z
       rp.click(); await espera(80); const a = M.controles.abierto(); ok(a, 'Reprogramar no abre el calendario');
       a.de.value = '2026-10-05'; a.de.dispatchEvent(new W.Event('change', { bubbles: true })); M.controles.cerrar(); await espera(150);
@@ -675,8 +675,8 @@
       // archivo de antes de pasarlo
       const viejo = await M.exportAll({ returnBlob: true });
       await M.personal.set({ plg: { tareas: true, clientes: false, avisos: false } }); await M.personal.render();
-      { const l = qa('.pp-bw.tj[data-c]').map(b => b.dataset.c); ok(l.includes(CLIENTE) && !l.includes(e.id), 'el esporádico sale entre los mensuales: ' + json(l)); }   // al día a propósito: la tarjeta (D-768)
-      q('[data-pp="cvista"][data-v="esporadicos"]').click(); await espera(60);
+      { const l = qa('.pp-bw.clf[data-c]').map(b => b.dataset.c); ok(l.includes(CLIENTE) && !l.includes(e.id), 'el esporádico sale entre los mensuales: ' + json(l)); }   // al día a propósito: la tarjeta (D-768)
+      await ppLista('esporadicos'); await espera(60);
       const bl = q(`[data-pp="esp"][data-id="${e.id}"]`); ok(bl && bl.textContent.includes(e.txt) && /Sesión · jue 8 oct, 09:00/.test(bl.textContent.replace(/\u00a0/g, ' ')) && bl.closest('.tje-g').dataset.g === 'cita', 'el bloque del esporádico: ' + (bl && bl.textContent));   // al día a propósito: su tarjeta, sin cuentas y en su grupo (D-786)
       ok(!M._in.CL.some(c => c.id === e.id) && !qa('.tabs [data-act="client"]').some(x => x.dataset.id === e.id), 'el esporádico entra en los clientes de la Mesa');
       // borrar: apagado con algo; encendido sin nada; ⌘Z lo devuelve
@@ -1136,7 +1136,7 @@
       ok(q(`.pp-tc[data-c="${CLIENTE}"]`) && q(`.pp-tc[data-c="${e.id}"]`), 'el filtro sin sus dos clientes');
       for (const c of [CLIENTE, e.id]) { await M.personal.set({ tcli: c }); await espera(40); igual(qa(`.pp-tk[data-tid="${s.id}"]`).length, 1, 'el filtro de ' + c + ' no la enseña'); }
       await M.personal.set({ tcli: null, avTareas: false });
-      const bq = q(`.tj[data-c="${CLIENTE}"]`); ok(bq && !/tarea|sesi/i.test(bq.textContent), 'la tarjeta del mensual cuenta la sesión');
+      const bq = q(`.clf[data-c="${CLIENTE}"]`); ok(bq && !/tarea|sesi/i.test(bq.querySelector('.clf-p').textContent), 'la tarjeta del mensual cuenta la sesión');
       // el esporádico: su ficha la enseña y «Borrar esporádico» sigue apagado
       ok(P.menuEsp(e.id)[0][3] === true, '«Borrar esporádico» encendido con una sesión compartida');
       P.abrirCard(e.id); await espera(80);

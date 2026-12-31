@@ -142,7 +142,7 @@
     await tablero([pub(1, 'Foto', 11)]); await im1Abre(); const T = M.personal._p, de = T.EXT.portada, C = W.MESA_CARGA, c0 = C.portada, sitio = () => ['.pp-dia', '.pp-clientes', '.pp-rail'].map(s => Math.round(q(s).getBoundingClientRect().top)), f = $('mesa'), w0 = f.style.width;
     try {
       igual(c0, 'ok', 'portada.js no dice que ha cargado'); for (const w of [1500, 1240, 900]) { await mdMarco(w); T.EXT.portada = de; C.portada = 'ok'; T.pintar(); const con = sitio(); T.EXT.portada = null; T.pintar(); igual([qa('.pp-top .pt-t').length, q('.pt-fila').getAttribute('aria-hidden'), q('.pt-fila').textContent, sitio()], [4, 'true', '', con], `el hueco a ${w} px`); }
-      for (const x of ['fallo', undefined]) { C.portada = x; T.pintar(); igual([!!q('.pt-fila'), im1SinNb(q('.pt-mal')), q('.pp-dia').textContent, !!q('.pp-clientes .tj'), !!q('.pp-avisos')], [false, 'No se han cargado las tarjetas de arriba. Recarga la Mesa.', 'Martes 10, de Noviembre', true, true], 'si no carga: ' + x); }
+      for (const x of ['fallo', undefined]) { C.portada = x; T.pintar(); igual([!!q('.pt-fila'), im1SinNb(q('.pt-mal')), q('.pp-dia').textContent, !!q('.pp-clientes .clf'), !!q('.pp-avisos')], [false, 'No se han cargado las tarjetas de arriba. Recarga la Mesa.', 'Martes 10, de Noviembre', true, true], 'si no carga: ' + x); }
       const v = await (await W.fetch('vigia.js?jt=' + Date.now())).text(); ok(v.split('|portada|').length === 3, 'vigia.js no la vigila');
     } finally { T.EXT.portada = de; C.portada = c0; f.style.width = w0; T.pintar(); }
   }));
@@ -630,7 +630,7 @@
   }));
 
   prueba('JT104', 'Si portada.js no carga, Avisos lo dice y el resto de la página sale igual; al llegar, sale (D-937, D-906)', IM1_CON(async () => {
-    await im1Sale(); await im1Abre(); const T = M.personal._p, de = T.EXT.portada, C = W.MESA_CARGA, c0 = C.portada; try { T.EXT.portada = null; C.portada = 'fallo'; T.pintar(); const na = M.nube.avisosHTML; try { M.nube.avisosHTML = () => '<p class="jt104nube">nube</p>'; T.pintar(); ok(q('.pp-avisos .jt104nube'), 'sin él, los de la nube se pierden'); } finally { M.nube.avisosHTML = na; T.pintar(); } igual([im1SinNb(q('.pp-avisos .pp-orden')), !!q('.pp-clientes .tj'), qa('.pp-avisos .pp-av').length], ['No se han cargado los avisos. Recarga la Mesa.', true, 0], 'sin él'); } finally { T.EXT.portada = de; C.portada = c0; T.pintar(); } igual(im5G().length, 4, 'al llegar');
+    await im1Sale(); await im1Abre(); const T = M.personal._p, de = T.EXT.portada, C = W.MESA_CARGA, c0 = C.portada; try { T.EXT.portada = null; C.portada = 'fallo'; T.pintar(); const na = M.nube.avisosHTML; try { M.nube.avisosHTML = () => '<p class="jt104nube">nube</p>'; T.pintar(); ok(q('.pp-avisos .jt104nube'), 'sin él, los de la nube se pierden'); } finally { M.nube.avisosHTML = na; T.pintar(); } igual([im1SinNb(q('.pp-avisos .pp-orden')), !!q('.pp-clientes .clf'), qa('.pp-avisos .pp-av').length], ['No se han cargado los avisos. Recarga la Mesa.', true, 0], 'sin él'); } finally { T.EXT.portada = de; C.portada = c0; T.pintar(); } igual(im5G().length, 4, 'al llegar');
   }));
   // ---- /inicio-mesa · lote 5 ----
 
@@ -826,7 +826,8 @@
   // lo que se lee de una fila
   const im7Lee = (id = CLIENTE) => { const f = im7F(id), u = f.querySelector('.clf-u'), c = f.querySelector('.clf-c'); return { u: [u.className.replace('clf-u', '').trim(), im1SinNb(u)], dias: im7Dias(f), s: im7T(f, '.clf-s'), m: [...f.querySelectorAll('.clf-i, .clf-r')].map(im1SinNb), cr: im7T(f, '.clf-cr'), c: c ? [c.tagName, c.className.replace('clf-c', '').trim(), im1SinNb(c)] : null }; };
   const im7Cero = () => { for (const [s, k] of [[W.sessionStorage, 'mesa-pp-cfil'], [W.localStorage, 'mesa-pp-clifila']]) s.removeItem(k); const p = im7P(); p.EXT.portada.cerrar(); p.st.cf = { ...p.CF0 }; p.st.fila = 1; };
-  const IM7_CON = fn => IM1_CON(async () => { im7Cero(); try { await fn(); } finally { im7Cero(); const f = $('mesa'); f.style.width = f.dataset.im7 || ''; try { await M.estadoCliente(CLIENTE, 'activo'); await M.updateClient(CLIENTE2, { servicio: '', entregasDia: '' }); } catch (e) { /* */ } for (const c of await M.clients()) if (/^jt7/.test(c.id)) await M.removeClient(c.id); await jwFin(); } });
+  const IM7_CON = fn => IM1_CON(async () => { im7Cero(); for (const c of await M.clients()) if (c.id !== CLIENTE && c.id !== CLIENTE2) await M.removeClient(c.id);   // aquí se cuentan los clientes: fuera el que otra prueba se dejó (jye1, de JY13)
+    try { await fn(); } finally { im7Cero(); const f = $('mesa'); f.style.width = f.dataset.im7 || ''; try { await M.estadoCliente(CLIENTE, 'activo'); await M.updateClient(CLIENTE2, { servicio: '', entregasDia: '' }); } catch (e) { /* */ } for (const c of await M.clients()) if (/^jt7/.test(c.id)) await M.removeClient(c.id); await jwFin(); } });
   const im7Ancho = async w => { const f = $('mesa'); f.style.width = w ? w + 'px' : ''; W.dispatchEvent(new W.Event('resize')); await espera(120); await M.personal.render(); };
   const im7Esp = async (id, txt) => cmEsp(id, txt);
 

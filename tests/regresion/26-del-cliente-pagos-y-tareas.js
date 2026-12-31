@@ -879,7 +879,7 @@
       igual(gcPunto(), 'tarde · Sin emitir · con retraso', 'el punto de noviembre');
       const L = CB().linea(CLIENTE); ok(L && L.k === 'sin' && /con retraso/.test(L.txt), 'la línea no dice lo del punto: ' + json(L));
       await paginaAbierta();
-      const b = await hasta(() => q(`.pp-cob[data-c="${CLIENTE}"]`), 3000, 'la línea en la página personal');
+      const b = await hasta(() => q(`.clf-c[data-c="${CLIENTE}"]`), 3000, 'la línea en la página personal');
       ok(b.classList.contains('sin') && /sin emitir/i.test(b.textContent) && /con retraso/.test(b.textContent), 'la página personal: ' + b.className + ' · ' + b.textContent);
       paginaCerrada();
       // a late one still goes before everything; without the late stretch, the pending payment

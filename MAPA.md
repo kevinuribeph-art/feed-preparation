@@ -127,7 +127,11 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   lee con `leerCon` y la firma con `firmar`; las CSP llevan `media-src` (el proyecto) en los seis sitios.
 - Las copias (D-484): `tools/huellas.mjs <.tar>…` comprueba un «Exportar todo»; `tools/copia-fuera.mjs` (restic, cifrado aquí antes
   de salir) la copia fuera de casa, con lo que copia y adónde en `.claude/copia.json` (fuera de git) y su clave en `.env` (`COPIA_CLAVE`);
-  nunca `forget` ni `prune`. Volver a trabajar (restaurar Supabase, un Mac nuevo, un Supabase nuevo), con sus tiempos:
+  nunca `forget` ni `prune`. Cada origen con su etiqueta (`mac`, `base`, `nube`; D-992) y sus órdenes: `estado`, `iniciar --si`, `copiar [--si]`,
+  `comprobar [--n=]`, `restaurar <destino> [--solo=] [--copia=] [--si]`, `programar [--hora=] [--si]`, `desprogramar` y `noche` (la que lanza launchd, D-993; lo
+  apuntado, en `~/Library/Logs/copia-fuera/`: `estado.json`, con la última buena y el último intento de cada etiqueta, `arranque.json` y `copia.log`; en el repositorio, cada copia entera deja su marca
+  `buena-<etiqueta>` + `de-<id>`, D-994). Exporta
+  `configuracion`, `entorno`, `copias`, `respaldar` y `Fallo`. Volver a trabajar (restaurar Supabase, un Mac nuevo, un Supabase nuevo, desde la copia), con sus tiempos:
   `docs/volver-a-trabajar.md` (D-705: tras `mesa-epoca`, cada Mesa aparta lo suyo más nuevo antes de bajar, como al traerla).
 - La batería, de una orden (D-897): `tools/bateria.mjs` copia `mesa/`, `portal/` y `tests/` a una carpeta temporal, la sirve en
   127.0.0.1 en un puerto libre (nunca la carpeta del repo) y la reparte en varios Chrome sin ventana, cada uno con su perfil (su

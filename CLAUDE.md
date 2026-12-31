@@ -187,7 +187,8 @@ Aquí, el mapa y las reglas.
   encender pg_cron y pg_net sin mandar avisos de verdad); sin red, `--sin-red`. En pruebas (plan gratis) el tope de 500 MB se prueba
   con un almacén pequeño. Antes de cada PR que toque `servidor/esquema.sql`, `servidor/mesa.sql`, `servidor/funciones/videos.ts` o
   `firmar.ts`, `servidor/videos-*.sql` o esas órdenes, entera en verde, con `portal-aislamiento` y `mesa-servidor`.
-- Las copias, sin red: `node tests/huellas.mjs` y `node tests/copia-fuera.mjs` (un restic inventado).
+- Las copias, sin red: `node tests/huellas.mjs` y `node tests/copia-fuera.mjs` (un restic inventado, y `launchctl` y los avisos de macOS también); con `--con-restic`, además
+  una copia y una vuelta con el restic de verdad en una carpeta temporal. Antes de cada PR que toque `tools/copia-fuera.mjs`, con las dos.
 - Las órdenes de `tools/web.mjs` que tocan el real sin vuelta atrás (`borrar-cliente`, `mesa-version`, `quitar`, la inactividad de
   `entrada`), sin red: `node tests/ordenes-real.mjs`. Antes de cada PR que toque `tools/web.mjs`, en verde.
 - No sirvas la carpeta del repo: expondría `.env`, y el servidor de preview no puede leer carpetas
@@ -199,7 +200,8 @@ Aquí, el mapa y las reglas.
   entorno o del `.env` junto al repo; ver los comandos en su cabecera. Con D-261 vive también como secreto de la función
   `zernio` del proyecto real (la pone `node tools/web.mjs zernio real --si`, con el OK de Kevin); al proyecto de pruebas nunca va
   la real.
-- La clave nunca va a `mesa.js`, a Notion, a un commit ni al chat. No muestres ni copies `.env`.
+- La clave nunca va a `mesa.js`, a Notion, a un commit ni al chat. No muestres `.env` ni lo copies: solo va dentro de la copia
+  cifrada (`tools/copia-fuera.mjs`, D-995).
 - La mesa nunca ve la clave: sube cada recorte a la función `zernio` (`MESA.zernio.subir`, D-488), que lo pasa a Zernio; el camino de
   antes (URLs firmadas de `tools/zernio.mjs` y `MESA.startZernio`) sigue para cuando Kevin lo pida.
 - Las de los avisos (`AVISOS_PRUEBAS_…` y `AVISOS_REAL_…`: la pareja VAPID, la llave de la tarea y el secreto del aviso de Zernio) las crea
@@ -221,5 +223,6 @@ Aquí, el mapa y las reglas.
 - `.env`, y la línea `.env` de `.gitignore`.
 - `.claude/`: excluido de git en `.git/info/exclude`; `.claude/skill/` es otro repo. `.claude/guardia.json` y `.claude/copia.json`, fuera de
   git (el R2 de Zernio y las fechas no van al repo).
-- Las copias con restic: nunca `forget` ni `prune`. El DNS del portal se cambia con Kevin. `videos <p>` sube el tope global de archivos del
+- Las copias con restic: nunca `forget` ni `prune`; su llave (en `~/.ssh`) no va en la copia; la tarea de cada noche (`programar`), solo con el
+  OK de Kevin y desde la carpeta base (D-993). El DNS del portal se cambia con Kevin. `videos <p>` sube el tope global de archivos del
   proyecto (hace falta el plan Pro).

@@ -222,6 +222,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   El menú del + (D-976 a D-980) lo pinta `portada.js` (`.pt-mas`, por encima de todo, también de la barra): `MESA.personal._p.EXT.portada.mas`, con
   `abrir({x, y, lado, foco})`, `cerrar(ya)`, `abierto()` y `crear(cosa)`, que crea una tarea, sesión, reunión, cobro, gasto, ingreso o traspaso desde
   cualquier sitio de la Mesa (`false` si no se puede, y ya está dicho). `MESA._in.finanzas.nuevo(cosa)` manda el mensaje.
+  Sus teclas, por `MESA._in.teclaEncima`, que el núcleo llama antes que a ningún otro oyente. `.pt-tapa`, fuera de `#mesa`, 300 ms: para el segundo clic de uno doble.
   Desde fuera: `MESA._in.finanzas.sabe('ingresos')` y `MESA._in.finanzas.ir('ingresos')` (dice si lo ha pedido). Cuando cambia lo que se puede
   pedir, `document` recibe `mesa-finanzas`. Una `lista` nueva, quedarse sin barra o quitar el marco lo olvidan.
 

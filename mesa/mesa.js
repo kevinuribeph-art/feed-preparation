@@ -6647,7 +6647,8 @@ ${TK_FUENTES}
   // ---------- post view (Instagram-desktop style) ----------
   // a post opened with the keyboard gets focus on its close button; opened with the mouse, no focus ring appears
   let kbd = false;
-  addEventListener('keydown', () => { kbd = true; }, true); addEventListener('pointerdown', () => { kbd = false; }, true);
+  // what is over everything (the menu of the +, D-978) hears the keys before anyone: this listener is the first one of the window, whichever file comes first
+  addEventListener('keydown', e => { kbd = true; if (M._in && M._in.teclaEncima) M._in.teclaEncima(e); }, true); addEventListener('pointerdown', () => { kbd = false; }, true);
   const focusClose = d => { const x = d.querySelector('.card > .x, .phead > .x');   // a post's × is in its header (D-142)
     if (!x) return; if (kbd) x.focus({ preventScroll: true }); else if (d.contains(document.activeElement)) document.activeElement.blur(); };
   let pickOpen = null;   // the post whose «Cambiar portada» picker is open

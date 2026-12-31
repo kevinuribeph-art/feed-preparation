@@ -1350,11 +1350,11 @@
   // ---------- el + de la barra, con la Mesa delante (D-976 a D-980) ----------
   // La barra es de Finanzas: al pulsar su + dice dónde está el dibujo (finanzas.js, `mas`) y aquí sale encima el mismo botón, que gira hasta ser una ×, y su
   // menú. Todo cuelga de #mesa, por encima de la barra. Abrir y cerrar es poner y quitar `ab`: a medias, sigue desde donde está.
-  // B = { el, s (su sitio, por si vuelve), ab, foco (a dónde vuelve), mov (en «Movimiento»), t }
+  // B = { el, s (su sitio, por si vuelve), ab, foco (a dónde vuelve), mov (en «Movimiento»), en (cuándo cambió lo que hay debajo del ratón), t, mo }
   const svgM = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, M_CIE = 340, M_FILA = 46, M_ANCHO = 222;
   const M_ICO = { mas: svgM('<path d="M12 6v12M6 12h12"/>'), mov: svgM('<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>'), gasto: svgM('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'), ingreso: svgM('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'), traspaso: svgM('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>') };   // Lucide credit-card, arrow-down, arrow-up, arrow-left-right
   const M_MESA = [['tarea', 'Tarea'], ['sesion', 'Sesión'], ['reunion', 'Reunión']], M_FIN = [['cobro', 'Cobro'], ['mov', 'Movimiento']], M_MOV = [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['traspaso', 'Traspaso']];
-  let B = null, masX = 0;   // masX: cuándo se cerró con la ×, pulsándola
+  let B = null;
   const mFilas = () => (B ? [...B.el.querySelectorAll('.pt-mfi')] : []), enPausa = () => !!I().root().querySelector('.lock');
   const mIco = k => M_ICO[k] || { tarea: P().ICO.tarea, sesion: P().ICO.camara, reunion: P().ICO.reunion, cobro: P().ICO.euro }[k];
   const mFila = ([k, t]) => `<button type="button" role="menuitem" class="pt-mfi" data-mas="${k}" tabindex="-1"${k === 'mov' ? ' aria-haspopup="menu"' : ''}>${mIco(k)}<span>${t}</span>${k === 'mov' ? `<i>${P().ICO.der}</i>` : ''}</button>`;
@@ -1365,7 +1365,7 @@
     me.innerHTML = `<div class="pt-mli">${B.mov ? `<button type="button" role="menuitem" class="pt-mfi vo" data-mas="volver" tabindex="-1" aria-label="Movimiento. Volver">${P().ICO.der}<span>Movimiento</span></button><div class="pt-mse" role="separator"></div>${M_MOV.map(mFila).join('')}` : mLista().map(mFila).join('')}</div>`;
   }
   function mMov(si, teclado) {
-    B.mov = si; mPinta(); const l = mFilas(), me = B.el.querySelector('.pt-mem'), li = me.firstChild;
+    B.mov = si; B.en = Date.now(); mPinta(); const l = mFilas(), me = B.el.querySelector('.pt-mem'), li = me.firstChild;
     if (!P().pocoMov()) li.animate([{ transform: `translateX(${si ? 18 : -18}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
     (teclado ? (si ? l[1] : l[l.length - 1]) : me).focus({ preventScroll: true });
   }
@@ -1382,18 +1382,21 @@
     const root = I().root(), SM = I().soloMira; if (!root || root.classList.contains('client')) return false;
     if (SM && SM.activo()) { SM.avisar(); return false; }
     const s = [o.x, o.y, o.lado, I().anchura.barra()].join(); if (B && B.s !== s) masQuita();
-    if ((B && B.ab) || Date.now() - masX < P().DBL + 200) return !!(B && B.ab);   // el segundo clic de uno doble en la × ya cae en el + de la barra: no lo vuelve a abrir
+    if (B && B.ab) return true;
     if (!B) {
       const el = D.createElement('div'); el.className = 'pt-mas'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Añadir');
       el.innerHTML = `<div class="pt-mve"></div><button type="button" class="pt-mbo" data-mas="cerrar">${M_ICO.mas}<span>Añadir</span><kbd aria-hidden="true">N</kbd></button><div class="pt-mem" role="menu" tabindex="-1"></div>`;
-      B = { el, s, ab: false, foco: null, mov: false, t: 0 }; if (!mLista().length) { B = null; return false; }
-      el.addEventListener('click', mClic); el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); }); root.append(el);
+      B = { el, s, ab: false, foco: null, mov: false, en: 0, t: 0, mo: null }; if (!mLista().length) { B = null; return false; }
+      el.addEventListener('click', mClic); el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); }); el.addEventListener('mousedown', e => e.preventDefault());   // apretar no le quita el foco al menú
+      const pausa = enPausa(); B.mo = new MutationObserver(() => { if (enPausa() !== pausa) masCerrar(true); }); B.mo.observe(root, { childList: true }); root.append(el);   // la Mesa entra en pausa: sus filas ya no valen
     }
     clearTimeout(B.t); cerrar(); B.mov = false; B.foco = o.foco || null; mPinta(); mColoca(o); void B.el.offsetWidth;
-    B.ab = true; B.el.inert = false; B.el.classList.add('ab'); mBoton(); B.el.querySelector('.pt-mem').focus({ preventScroll: true }); return true;
+    B.ab = true; B.en = Date.now(); B.el.inert = false; B.el.classList.add('ab'); mBoton(); B.el.querySelector('.pt-mem').focus({ preventScroll: true }); return true;
   }
   const mBoton = () => { const b = B.el.querySelector('.pt-mbo'); b.setAttribute('aria-expanded', String(B.ab)); b.setAttribute('aria-label', B.ab ? 'Cerrar' : 'Añadir'); };
-  function masQuita() { if (!B) return; clearTimeout(B.t); B.el.remove(); B = null; }
+  function masQuita() { if (!B) return; clearTimeout(B.t); B.mo.disconnect(); B.el.remove(); B = null; }
+  // El segundo clic de uno doble no toca lo que queda debajo al cerrarse, sea la Mesa, la barra o Finanzas: por eso va fuera de #mesa, un momento
+  function tapa() { const t = D.createElement('div'); t.className = 'pt-tapa'; t.style.cssText = 'position:fixed;inset:0;z-index:2147483647'; for (const k of ['pointerdown', 'mousedown', 'click', 'contextmenu']) t.addEventListener(k, e => { e.preventDefault(); e.stopPropagation(); }); D.body.append(t); setTimeout(() => t.remove(), P().DBL); }
   // ya: sin verse irse (Finanzas pasa delante, o la ventana pasa a mirar). El foco vuelve a donde estaba en la Mesa antes de ir a la barra
   function masCerrar(ya) {
     if (!B) return; if (!B.ab) { if (ya) masQuita(); return; }
@@ -1402,11 +1405,13 @@
     B.el.inert = true; if (ya) masQuita(); else B.t = setTimeout(masQuita, M_CIE + 20);
   }
   function mClic(e) {
-    e.stopPropagation(); if (!B || !B.ab) return; if (e.target.matches('.pt-mve')) return masCerrar();
+    e.stopPropagation(); if (!B || !B.ab || (e.detail && Date.now() - B.en < P().DBL)) return;   // el segundo clic de uno doble, en el + o en «Movimiento»: lo que acaba de salir debajo no es suyo
+    if (e.detail && !e.target.closest('[data-mas=mov],[data-mas=volver]') && e.target.closest('.pt-mve,[data-mas]')) tapa();
+    if (e.target.matches('.pt-mve')) return masCerrar();
     const b = e.target.closest('[data-mas]'), k = b && b.dataset.mas; if (!k) return;
-    if (k === 'cerrar') { if (e.detail) masX = Date.now(); masCerrar(); } else if (k === 'mov' || k === 'volver') mMov(k === 'mov', !e.detail); else { masCerrar(); crear(k); }
+    if (k === 'cerrar') masCerrar(); else if (k === 'mov' || k === 'volver') mMov(k === 'mov', !e.detail); else { masCerrar(); crear(k); }
   }
-  // Con él abierto, ninguna tecla llega a lo que hay debajo. Este oyente está siempre puesto: va antes que los de lo que se abra después
+  // Con él abierto, ninguna tecla llega a lo que hay debajo: el núcleo se las da antes que a nadie (MESA._in.teclaEncima)
   function mTecla(e) {
     if (!B || !B.ab) return; e.stopImmediatePropagation(); if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     const k = e.key, l = mFilas(), a = D.activeElement, i = l.indexOf(a), va = n => l[(n + l.length) % l.length].focus();
@@ -1419,14 +1424,14 @@
     e.preventDefault();
   }
   // Crear algo desde cualquier sitio de la Mesa: lo que hace cada fila del + (y cada «Crear» del buscador). `k`: tarea, sesion, reunion, cobro, gasto, ingreso
-  // o traspaso. false: no se ha podido, y ya está dicho. Lo que tenga a medias una publicación, una ficha, un diálogo o un editor no se pisa
+  // o traspaso. false: no se ha podido, y se dice (en pausa, ya lo dice ella). Lo que tenga a medias una publicación, una ficha, un diálogo o un editor no se pisa
   function crear(k) {
     const X = I(), p = P(), SM = X.soloMira; if (SM && SM.activo()) { SM.avisar(); return false; }
-    if (!M_MESA.some(x => x[0] === k)) return !!(X.finanzas && X.finanzas.nuevo(k));
+    if (!M_MESA.some(x => x[0] === k)) { const si = !!(X.finanzas && X.finanzas.nuevo(k)); if (!si) X.toast('Un momento: Finanzas aún se está cargando.'); return si; }
     if (enPausa()) return false;
     if (p.CARD || (M.libre && M.libre.abierto && M.libre.abierto()) || (M.diseno && M.diseno.abierto && M.diseno.abierto()) || X.root().querySelector('.detail:not([hidden])')) { X.toast('Cierra antes lo que tienes abierto.'); return false; }
     if (M.diaVentana) M.diaVentana.cerrar(); if (M.avisosUI) M.avisosUI.cerrar(); p.salirDQ(); cerrar();   // lo que flota, como al pulsar fuera
-    if (k !== 'tarea') { M.personal.nuevaSesion({ clase: k === 'reunion' ? k : undefined }); return true; }
+    if (k !== 'tarea') { if (!p.EXT.sesion) { X.toast('Un momento: las sesiones aún se están cargando.'); return false; } M.personal.nuevaSesion({ clase: k === 'reunion' ? k : undefined }); return true; }
     while (V) venCerrar(false); if (!p.alInicio()) return false; alCampo(); return true;
   }
   // el cursor en el campo de «Tu día», detrás de lo escrito; recién abierta la página, en cuanto está dibujada
@@ -1444,7 +1449,7 @@
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
     P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo, lista: { minuto }, mas: { abrir: masAbrir, cerrar: masCerrar, abierto: () => !!(B && B.ab), crear } };
     window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
-    window.addEventListener('keydown', mTecla, true); window.addEventListener('resize', () => masCerrar());   // la barra o la ventana cambian de ancho: su sitio ya no es ese
+    I().teclaEncima = mTecla; window.addEventListener('resize', () => masCerrar());   // la barra o la ventana cambian de ancho: su sitio ya no es ese
     if (I().finanzas) I().finanzas.digo();   // su + ya está (D-976)
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar

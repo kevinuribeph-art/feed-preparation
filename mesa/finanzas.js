@@ -105,7 +105,9 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   }
   function aLaMesa() {
     const m = st.marco; clearTimeout(vacia); if (!m || (D.activeElement !== m && D.activeElement !== D.body && D.activeElement) || (D.activeElement !== m && !st.foco)) return;
-    const f = sacar();
+    devolver(sacar());
+  }
+  function devolver(f) {
     const tapa = raiz() && raiz().querySelector('.lock');   // una pausa puesta mientras tanto: lo que se teclee no va a un campo tapado
     if (f && f.isConnected && f.getClientRects().length && (!tapa || tapa.contains(f))) f.focus({ preventScroll: true });
   }
@@ -193,7 +195,7 @@ html.fin-delante #mesa,html.fin-delante #mesa *,html.fin-delante #mesa *::before
   function mas(d) {
     const x = elMas(), bien = (v, a) => Number.isFinite(v) && v >= 0 && v <= a; if (!x || !st.lista || !st.ancho || st.vc || st.delante !== 'mesa') return;
     if (!bien(d.x, 400) || !bien(d.y, window.innerHeight) || !bien(d.lado, 100) || !d.lado) return;
-    nombre(''); const a = D.activeElement, f = sacar() || (a && a !== st.marco && a !== D.body ? a : null); x.abrir({ x: d.x, y: d.y, lado: d.lado, foco: f });
+    nombre(''); const a = D.activeElement, f = sacar() || (a && a !== st.marco && a !== D.body ? a : null); if (!x.abrir({ x: d.x, y: d.y, lado: d.lado, foco: f })) devolver(f);
   }
   window.addEventListener('message', oir);
 

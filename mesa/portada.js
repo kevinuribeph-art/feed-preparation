@@ -1038,11 +1038,11 @@
 /* el + de la barra con la Mesa delante (D-976, D-977). Su botón es el de Finanzas, letra incluida (700, la que lleva allí): sale encima y no se nota el cambio */
 #mesa .pt-mas{position:fixed;inset:0;z-index:110;--mas:.34s cubic-bezier(.32,.72,0,1)}
 #mesa .pt-mve{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;transition:opacity var(--mas)}#mesa .pt-mas.ab .pt-mve{opacity:1}
-#mesa .pt-mbo{position:absolute;box-sizing:border-box;display:flex;align-items:center;gap:11px;margin:0;padding:0 11px;border:0;border-radius:10px;overflow:hidden;background:var(--acc);color:#FFF;font:inherit;font-size:14px;font-weight:700;white-space:nowrap;text-align:left;cursor:pointer;transition:transform .12s ease-out}
+#mesa .pt-mbo{position:absolute;box-sizing:border-box;display:flex;align-items:center;gap:11px;margin:0;padding:0 11px;border:0;border-radius:10px;overflow:hidden;background:var(--acc);color:#FFF;font:inherit;font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap;text-align:left;cursor:pointer;transition:transform .12s ease-out}
 #mesa .pt-mbo svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mas),scale .12s ease-out}#mesa .pt-mas.ab .pt-mbo svg{transform:rotate(45deg)}
 #mesa .pt-mbo:not(.fila) :is(span,kbd){display:none}#mesa .pt-mbo kbd{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;min-width:20px;height:20px;margin-left:auto;padding:0 5px;border-radius:6px;background:rgba(22,17,14,.2);font:600 11.5px/1 -apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;transition:opacity .14s}#mesa .pt-mas.ab kbd{opacity:0}
 #mesa .pt-mbo:hover{background:#A3472F}#mesa .pt-mbo:not(.fila):active{transform:scale(.93)}#mesa .pt-mbo.fila:active svg{scale:.93}#mesa .pt-mbo:focus-visible{outline:2px solid #FFF;outline-offset:-4px}
-#mesa .pt-mem{position:absolute;box-sizing:border-box;width:222px;padding:8px;border-radius:26px;overflow:hidden;outline:none;background:var(--panel-2);box-shadow:0 18px 50px rgba(0,0,0,.34),0 0 0 1px var(--line);opacity:0;transform:scale(.86);transition:transform var(--mas),opacity .2s ease-out,height var(--mas)}#mesa .pt-mas.ab .pt-mem{opacity:1;transform:none}
+#mesa .pt-mem{position:absolute;box-sizing:border-box;width:222px;padding:8px;border-radius:26px;overflow:hidden;outline:none;background:var(--panel-2);box-shadow:0 18px 50px rgba(0,0,0,.34),0 0 0 1px var(--line);opacity:0;transform:scale(.86);transition:transform var(--mas),opacity .2s ease-out,height var(--mas)}#mesa .pt-mas.ab .pt-mem{opacity:1;transform:none}#mesa .pt-mas .pt-mem:focus-visible{outline:none}
 #mesa .pt-mfi{display:flex;align-items:center;gap:11px;box-sizing:border-box;width:100%;height:46px;margin:0;padding:0 13px;border:0;border-radius:18px;background:none;font:inherit;font-size:15px;color:var(--ink);text-align:left;cursor:pointer;transition:background var(--d1) var(--ease),transform .12s ease-out}
 #mesa .pt-mfi svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--ink-2)}#mesa .pt-mfi i{display:inline-flex;margin-left:auto}#mesa .pt-mfi i svg{width:15px;height:15px;color:var(--mute)}#mesa .pt-mfi.vo{font-weight:600}#mesa .pt-mfi.vo svg{rotate:180deg}
 #mesa .pt-mfi:hover{background:var(--bg-3)}#mesa .pt-mfi:active{transform:scale(.97)}#mesa .pt-mfi:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
@@ -1354,7 +1354,7 @@
   const svgM = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, M_CIE = 340, M_FILA = 46, M_ANCHO = 222;
   const M_ICO = { mas: svgM('<path d="M12 6v12M6 12h12"/>'), mov: svgM('<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>'), gasto: svgM('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'), ingreso: svgM('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'), traspaso: svgM('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>') };   // Lucide credit-card, arrow-down, arrow-up, arrow-left-right
   const M_MESA = [['tarea', 'Tarea'], ['sesion', 'Sesión'], ['reunion', 'Reunión']], M_FIN = [['cobro', 'Cobro'], ['mov', 'Movimiento']], M_MOV = [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['traspaso', 'Traspaso']];
-  let B = null;
+  let B = null, masX = 0;   // masX: cuándo se cerró con la ×, pulsándola
   const mFilas = () => (B ? [...B.el.querySelectorAll('.pt-mfi')] : []), enPausa = () => !!I().root().querySelector('.lock');
   const mIco = k => M_ICO[k] || { tarea: P().ICO.tarea, sesion: P().ICO.camara, reunion: P().ICO.reunion, cobro: P().ICO.euro }[k];
   const mFila = ([k, t]) => `<button type="button" role="menuitem" class="pt-mfi" data-mas="${k}" tabindex="-1"${k === 'mov' ? ' aria-haspopup="menu"' : ''}>${mIco(k)}<span>${t}</span>${k === 'mov' ? `<i>${P().ICO.der}</i>` : ''}</button>`;
@@ -1382,7 +1382,7 @@
     const root = I().root(), SM = I().soloMira; if (!root || root.classList.contains('client')) return false;
     if (SM && SM.activo()) { SM.avisar(); return false; }
     const s = [o.x, o.y, o.lado, I().anchura.barra()].join(); if (B && B.s !== s) masQuita();
-    if (B && B.ab) return true;
+    if ((B && B.ab) || Date.now() - masX < P().DBL + 200) return !!(B && B.ab);   // el segundo clic de uno doble en la × ya cae en el + de la barra: no lo vuelve a abrir
     if (!B) {
       const el = D.createElement('div'); el.className = 'pt-mas'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Añadir');
       el.innerHTML = `<div class="pt-mve"></div><button type="button" class="pt-mbo" data-mas="cerrar">${M_ICO.mas}<span>Añadir</span><kbd aria-hidden="true">N</kbd></button><div class="pt-mem" role="menu" tabindex="-1"></div>`;
@@ -1404,7 +1404,7 @@
   function mClic(e) {
     e.stopPropagation(); if (!B || !B.ab) return; if (e.target.matches('.pt-mve')) return masCerrar();
     const b = e.target.closest('[data-mas]'), k = b && b.dataset.mas; if (!k) return;
-    if (k === 'cerrar') masCerrar(); else if (k === 'mov' || k === 'volver') mMov(k === 'mov', !e.detail); else { masCerrar(); crear(k); }
+    if (k === 'cerrar') { if (e.detail) masX = Date.now(); masCerrar(); } else if (k === 'mov' || k === 'volver') mMov(k === 'mov', !e.detail); else { masCerrar(); crear(k); }
   }
   // Con él abierto, ninguna tecla llega a lo que hay debajo. Este oyente está siempre puesto: va antes que los de lo que se abra después
   function mTecla(e) {

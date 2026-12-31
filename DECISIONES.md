@@ -807,6 +807,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-972 · 31/12 · Se van de la página del Mac la Lista con sus grupos, «Hechas hoy», su arrastre, 1S · 1M · 3M, los círculos y plegar; todo eso está en la tira, el filtro y la ventana de tareas; el iPhone y los esporádicos, igual…
 - D-973 · 31/12 · El icono del campo de una tarea nueva abre su ventana también con el ratón: al apretarlo no se esconde
 - D-974 · 31/12 · Lo tarde de un cliente en pausa sale en «Tu día» con lo de hoy, lo primero, en rojo y con su día, y no cuenta
+- D-976 · 31/12 · El + de la barra, con la Mesa delante, abre el menú de la Mesa (`mas`): Tarea, Sesión, Reunión, Cobro y Movimiento; lo de Finanzas se le pide con `nuevo`
+- D-977 · 31/12 · El + gira a ×, el fondo se oscurece también sobre la barra y el menú crece desde el +: debajo si la barra está plegada, al lado si está abierta; el botón calca el de la barra
+- D-978 · 31/12 · El menú del + se cierra con la ×, Esc o fuera, también a medias, y si cambia un ancho; ninguna tecla llega debajo y el foco vuelve
+- D-979 · 31/12 · Cada fila del +: Tarea, al campo de «Tu día»; Sesión y Reunión, su hoja; el resto, en Finanzas. No pisa lo que esté abierto: avisa
+- D-980 · 31/12 · En una Mesa que solo mira, el + no abre nada: el aviso de siempre
 
 ## Sustituidas
 

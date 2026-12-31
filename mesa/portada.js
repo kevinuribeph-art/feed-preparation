@@ -1,12 +1,12 @@
-// portada.js · 1.4 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
-// y Avisos (encargo «Inicio de la Mesa», D-906 a D-944). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
+// portada.js · 1.8 · las cuatro tarjetas de arriba del inicio: Hoy, Falta programar, Esperando al cliente y Por cobrar, las ventanas que abren
+// y Avisos (encargo «Inicio de la Mesa», D-906 a D-944), «Tu día» (D-964 a D-974) y el menú del + de la barra (D-976 a D-980). Solo en el Mac (index.html). Se carga en async y se engancha a personal.js con EXT.portada: ella guarda su sitio
 // desde el primer dibujo y aquí se pinta lo de dentro. Si no llega, el resto de la página sale igual (vigia.js, personal.js `cabeza`).
 //
 // Qué es un aviso, qué falta y de quién es algo lo dice personal.js (`cosas`, `estadoPub`, `ve`) y, los cobros, el núcleo: aquí se agrupa y
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.7', M = window.MESA, D = document;
+  const VERSION = '1.8', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
@@ -1034,6 +1034,21 @@
   }
 
   const CSS = `
+/* ---- inicio-mesa · lote 10 ---- */
+/* el + de la barra con la Mesa delante (D-976, D-977). Su botón es el de Finanzas, letra incluida (700, la que lleva allí): sale encima y no se nota el cambio */
+#mesa .pt-mas{position:fixed;inset:0;z-index:110;--mas:.34s cubic-bezier(.32,.72,0,1)}
+#mesa .pt-mve{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;transition:opacity var(--mas)}#mesa .pt-mas.ab .pt-mve{opacity:1}
+#mesa .pt-mbo{position:absolute;box-sizing:border-box;display:flex;align-items:center;gap:11px;margin:0;padding:0 11px;border:0;border-radius:10px;overflow:hidden;background:var(--acc);color:#FFF;font:inherit;font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap;text-align:left;cursor:pointer;transition:transform .12s ease-out}
+#mesa .pt-mbo svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--mas),scale .12s ease-out}#mesa .pt-mas.ab .pt-mbo svg{transform:rotate(45deg)}
+#mesa .pt-mbo:not(.fila) :is(span,kbd){display:none}#mesa .pt-mbo kbd{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;min-width:20px;height:20px;margin-left:auto;padding:0 5px;border-radius:6px;background:rgba(22,17,14,.2);font:600 11.5px/1 -apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;transition:opacity .14s}#mesa .pt-mas.ab kbd{opacity:0}
+#mesa .pt-mbo:hover{background:#A3472F}#mesa .pt-mbo:not(.fila):active{transform:scale(.93)}#mesa .pt-mbo.fila:active svg{scale:.93}#mesa .pt-mbo:focus-visible{outline:2px solid #FFF;outline-offset:-4px}
+#mesa .pt-mem{position:absolute;box-sizing:border-box;width:222px;padding:8px;border-radius:26px;overflow:hidden;outline:none;background:var(--panel-2);box-shadow:0 18px 50px rgba(0,0,0,.34),0 0 0 1px var(--line);opacity:0;transform:scale(.86);transition:transform var(--mas),opacity .2s ease-out,height var(--mas)}#mesa .pt-mas.ab .pt-mem{opacity:1;transform:none}#mesa .pt-mas .pt-mem:focus-visible{outline:none}
+#mesa .pt-mfi{display:flex;align-items:center;gap:11px;box-sizing:border-box;width:100%;height:46px;margin:0;padding:0 13px;border:0;border-radius:18px;background:none;font:inherit;font-size:15px;color:var(--ink);text-align:left;cursor:pointer;transition:background var(--d1) var(--ease),transform .12s ease-out}
+#mesa .pt-mfi svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--ink-2)}#mesa .pt-mfi i{display:inline-flex;margin-left:auto}#mesa .pt-mfi i svg{width:15px;height:15px;color:var(--mute)}#mesa .pt-mfi.vo{font-weight:600}#mesa .pt-mfi.vo svg{rotate:180deg}
+#mesa .pt-mfi:hover{background:var(--bg-3)}#mesa .pt-mfi:active{transform:scale(.97)}#mesa .pt-mfi:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+#mesa .pt-mse{height:1px;margin:6px 13px;background:var(--line)}
+@media (prefers-reduced-motion:reduce){#mesa .pt-mbo,#mesa .pt-mbo svg{transition:none}#mesa .pt-mem{transform:none;transition:opacity .2s ease-out}#mesa .pt-mve{transition:opacity .2s ease-out}}
+@media print{#mesa .pt-mas{display:none}}
 /* ---- inicio-mesa · lote 9 ---- */
 /* «Tu día» (D-964 a D-971): el título abre la ventana de tareas; debajo, el campo, la semana, «Retrasadas» y la lista del día, por hora */
 #mesa .pt-dia .pt-h{flex:none;justify-content:flex-start;gap:12px;min-height:28px}#mesa .pt-dia .pt-h h2{flex:0 1 auto;min-width:0;display:flex}
@@ -1331,12 +1346,112 @@
   }
   // ---- /inicio-mesa · lote 5 ----
 
+  // ---- inicio-mesa · lote 10 ----
+  // ---------- el + de la barra, con la Mesa delante (D-976 a D-980) ----------
+  // La barra es de Finanzas: al pulsar su + dice dónde está el dibujo (finanzas.js, `mas`) y aquí sale encima el mismo botón, que gira hasta ser una ×, y su
+  // menú. Todo cuelga de #mesa, por encima de la barra. Abrir y cerrar es poner y quitar `ab`: a medias, sigue desde donde está.
+  // B = { el, s (su sitio, por si vuelve), ab, foco (a dónde vuelve), mov (en «Movimiento»), en (cuándo cambió lo que hay debajo del ratón), t, mo }
+  const svgM = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, M_CIE = 340, M_FILA = 46, M_ANCHO = 222;
+  const M_ICO = { mas: svgM('<path d="M12 6v12M6 12h12"/>'), mov: svgM('<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>'), gasto: svgM('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'), ingreso: svgM('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'), traspaso: svgM('<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>') };   // Lucide credit-card, arrow-down, arrow-up, arrow-left-right
+  const M_MESA = [['tarea', 'Tarea'], ['sesion', 'Sesión'], ['reunion', 'Reunión']], M_FIN = [['cobro', 'Cobro'], ['mov', 'Movimiento']], M_MOV = [['gasto', 'Gasto'], ['ingreso', 'Ingreso'], ['traspaso', 'Traspaso']];
+  const M_NO = 'Esta ventana solo mira: pulsa «Usar aquí» para crear algo.';
+  let B = null;
+  const mFilas = () => (B ? [...B.el.querySelectorAll('.pt-mfi')] : []), enPausa = () => !!I().root().querySelector('.lock');
+  const mIco = k => M_ICO[k] || { tarea: P().ICO.tarea, sesion: P().ICO.camara, reunion: P().ICO.reunion, cobro: P().ICO.euro }[k];
+  const mFila = ([k, t]) => `<button type="button" role="menuitem" class="pt-mfi" data-mas="${k}" tabindex="-1"${k === 'mov' ? ' aria-haspopup="menu"' : ''}>${mIco(k)}<span>${t}</span>${k === 'mov' ? `<i>${P().ICO.der}</i>` : ''}</button>`;
+  // solo lo que se puede: lo de Finanzas, si ha dicho que sabe (D-912); lo de la Mesa, si no está en pausa
+  const mLista = () => [...(enPausa() ? [] : M_MESA), ...(I().finanzas && I().finanzas.sabe('nuevo') ? M_FIN : [])], mAlto = () => 16 + (B.mov ? 13 + M_FILA * (M_MOV.length + 1) : M_FILA * mLista().length);
+  function mPinta() {
+    const me = B.el.querySelector('.pt-mem'); me.setAttribute('aria-label', B.mov ? 'Movimiento' : 'Añadir'); me.style.height = mAlto() + 'px';
+    me.innerHTML = `<div class="pt-mli">${B.mov ? `<button type="button" role="menuitem" class="pt-mfi vo" data-mas="volver" tabindex="-1" aria-label="Movimiento. Volver">${P().ICO.der}<span>Movimiento</span></button><div class="pt-mse" role="separator"></div>${M_MOV.map(mFila).join('')}` : mLista().map(mFila).join('')}</div>`;
+  }
+  function mMov(si, teclado) {
+    B.mov = si; B.en = Date.now(); mPinta(); const l = mFilas(), me = B.el.querySelector('.pt-mem'), li = me.firstChild;
+    if (!P().pocoMov()) li.animate([{ transform: `translateX(${si ? 18 : -18}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.32,.72,0,1)' });
+    (teclado ? (si ? l[1] : l[l.length - 1]) : me).focus({ preventScroll: true });
+  }
+  // Su botón, igual que el de la barra y en su mismo sitio: plegada, un cuadro; abierta, la fila entera. El menú, debajo del cuadro, o al lado: con la
+  // barra abierta y si debajo no cabe
+  function mColoca(o) {
+    const barra = I().anchura.barra(), vw = document.documentElement.clientWidth, vh = window.innerHeight, a = 11, m = 8, h = o.lado + 2 * a, x = o.x - a, y = o.y - a, ancho = barra - 2 * x, fila = ancho > h + 40, w = fila ? ancho : h, al = mAlto();
+    const lado = fila || y + h + 10 + al > vh - m, mx = Math.max(m, Math.min(lado ? x + w + 10 : x, vw - m - M_ANCHO)), my = Math.max(m, Math.min(lado ? y : y + h + 10, vh - m - al));
+    const bo = B.el.querySelector('.pt-mbo'), me = B.el.querySelector('.pt-mem'); bo.classList.toggle('fila', fila);
+    Object.assign(bo.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    Object.assign(me.style, { left: mx + 'px', top: my + 'px', transformOrigin: lado ? `0 ${y + h / 2 - my}px` : `${x + h / 2 - mx}px 0` });   // crece desde el +
+  }
+  function masAbrir(o) {
+    const root = I().root(); if (!root || root.classList.contains('client')) return false;
+    if (I().mira) { I().avisoTurno(M_NO); return false; }
+    const s = [o.x, o.y, o.lado, I().anchura.barra()].join(); if (B && B.s !== s) masQuita();
+    if (B && B.ab) return true;
+    if (!B) {
+      const el = D.createElement('div'); el.className = 'pt-mas'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Añadir');
+      el.innerHTML = `<div class="pt-mve"></div><button type="button" class="pt-mbo" data-mas="cerrar">${M_ICO.mas}<span>Añadir</span><kbd aria-hidden="true">N</kbd></button><div class="pt-mem" role="menu" tabindex="-1"></div>`;
+      B = { el, s, ab: false, foco: null, mov: false, en: 0, t: 0, mo: null }; if (!mLista().length) { B = null; return false; }
+      el.addEventListener('click', mClic); el.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); }); el.addEventListener('mousedown', e => e.preventDefault());   // apretar no le quita el foco al menú
+      const pausa = enPausa(); B.mo = new MutationObserver(() => { if (enPausa() !== pausa) masCerrar(true); }); B.mo.observe(root, { childList: true }); root.append(el);   // la Mesa entra en pausa: sus filas ya no valen
+    }
+    clearTimeout(B.t); cerrar(); B.mov = false; B.foco = o.foco || null; mPinta(); mColoca(o); void B.el.offsetWidth;
+    B.ab = true; B.en = Date.now(); B.el.inert = false; B.el.classList.add('ab'); mBoton(); B.el.querySelector('.pt-mem').focus({ preventScroll: true }); return true;
+  }
+  const mBoton = () => { const b = B.el.querySelector('.pt-mbo'); b.setAttribute('aria-expanded', String(B.ab)); b.setAttribute('aria-label', B.ab ? 'Cerrar' : 'Añadir'); };
+  function masQuita() { if (!B) return; clearTimeout(B.t); B.mo.disconnect(); B.el.remove(); B = null; }
+  // El segundo clic de uno doble no toca lo que queda debajo al cerrarse, sea la Mesa, la barra o Finanzas: por eso va fuera de #mesa, un momento
+  function tapa() { const t = D.createElement('div'); t.className = 'pt-tapa'; t.style.cssText = 'position:fixed;inset:0;z-index:2147483647'; for (const k of ['pointerdown', 'mousedown', 'click', 'contextmenu']) t.addEventListener(k, e => { e.preventDefault(); e.stopPropagation(); }); D.body.append(t); setTimeout(() => t.remove(), P().DBL); }
+  // ya: sin verse irse (Finanzas pasa delante, o la ventana pasa a mirar). El foco vuelve a donde estaba en la Mesa antes de ir a la barra
+  function masCerrar(ya) {
+    if (!B) return; if (!B.ab) { if (ya) masQuita(); return; }
+    const f = B.foco, suyo = B.el.contains(D.activeElement), l = I().root().querySelector('.lock'); B.ab = false; B.el.classList.remove('ab'); mBoton();
+    if (suyo) { D.activeElement.blur(); if (f && f.isConnected && f.getClientRects().length && (!l || l.contains(f))) f.focus({ preventScroll: true }); }
+    B.el.inert = true; if (ya) masQuita(); else B.t = setTimeout(masQuita, M_CIE + 20);
+  }
+  function mClic(e) {
+    e.stopPropagation(); if (!B || !B.ab || (e.detail && Date.now() - B.en < P().DBL)) return;   // el segundo clic de uno doble, en el + o en «Movimiento»: lo que acaba de salir debajo no es suyo
+    if (e.detail && !e.target.closest('[data-mas=mov],[data-mas=volver]') && e.target.closest('.pt-mve,[data-mas]')) tapa();
+    if (e.target.matches('.pt-mve')) return masCerrar();
+    const b = e.target.closest('[data-mas]'), k = b && b.dataset.mas; if (!k) return;
+    if (k === 'cerrar') masCerrar(); else if (k === 'mov' || k === 'volver') mMov(k === 'mov', !e.detail); else { masCerrar(); crear(k); }
+  }
+  // Con él abierto, ninguna tecla llega a lo que hay debajo: el núcleo se las da antes que a nadie (MESA._in.teclaEncima)
+  function mTecla(e) {
+    if (!B || !B.ab) return; e.stopImmediatePropagation(); if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    const k = e.key, l = mFilas(), a = D.activeElement, i = l.indexOf(a), va = n => l[(n + l.length) % l.length].focus();
+    if (k === 'Escape') masCerrar();
+    else if (k === 'ArrowDown') va(i + 1); else if (k === 'ArrowUp') va(i < 0 ? l.length - 1 : i - 1);
+    else if (k === 'Home') va(0); else if (k === 'End') va(l.length - 1);
+    else if (k === 'ArrowRight' && a && a.dataset.mas === 'mov') mMov(true, true); else if (k === 'ArrowLeft' && B.mov) mMov(false, true);
+    else if (k === 'Tab') { const t = [B.el.querySelector('.pt-mbo'), ...l], j = t.indexOf(a); t[j < 0 ? (e.shiftKey ? 0 : 1) : (j + (e.shiftKey ? t.length - 1 : 1)) % t.length].focus(); }
+    else return;
+    e.preventDefault();
+  }
+  // Crear algo desde cualquier sitio de la Mesa: lo que hace cada fila del + (y cada «Crear» del buscador). `k`: tarea, sesion, reunion, cobro, gasto, ingreso
+  // o traspaso. false: no se ha podido, y se dice (en pausa, ya lo dice ella). Lo que tenga a medias una publicación, una ficha, un diálogo o un editor no se pisa
+  function crear(k) {
+    const X = I(), p = P(); if (X.mira) { X.avisoTurno(M_NO); return false; }
+    if (!M_MESA.some(x => x[0] === k)) { const si = !!(X.finanzas && X.finanzas.nuevo(k)); if (!si) X.toast('Un momento: Finanzas aún se está cargando.'); return si; }
+    if (enPausa()) return false;
+    if (p.CARD || (M.libre && M.libre.abierto && M.libre.abierto()) || (M.diseno && M.diseno.abierto && M.diseno.abierto()) || X.root().querySelector('.detail:not([hidden])')) { X.toast('Cierra antes lo que tienes abierto.'); return false; }
+    if (M.diaVentana) M.diaVentana.cerrar(); if (M.avisosUI) M.avisosUI.cerrar(); p.salirDQ(); cerrar();   // lo que flota, como al pulsar fuera
+    if (k !== 'tarea') { if (!p.EXT.sesion) { X.toast('Un momento: las sesiones aún se están cargando.'); return false; } M.personal.nuevaSesion({ clase: k === 'reunion' ? k : undefined }); return true; }
+    while (V) venCerrar(false); if (!p.alInicio()) return false; alCampo(); return true;
+  }
+  // el cursor en el campo de «Tu día», detrás de lo escrito; recién abierta la página, en cuanto está dibujada
+  let campoT = 0;
+  function alCampo(n = 0) {
+    clearTimeout(campoT); const p = P(), c = p.campoN(false); if (!p.st.on || p.st.esp || p.st.camp) return;
+    if (!c) { if (n < 100) campoT = setTimeout(alCampo, 40, n + 1); return; }
+    c.focus(); c.setSelectionRange(c.value.length, c.value.length); c.scrollIntoView({ block: 'nearest' });
+  }
+  // ---- /inicio-mesa · lote 10 ----
+
   // ---------- engancharse ----------
   const repintar = () => { const p = M.personal && M.personal._p; if (p && p.st.on) p.piezasPintar(); };
   function montar() {
     if (!D.getElementById('mesa-pt-css')) { const s = D.createElement('style'); s.id = 'mesa-pt-css'; s.textContent = CSS; D.head.append(s); if (I().anchura.hojas) I().anchura.hojas(); }
-    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo, lista: { minuto } };
+    P().EXT.portada = { tarjetas, baseDia, creada, marcaEnt, avisos: avisosHTML, z, clic, tras, cerrar: () => { cerrar(false, true); venCerrar(false, true); }, ventana, venAbrir, venCerrar, abierta, globo: { abrir, cerrar, abierto: () => !!G, de: () => G && G.de }, ruedaVarias, ruedasHora, campo, lista: { minuto }, mas: { abrir: masAbrir, cerrar: masCerrar, abierto: () => !!(B && B.ab), crear } };
     window.addEventListener('pointerdown', e => { velo = !!(G && G.o.armar && e.target.matches && e.target.matches('.pt-fon')); }, true);
+    I().teclaEncima = mTecla; window.addEventListener('resize', () => masCerrar());   // la barra o la ventana cambian de ancho: su sitio ya no es ese
+    if (I().finanzas) I().finanzas.digo();   // su + ya está (D-976)
     I().cob.leer().catch(() => {}).then(() => { cobLeidos = true; repintar(); });
     D.addEventListener('mesa-finanzas', repintar);   // Finanzas dice lo que sabe hacer, o deja de estar
     repintar();

@@ -106,7 +106,7 @@
       igual([cs('.chip .ct').fontVariantNumeric, cs('.seg button').fontVariantNumeric], ['normal', 'normal'], 'las cifras (las horas y los formatos sin tabulares, D-175)');
       igual(cs('.cday.today .dn').fontWeight, '600', 'el peso de hoy');
     } finally { caja.remove(); }
-    const malos = []; for (const sh of D.styleSheets) { let rs; try { rs = sh.cssRules; } catch (e) { continue; } const ir = l => { for (const r of l) { if (r.cssRules && !r.selectorText) ir(r.cssRules); else if (r.style && /#mesa/.test(r.selectorText) && /^(500|700)$/.test(r.style.getPropertyValue('font-weight')) && !/\.ig|\.hb\b|\.dz-ph i|\.uso::after/.test(r.selectorText)) malos.push(r.selectorText); } }; ir(rs); }
+    const malos = []; for (const sh of D.styleSheets) { let rs; try { rs = sh.cssRules; } catch (e) { continue; } const ir = l => { for (const r of l) { if (r.cssRules && !r.selectorText) ir(r.cssRules); else if (r.style && /#mesa/.test(r.selectorText) && /^(500|700)$/.test(r.style.getPropertyValue('font-weight')) && !/\.ig|\.hb\b|\.dz-ph i|\.uso::after|\.pt-mbo/.test(r.selectorText)) malos.push(r.selectorText); } }; ir(rs); }
     igual(malos, [], 'reglas con pesos que la letra no tiene');
     const html = await (await W.fetch('index.html', { cache: 'no-store' })).text();
     ok(/@font-face\{font-family:"Mesa Grotesk"/.test(html) && /body>p\{font:13px/.test(html), 'la pantalla de carga sin Mesa Grotesk');

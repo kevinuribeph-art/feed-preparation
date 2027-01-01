@@ -97,7 +97,7 @@ cuentas, lo de los clientes y Finanzas, y sobran los pasos 6, 10 y 11 y, del 7, 
 |---|---|---|---|
 | 1 | Proyecto nuevo en Fráncfort, plan Pro (lo piden los vídeos de 500 MB), esperar a que arranque y, en «Storage», subir a 500 MB el tope por archivo del proyecto: con menos de 200 MB, `mesa real` no entra (D-1032) | Kevin, en el panel | 10 min |
 | 2 | Claves nuevas (`sb_publishable_…`, `sb_secret_…`) y un token de gestión solo para ese proyecto, al final de `.env` | Kevin | 10 min |
-| 3 | `esquema real`, `entrada real`, `mesa real --si` y `funciones real` | Claude | 10 min |
+| 3 | `esquema real`, `entrada real`, `mesa real --si` y `funciones real`. Con el timbre (D-1053): si `actividad real` enseña un `timbre_fallo` que dice «sin tiempo real», `mesa real --si` otra vez cuando Supabase lo haya puesto; mientras, la Mesa funciona igual | Claude | 10 min |
 | 4 | `zernio real --si`, `avisos real --si`, `avisos-tarea real si --si` y `avisos-zernio real si --si` | Claude | 10 min |
 | 5 | `guardia real --si`, `guardia-tarea real si --si`, `caducidades real poner --si` (las fechas, de `.claude/guardia.json`), `videos real --si` y `videos-tarea real si --si` | Claude | 15 min |
 | 6 | La cuenta de Kevin: `dueno`, el código de su app (uno nuevo) y `codigo real si --si` | Kevin y Claude | 15 min |
@@ -189,7 +189,7 @@ Cuándo: el proyecto de Supabase ya no está, o sus propias copias no sirven (pa
 copia la hace cada día una máquina de Fly (D-1015 a D-1017), en otra carpeta de la caja y con otra contraseña, `COPIA_NUBE_CLAVE`, que
 vive en `.env`. **Lleva** la base entera: la Mesa, la web de los clientes, Finanzas y Personal, y las cuentas con su contraseña y su
 código. **No lleva** las fotos ni los vídeos, las funciones, los secretos, los ajustes de entrada, las sesiones abiertas ni las tareas
-programadas: eso lo ponen las órdenes de siempre.
+programadas, ni los permisos del timbre (D-1053): eso lo ponen las órdenes de siempre.
 
 Nunca devuelve nada a un proyecto con algo dentro, ni al real ni al de pruebas: solo a uno nuevo y vacío. Ensayado el 01/01/2027 con la base
 de pruebas: la vuelta tardó un minuto y salió igual.

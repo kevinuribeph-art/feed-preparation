@@ -851,6 +851,9 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1036 · 01/01/2027 · `mesa_archivos_ver`: si un original sigue en la nube y si está en la copia, comprobado; para soltarlo de un aparato harán falta las dos cosas
 - D-1042 · 01/01/2027 · Una sola puerta en el servidor (esquema `mesa` 15): toda función `mesa_*` que se llama con una sesión empieza por `mesa.puerta` y ninguna decide por su cuenta quién es Kevin, salvo `mesa_yo`; no abre nada nuevo
 - D-1043 · 01/01/2027 · Quién hizo cada cambio: `usuario` en cada registro y en su historial, sacado de la sesión; vacío en lo de antes; la Mesa aún no lo usa
+- D-1052 · 01/01/2027 · El timbre (esquema `mesa` 16): cuando una escritura avanza el orden, la base manda al canal privado `mesa` `{orden}` y nada más, nunca una tabla publicada; si falla, la escritura sigue y se apunta una vez al día
+- D-1053 · 01/01/2027 · El timbre lo oye solo Kevin, con su código (tres políticas en `realtime.messages`, dos restrictivas), y nadie lo toca desde fuera; los demás canales no cambian
+- D-1054 · 01/01/2027 · `tests/oyente.mjs`: entra, oye y vuelve a entrar si se corta; al volver se baja desde donde se quedó; solo lo usan las pruebas, la Mesa aún no escucha
 
 ## Sustituidas
 

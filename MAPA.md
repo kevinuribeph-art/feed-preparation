@@ -80,6 +80,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   Los originales y de quién es cada archivo (D-1032 a D-1036, esquema 14): el almacén `originales`, `mesa.archivos` con `mesa.archivos_clientes` y `mesa.espejo`;
   `mesa_archivos_apuntar` y `mesa_archivos_ver`, Kevin con su sesión y sin turno. La Mesa todavía no los usa; el espejo lo escribirá solo la orden de la copia.
   La puerta (D-1042, esquema 15): las 22 funciones que se llaman con una sesión empiezan por `mesa.puerta`; las 7 de las tareas, no. Quién escribió cada registro, en `usuario` (D-1043), también en el historial y en `mesa_bajar`.
+  El timbre (D-1052 a D-1054, esquema 16): `mesa_escribir` acaba en `mesa.timbre(orden)` si el orden avanzó; quién lo oye, en las políticas `mesa_timbre_oir`, `mesa_timbre_solo_dueno` y `mesa_timbre_cerrado` de `realtime.messages`. Un fallo suyo, `timbre_fallo` en la actividad. El que oye, `tests/oyente.mjs`.
 - `tools/zernio.mjs`: script Node 18+ sin dependencias para la API de Zernio. Solo en local, nunca en el navegador. Su `resumen`
   (solo lectura) da las cifras de cada publicación y los seguidores de la cuenta (D-430), que «Cómo fue» enseña en vez de «Publicaciones».
 - `tools/web.mjs`: script Node 18+ sin dependencias para el servidor del portal (esquema, entrada, altas) y el de la Mesa (`mesa`,

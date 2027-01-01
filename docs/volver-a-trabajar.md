@@ -48,7 +48,8 @@ En total, unos 45 minutos.
 7. **En los demás navegadores y en el iPhone**, ábrelos después. Uno que iba atrasado solo se pone al día. Si aun así aparece
    algo en su «Quedó sin subir», es de antes: «Descartar», salvo que sepas que es más nuevo.
 8. **Las fotos y los vídeos:** en el Mac, la comprobación de las fotos de la nube (`MESA.nube.comprobar()`, la que da «Comprobar»
-   en verde) dice si falta alguna arriba, y `MESA.nube.subirTodo()` la sube otra vez. Un vídeo que falte, desde el SSD o Edits.
+   en verde) dice si falta alguna arriba, y `MESA.nube.subirTodo()` la sube otra vez. Los originales van aparte: `comprobar().originales` dice
+   cuántos no están enteros arriba, y `MESA.nube.mudarOriginales()` sube solo esos (D-1072). Un vídeo que falte, desde el SSD o Edits.
 9. **La web de los clientes:** «Web del cliente» → «Enviar todo» en cada cliente, porque su web volvió a lo de la copia.
 10. **Comprobar:** `node tools/web.mjs actividad real 1` (solo lee) y una publicación de prueba con la cuenta de ensayo
    (`observador`, D-659).

@@ -2305,7 +2305,7 @@ const PARTES = ctxP.MesaPartes || {};
 const fotoN = (n, k = 1, tipo = 'image/jpeg') => { const b = Buffer.alloc(n); for (let i = 0; i < n; i++) b[i] = (i * 31 + k * 7 + (i >> 8)) & 255; return new Blob([b], { type: tipo }); };
 const shaB = async b => sha(Buffer.from(await b.arrayBuffer()));
 function nubeDeArchivos() {
-  const S = { objetos: new Map(), subidas: new Map(), filas: new Map(), red: true, tope: 200 * 1048576, caducan: false, ocupada: 0, http: [], rpc: [], rechaza: '', corta: null, n: 0 };
+  const S = { objetos: new Map(), subidas: new Map(), filas: new Map(), red: true, tope: 200 * 1048576, caducan: false, ocupada: 0, http: [], rpc: [], ver: [], noVe: '', rechaza: '', corta: null, n: 0 };
   const res = (status, o = {}) => new Response(o.cuerpo === undefined ? null : JSON.stringify(o.cuerpo), { status, headers: o.h || {} });
   S.fetch = async (url, op) => {
     const h = op.headers, m = op.method; S.http.push(m + ' ' + (h['Upload-Offset'] || '')); if (!url.startsWith('https://nube.prueba/')) S.fuera = url;
@@ -2330,7 +2330,12 @@ function nubeDeArchivos() {
     }
     return res(405);
   };
-  S.servidor = { rpc: async (fn, { archivos }) => {
+  S.servidor = { rpc: async (fn, { archivos, huellas }) => {
+    if (fn === 'mesa_archivos_ver') {   // como el de verdad: mil como mucho, y los noes con un 200
+      S.ver.push(huellas.length); if (!S.red) throw Object.assign(new Error('sin conexión'), { status: 0 });
+      if (S.noVe) return { ok: false, error: { codigo: S.noVe } }; if (huellas.length > 1000) return { ok: false, error: { codigo: 'tope' } };
+      return { ok: true, archivos: huellas.filter(h => S.filas.has(h)).map(h => { const x = S.filas.get(h), o = S.objetos.get(x.almacen + '/' + x.ruta); return { sha256: h, tam: x.tam, almacen: x.almacen, ruta: x.ruta, arriba: !!o && o.length === x.tam }; }) };
+    }
     S.rpc.push(archivos.map(x => x.almacen + '/' + x.ruta).join()); if (!S.red) throw Object.assign(new Error('sin conexión'), { status: 0 });
     if (S.rechaza) return { ok: false, error: { codigo: S.rechaza } };
     const out = archivos.map(x => { const o = S.objetos.get(x.almacen + '/' + x.ruta); if (!o) return { sha256: x.sha256, ok: false, codigo: 'no_esta' }; if (o.length !== x.tam) return { sha256: x.sha256, ok: false, codigo: 'peso', arriba: o.length }; S.filas.set(x.sha256, { ...x }); return { sha256: x.sha256, ok: true }; });
@@ -2340,15 +2345,19 @@ function nubeDeArchivos() {
 }
 // Un Mac de mentira: sus fotos, su cola (sobrevive a recargar) y lo que se dice. f: { blob, g (sube como copia), clientes, subido }
 function macDeFotos(S, R, { trozo = 1000 } = {}) {
-  const M = { fotos: new Map(), cola: new Map(), dicho: [], turno: true, libre: true, malaCola: false, cambios: 0, O: null };
+  const M = { fotos: new Map(), cola: new Map(), dicho: [], turno: true, libre: true, malaCola: false, cambios: 0, O: null, mu: null, acabo: [], anota: true };
   M.entra = (k, f) => { M.fotos.set(k, f); M.cola.set(k, { t: R.t + M.cola.size / 1000, ...(f.g ? { g: 1 } : {}) }); if (M.O) M.O.entra(); };
   const A = { originales: async () => [...M.cola].map(([k, v]) => ({ ...v, a: 'files', k })),
     ponerOriginal: async (e, p) => { const v = M.cola.get(e.k); if (!v || v.t !== e.t) return; const n = { ...v, ...p }; for (const q of Object.keys(n)) if (n[q] == null) delete n[q]; M.cola.set(e.k, n); },
-    quitarOriginal: async e => { const v = M.cola.get(e.k); if (v && v.t === e.t) M.cola.delete(e.k); } };
+    quitarOriginal: async (e, c) => { const v = M.cola.get(e.k); if (!v || v.t !== e.t) return null; M.cola.delete(e.k); if (!v.m || !c || !M.mu) return null; M.mu = { ...M.mu, [c]: M.mu[c] + 1, ...(c === 'subidos' ? { peso: M.mu.peso + v.p } : {}) }; return { ...M.mu }; },
+    mudanza: async () => (M.mu ? { ...M.mu } : null), ponerMudanza: async p => { M.mu = { ...M.mu, ...p }; return { ...M.mu }; },
+    encolarOriginales: async (l, c) => { M.mu = { ...c }; for (const { k, t, g, p } of l) { const v = M.cola.get(k) || { t, ...(g ? { g: 1 } : {}) }; delete v.dicho; M.cola.set(k, { ...v, m: 1, p }); } return { ...M.mu }; } };
   M.abrir = () => {
     const P = PARTES.crear({ almacen: 'originales', token: async () => 'llave', proyecto: () => ({ url: 'https://nube.prueba', publica: 'pub' }), red: (u, o) => S.fetch(u, o), trozo: () => trozo });
-    M.O = N.originales({ almacen: A, servidor: S.servidor, partes: () => P, reloj: { ahora: () => R.t }, puede: () => M.turno, libre: () => M.libre, cambia: () => { M.cambios++; }, dice: (e, c) => M.dicho.push(e.k + ' ' + c),
-      original: async ({ k }) => { const f = M.fotos.get(k); if (!f || !f.blob) return null; const h = await shaB(f.blob), ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[f.blob.type]; if (!f.g && !f.subido) return { espera: true };
+    M.O = N.originales({ almacen: A, servidor: S.servidor, partes: () => P, reloj: { ahora: () => R.t }, puede: () => M.turno, libre: () => M.libre, cambia: () => { M.cambios++; }, dice: (e, c) => M.dicho.push(e.k + ' ' + c), acaba: m => M.acabo.push(m),
+      censo: async () => [...M.fotos].map(([k, f]) => (f.clase ? { k, clase: f.clase } : { k, clase: 'original', g: f.g ? 1 : 0, p: f.tam || f.blob.size, sha: f.sabe || null })), huella: async k => { const f = M.fotos.get(k), h = await shaB(f.blob); if (M.anota) f.sabe = h; return h; },
+      original: async ({ k }) => { const f = M.fotos.get(k); if (!f || !f.blob) return null; const h = await shaB(f.blob), ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[f.blob.type]; if (M.anota) f.sabe = h; if (!f.g && !f.subido && !f.sinConstar) return { espera: true };
+        if (f.sinConstar) return { blob: f.blob, sha256: h, tam: f.blob.size, tipo: f.blob.type, clientes: [], almacen: 'mesa', ruta: 'files/' + h + '.jpg', si_no: { almacen: 'originales', ruta: h + '.jpg' } };
         return { blob: f.blob, sha256: h, tam: f.tam || f.blob.size, tipo: f.blob.type, almacen: f.g ? 'originales' : 'mesa', ruta: f.g ? (ext ? h + '.' + ext : null) : f.subido, clientes: f.clientes || [] }; } });
     return M.O;
   };
@@ -2458,6 +2467,77 @@ await grupo('JT352 60 fotos con cortes al azar: llegan todas y ninguna se queda 
   S.corta = () => az() < 0.12; S.trasPatch = () => az() < 0.06; for (let i = 0; i < 60; i++) { const b = fotoN(1200 + Math.floor(az() * 4000), 200 + i), h = await shaB(b); hs.push(h); if (i % 10 === 3) S.objetos.set(`originales/${h}.jpg`, Buffer.from(await b.arrayBuffer())); M.entra('f' + i, { blob: b, g: true, clientes: ['c' + (i % 3)] }); }
   for (let v = 0; v < 40 && M.cola.size; v++) { await M.vivir(60); M.turno = az() > 0.3; await M.vivir(5); M.turno = true; if (az() < 0.3) M.abrir(); }
   ok(M.cola.size === 0 && hs.every(h => S.filas.has(h) && sha(S.objetos.get(`originales/${h}.jpg`)) === h) && !M.dicho.length, 'JT352.1 las 60, con sus bytes, apuntadas', [M.cola.size, S.filas.size, M.dicho]);
+});
+
+// ── la mudanza de las que ya estaban (varios-aparatos, lote 9: D-1072 a D-1076), por la misma cola ──
+const suma = m => m.subidos + m.estaban + m.tal + m.otras + m.fallan + m.quedan;
+await grupo('JT363 la mudanza: 1.500 fotos con cortes, recargas, pausas y cambios de turno al azar; las cuentas cuadran y no queda ninguna colgada', async () => {
+  let s = 90210; const az = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648, S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), f0 = S.fetch, hs = new Map(); let apuntadas = 0, mala = '';
+  for (let i = 0; i < 1500; i++) {
+    const g = i % 3 > 0, b = fotoN(1200 + Math.floor(az() * 3000), 1000 + i), h = await shaB(b), k = 'f' + i, f = { blob: b, g, clientes: ['c' + (i % 6)], sabe: i % 4 ? h : null }, by = Buffer.from(await b.arrayBuffer()); hs.set(k, h);
+    if (!g) { f.subido = `files/${h}.jpg`; S.objetos.set('mesa/' + f.subido, by); }
+    else if (i % 10 === 1) { S.objetos.set(`originales/${h}.jpg`, by); if (i % 20 === 1) { S.filas.set(h, { sha256: h, tam: b.size, almacen: 'originales', ruta: h + '.jpg' }); if (f.sabe) apuntadas++; } }
+    if (i === 500) mala = h; M.fotos.set(k, f);
+  }
+  for (const [clase, n] of [['reducida', 40], ['copia', 25], ['apartada', 3], ['porBajar', 7], ['otro', 60]]) for (let i = 0; i < n; i++) M.fotos.set(clase + i, { clase });
+  S.fetch = async (u, o) => { const m = o.method === 'POST' && Buffer.from(o.headers['Upload-Metadata'].split('objectName ')[1].split(',')[0], 'base64').toString(); if (m && m.startsWith(mala)) { S.http.push('POST '); return new Response('{}', { status: 500 }); } return f0(u, o); };
+  const r = await M.O.mudar(); ok(r.ok && r.total === 1500 && r.encoladas === 1500 - apuntadas && M.cola.size === r.encoladas, 'JT363.1 encola las que no constan arriba y salta las que sí', [r.total, r.encoladas, apuntadas]);
+  ok(JSON.stringify(r.sin) === JSON.stringify({ reducidas: 40, copias: 25, apartadas: 3, porBajar: 7 }), 'JT363.2 las que no tienen aquí su original, contadas aparte', r.sin);
+  let fuera = 0, cambia = 0, peor = 0, lleva = 0; const muere = () => az() < 0.01;
+  S.corta = () => az() < 0.03; S.trasPatch = () => { if (muere()) M.turno = false; return az() < 0.02; };
+  for (let v = 0; v < 6000 && !(M.mu && M.mu.fin); v++) {
+    await M.vivir(1); const e = M.O.mudanza(); if (e && suma(e) !== 1500) peor++; if (e && e.hechos < lleva - 2) peor++; lleva = e ? Math.max(lleva, e.hechos) : lleva;
+    if (v % 7 === 3) M.turno = true; if (v < 1500 && v % 40 === 20) M.abrir(); if (v < 1500 && v % 60 === 30) await M.O.parar(); if (v % 60 === 35) await M.O.seguir();
+    if (v < 400 && v % 50 === 10 && fuera < 5) { const k = [...M.cola.keys()].filter(x => x !== 'f500' && M.fotos.has(x) && M.cola.get(x).m).pop(); if (k) { M.fotos.delete(k); hs.delete(k); fuera++; } }
+    if (v < 400 && v % 50 === 15 && cambia < 5) { const k = [...M.cola.keys()].filter(x => x !== 'f500' && M.fotos.has(x) && M.cola.get(x).m).pop(); if (k) { const b = fotoN(2000, 9000 + cambia++); hs.set(k, await shaB(b)); M.entra(k, { blob: b, g: true }); } }
+  }
+  const m = M.O.mudanza(), c = m.cuenta || {}; ok(!!m.fin && M.acabo.length === 1, 'JT363.3 acaba, y lo dice una vez', [m.fin, M.acabo.length, M.cola.size]);
+  ok(!peor && suma(m) === 1500 && m.fallan === 1 && m.quedan === 0 && m.otras === fuera + cambia, 'JT363.4 las cuentas cuadran en todo momento y al final', [peor, m.subidos, m.estaban, m.tal, m.otras, m.fallan, m.quedan, fuera, cambia]);
+  ok(m.tal >= 490 && m.estaban >= 95 && m.subidos >= 880, 'JT363.5 subieron, ya estaban y las que subieron tal cual, cada una en su cuenta', [m.subidos, m.estaban, m.tal]);
+  await M.vivir(30); let mal = 0; for (const [k, h] of hs) { if (k === 'f500') continue; const f = S.filas.get(h), o = f && S.objetos.get(f.almacen + '/' + f.ruta); if (!o || sha(o) !== h) mal++; } ok(!mal, 'JT363.6 cada original de aquí está arriba con sus bytes y apuntado', mal);
+  ok(M.cola.size === 1 && M.cola.has('f500') && !M.dicho.length, 'JT363.7 solo queda la que falla siempre, y sin un aviso por cada una', [[...M.cola.keys()], M.dicho]);
+  ok(c.faltan === 1 && !c.verde && JSON.stringify(c.porque) === '{"llega":1}' && c.aqui === c.originales + c.mesa + c.faltan && c.fotos === c.aqui + 75 + c.otros, 'JT363.8 la comprobación del final: cada foto en una sola cuenta', c);
+  ok(Math.max(...S.ver) <= 1000 && S.ver.reduce((a, b) => a + b, 0) >= 2400, 'JT363.9 pregunta de mil en mil como mucho', S.ver);
+  const n0 = S.http.length; M.abrir(); await M.vivir(5); S.fetch = f0; S.corta = null; S.trasPatch = null; const r2 = await M.O.mudar(); await M.vivir(20); const m2 = M.O.mudanza();
+  ok(r2.encoladas === 1 && m2.fin && m2.subidos === 1 && m2.fallan === 0 && m2.cuenta.verde && suma(m2) === m2.total, 'JT363.10 pedirla otra vez solo sube lo que falta', [r2.encoladas, m2.subidos, m2.cuenta, S.http.length - n0]);
+});
+
+await grupo('JT364 la mudanza va por detrás: la foto nueva pasa delante, y se para y sigue donde iba', async () => {
+  const R = relojFalso(), monta = async n => { const S = nubeDeArchivos(), M = macDeFotos(S, R), hs = []; for (let i = 0; i < n; i++) { const b = fotoN(5000, 400 + i); hs.push(await shaB(b)); M.fotos.set('v' + i, { blob: b, g: true }); } return [S, M, hs]; };
+  { const [S, M] = await monta(30); await M.vivir(20); M.abrir(); await M.vivir(20); ok(!S.http.length && !S.rpc.length && M.O.mudanza() === null && M.O.faltan() === 0, 'JT364.1 sin pedirla, nada la empieza, tampoco tras recargar', S.http.length); }
+  { const [S, M] = await monta(12), b = fotoN(3000, 777), h = await shaB(b); await M.O.mudar(); R.t += 5000; let n = 0; S.trasPatch = () => { if (++n === 8) M.entra('nueva', { blob: b, g: true }); return false; }; await M.vivir(2);
+    const orden = S.rpc.map(x => x.split('/')[1].slice(0, 64)), i = orden.indexOf(h); ok(i > 0 && i < 8, 'JT364.2 la que entra a mitad sube la siguiente, no la última', i); await M.vivir(10); ok(M.O.mudanza().fin && M.O.mudanza().total === 12 && M.O.mudanza().subidos === 12, 'JT364.3 y no cuenta en la mudanza', M.O.mudanza()); }
+  { const [S, M, hs] = await monta(6); await M.O.mudar(); let n = 0; S.trasPatch = () => { if (++n === 7) M.O.parar(); return false; }; await M.vivir(5); const a = S.http.length, e = M.O.mudanza(); ok(e.parada && e.hechos === 1 && e.quedan === 5 && M.O.faltan() === 0, 'JT364.4 «Parar» la deja a mitad de una', e);
+    await M.vivir(20); M.abrir(); await M.vivir(20); ok(S.http.length === a && M.O.mudanza().parada, 'JT364.5 parada, no sube nada, ni tras recargar', S.http.length - a);
+    const b = fotoN(2500, 778), h = await shaB(b); M.entra('nueva', { blob: b, g: true }); await M.vivir(3); ok(S.filas.has(h) && M.O.mudanza().hechos === 1, 'JT364.6 una nueva sube aunque la mudanza esté parada');
+    S.http.length = 0; await M.O.seguir(); await M.vivir(10); ok(S.http[0] === 'HEAD ' && M.O.mudanza().fin && hs.every(x => S.filas.has(x)) && M.O.mudanza().subidos === 6, 'JT364.7 «Seguir»: por donde iba, y acaba', [S.http[0], M.O.mudanza()]); }
+  { const [S, M] = await monta(6); await M.O.mudar(); let n = 0; S.trasPatch = () => { if (++n === 7) { M.turno = false; } return false; }; await M.vivir(5); const a = S.http.length; await M.vivir(40); ok(S.http.length === a && !M.O.mudanza().fin && M.O.faltan() === 5, 'JT364.8 la Mesa pasa a otro: se para y se sabe cuántos faltan', [S.http.length - a, M.O.faltan()]); ok((await M.O.mudar()).error && (await M.O.mudar()).error, 'JT364.9 y desde la que mira no se empieza'); M.turno = true; await M.vivir(10); ok(M.O.mudanza().fin && M.O.mudanza().subidos === 6, 'JT364.10 al volver, sigue sola', M.O.mudanza()); }
+  { const [S, M] = await monta(4); await Promise.all([M.O.mudar(), M.O.mudar()]); await M.vivir(10); const f = M.O.mudanza().fin, r = await M.O.mudar(); ok(f && r.encoladas === 0 && r.estaban === 4 && S.http.filter(x => /^POST/.test(x)).length === 4, 'JT364.11 pedida dos veces a la vez, una sola', r); }
+});
+
+await grupo('JT365 la comprobación no da por bueno lo que no ha visto', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), hs = []; for (let i = 0; i < 5; i++) { const b = fotoN(2000, 600 + i); hs.push(await shaB(b)); M.fotos.set('v' + i, { blob: b, g: true }); }
+  let c = await M.O.comprobar(); ok(!c.verde && c.faltan === 5 && c.porque.no_consta === 5 && !M.cola.size, 'JT365.1 sin nada arriba faltan todas, y no encola ninguna', c);
+  await M.O.mudar(); S.noVe = 'permiso'; await M.vivir(30); ok(!M.mu.fin && !M.acabo.length && M.cola.size === 0, 'JT365.2 con un «no» del servidor en un 200 no se da por acabada', M.mu);
+  const e = await M.O.comprobar().catch(x => x); ok(e instanceof Error && e.message === 'permiso', 'JT365.3 y la comprobación lo dice, no da un verde', e); S.noVe = ''; S.red = false; await M.vivir(20); ok(!M.mu.fin, 'JT365.4 ni sin red'); S.red = true; M.O.ya(); await M.vivir(70); ok(M.mu.fin && M.mu.cuenta.verde && M.acabo.length === 1, 'JT365.5 con red, acaba', M.mu);
+  S.objetos.set(`originales/${hs[0]}.jpg`, Buffer.alloc(1999)); S.objetos.delete(`originales/${hs[1]}.jpg`); c = await M.O.comprobar(); ok(!c.verde && c.faltan === 2 && c.porque.peso === 2 && c.originales === 3, 'JT365.6 uno con otro peso y uno que ya no está: se ven', c);
+  const r = await M.O.mudar(); ok(r.encoladas === 2, 'JT365.7 y pedirla otra vez los encola', r);
+});
+
+await grupo('JT366 ninguna se queda esperando para siempre', async () => {
+  const R = relojFalso();
+  { const S = nubeDeArchivos(), M = macDeFotos(S, R), b = fotoN(2000, 700), h = await shaB(b), b2 = fotoN(2000, 701), h2 = await shaB(b2); M.fotos.set('a', { blob: b, sinConstar: true }); M.fotos.set('b', { blob: b2, sinConstar: true }); S.objetos.set(`mesa/files/${h2}.jpg`, Buffer.from(await b2.arrayBuffer()));
+    await M.O.mudar(); await M.vivir(5); const m = M.O.mudanza(); ok(m.fin && m.subidos === 1 && m.tal === 1 && S.filas.get(h).almacen === 'originales' && S.filas.get(h2).almacen === 'mesa', 'JT366.1 una pequeña que aquí no consta: si está arriba se apunta, y si no, sube entera', m); }
+  for (const [q, n] of [['con otras que llegan', 3], ['sola', 0]]) { const S = nubeDeArchivos(), M = macDeFotos(S, R), f0 = S.fetch, b = fotoN(3000, 710), h = await shaB(b); M.fotos.set('mala', { blob: b, g: true }); for (let i = 0; i < n; i++) M.fotos.set('b' + i, { blob: fotoN(1500, 711 + i), g: true });
+    S.fetch = async (u, o) => { const s = S.subidas.get(u); if (s && s.ruta.includes(h) && o.method === 'PATCH') { S.http.push('PATCH '); return new Response('{}', { status: 423 }); } return f0(u, o); };
+    await M.O.mudar(); await M.vivir(4000); const m = M.O.mudanza(); ok(m.fin && m.fallan === 1 && m.subidos === n && S.http.length < 90 && !M.dicho.length, `JT366.2 una ocupada sin fin (${q}): se cuenta como que no pudo y la mudanza acaba`, [m, S.http.length]); }
+  { const S = nubeDeArchivos(), M = macDeFotos(S, R); let n = 0; for (let i = 0; i < 6; i++) M.fotos.set('b' + i, { blob: fotoN(1500, 720 + i), g: true }); await M.O.mudar(); const r0 = S.servidor.rpc; S.servidor.rpc = async () => { n++; throw Object.assign(new Error('x'), { status: 503 }); }; await M.vivir(900); ok(!M.mu.fin && M.O.mudanza().fallan === 0 && n < 40, 'JT366.3 el servidor caído un cuarto de hora: ni acaba ni da ninguna por perdida', [M.O.mudanza(), n]); S.servidor.rpc = r0; await M.vivir(400); ok(M.mu.fin && M.O.mudanza().subidos === 6, 'JT366.4 y al volver, acaban todas', M.O.mudanza()); }
+});
+
+await grupo('JT367 cuánto queda: solo cuando se ha medido, por bytes', async () => {
+  const R = relojFalso(), S = nubeDeArchivos(), M = macDeFotos(S, R); for (let i = 0; i < 40; i++) M.fotos.set('v' + i, { blob: fotoN(5000, 800 + i), g: true }); for (let i = 0; i < 20; i++) { const b = fotoN(900, 850 + i), h = await shaB(b); S.objetos.set(`mesa/files/${h}.jpg`, Buffer.from(await b.arrayBuffer())); M.fotos.set('p' + i, { blob: b, subido: `files/${h}.jpg` }); }
+  await M.O.mudar(); ok(M.O.mudanza().segundos === null && M.O.mudanza().falta === 200000, 'JT367.1 sin medir, no se dice', M.O.mudanza()); const vistos = []; let n = 0; S.trasPatch = () => { R.t += 4000; n++; vistos.push([n, M.O.mudanza()]); return false; }; await M.vivir(3);
+  const a = vistos.find(x => x[0] === 3)[1], b = vistos.find(x => x[0] === 51)[1]; ok(a.segundos === null, 'JT367.2 con tres trozos, tampoco', a.segundos); ok(Math.abs(b.segundos - 600) <= 40 && b.hechos === 30 && b.quedan === 30 && b.falta === 150000, 'JT367.3 a 1.000 bytes cada 4 s, con 150.000 por subir quedan 10 min; las que solo se apuntan no cuentan', [b.segundos, b.hechos, b.falta]); ok(M.O.mudanza().fin && M.O.mudanza().peso === 200000, 'JT367.4 y al acabar, lo que pesaron', M.O.mudanza().peso);
 });
 
 await grupo('JT349b una que falla siempre no para a las demás, ni gasta red sin fin, ni se calla', async () => {

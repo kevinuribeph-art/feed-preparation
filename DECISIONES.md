@@ -858,8 +858,13 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1063 · 01/01/2027 · La cola de los originales, en el almacén `nube` (`['o', almacén, clave]`): cada foto que entra deja su entrada en la misma transacción; si la cola falla, la foto se guarda igual. Una escritura nueva de una foto que entra, con `idbEntra`
 - D-1064 · 01/01/2027 · El original de cada foto que entra sube también entero, por partes y por detrás, a `originales`; la foto y su registro no lo esperan, y solo cuenta como subido con el «ok» de `mesa_archivos_apuntar`; el Mac conserva el suyo
 - D-1065 · 01/01/2027 · Los originales los sube solo la ventana que tiene la Mesa, nunca el iPhone; al perderla se cortan y siguen al volver; ceder la Mesa no los espera
-- D-1066 · 01/01/2027 · Solo los originales de las fotos que entran desde la 5.55; la mudanza de las de antes (`mudarOriginales`), escrita y apagada
+- D-1066 · 01/01/2027 · Solos, suben únicamente los originales de las fotos que entran desde la 5.55: nada recorre lo que ya había sin que se pida → D-1072
 - D-1067 · 01/01/2027 · La línea de estado dice «Subiendo N originales», detrás de las fotos y de los cambios; el que no puede subir se dice una sola vez y el panel «Nube» dice por qué
+- D-1072 · 01/01/2027 · La mudanza de los originales de antes, `MESA.nube.mudarOriginales()`: por la misma cola y detrás de las fotos nuevas; nada la empieza solo, y empezada sigue hasta acabar o «Parar», también tras recargar o al volver la Mesa
+- D-1073 · 01/01/2027 · Sus cuentas, en la cabecera `mudanza` del almacén `nube`: cada una sube en la transacción que quita su entrada, y siempre suman el total
+- D-1074 · 01/01/2027 · Ninguna de la mudanza espera para siempre: seis veces con otras llegando, o doce sola, y se cuenta como que no pudo; una sin nada por subir que aquí no consta se busca arriba y, si no está, va entera
+- D-1075 · 01/01/2027 · La línea dice «Originales: 812 de 1.468 · quedan unas 2 h»; «Parar» y «Seguir», en el panel «Nube»; al acabar, un solo aviso y su resumen 30 días en el panel
+- D-1076 · 01/01/2027 · `MESA.nube.comprobar()` da también `originales`: cada original de aquí, apuntado arriba y con su peso, con su propio «verde»; un «no» del servidor es un error, nunca un verde
 
 ## Sustituidas
 

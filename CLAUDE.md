@@ -64,7 +64,8 @@ Aquí, el mapa y las reglas.
 - **Los originales (D-1032 a D-1036, esquema 14):** el almacén `originales` y, en `mesa`, de quién es cada archivo y qué hay en la copia. `mesa.espejo` lo escribe solo la orden de la
   copia: ninguna función que se pueda llamar por la API lo toca (AO19). El contrato, en `contrato.md`.
 - **Subir el original (D-1062 a D-1067):** cada foto que entra deja su entrada `['o', …]` en `nube`, en la misma transacción (`idbEntra`, nunca `idbPut`, si escribes una foto que entra), y su original sube por
-  partes y por detrás. Nada lo espera, y solo cuenta con el «ok» de `mesa_archivos_apuntar`. Las fotos de antes no se tocan: `mudarOriginales`, apagada.
+  partes y por detrás. Nada lo espera, y solo cuenta con el «ok» de `mesa_archivos_apuntar`. Las de antes, solo con `MESA.nube.mudarOriginales()`
+  (D-1072 a D-1076): la misma cola con `m`, detrás de las nuevas; sus cuentas, en `mudanza` (almacén `nube`), y la comprobación, en `comprobar().originales`.
 - **La puerta (D-1042, D-1043, esquema 15):** toda función `mesa_*` que se llama con una sesión empieza por `mesa.puerta`, lo primero, y ninguna mira por su cuenta quién es Kevin (PU1, PU2), salvo
   `mesa_yo` (`esquema.sql`); las de las tareas, con su llave, no pasan por ella. Cada registro dice en `usuario` qué cuenta lo escribió.
 - **El timbre (D-1052 a D-1054, esquema 16):** cuando una escritura avanza el orden, `mesa.timbre` manda `{orden}` al canal privado `mesa` del tiempo real; si falla, la escritura sigue. Solo lo oye Kevin

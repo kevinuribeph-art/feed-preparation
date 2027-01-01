@@ -80,7 +80,9 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   Los originales y de quién es cada archivo (D-1032 a D-1036, esquema 14): el almacén `originales`, `mesa.archivos` con `mesa.archivos_clientes` y `mesa.espejo`;
   `mesa_archivos_apuntar` y `mesa_archivos_ver`, Kevin con su sesión y sin turno. La Mesa sube ahí el original de cada foto que entra (D-1064) y lo apunta; el espejo lo escribirá solo la orden de la copia.
   En la Mesa: la cola, en `nube` con la clave `['o', almacén, clave]` → `{t, g?, sha?, donde?, dicho?}` (`g`: va entera; sin ella solo se apunta), escrita por `txEntra`/`idbEntra` (`mesa.js`) en la transacción de la foto; `NUBE.original` dice si una lo es y `NUBE.alEntrar` despierta la cola.
-  `M.nube.originales()` → `{faltan, subiendo, quedan}`; en la batería, `_originales`, `_ticOriginales` y `_mudanza`.
+  `M.nube.originales()` → `{faltan, subiendo, quedan}`; en la batería, `_originales`, `_ticOriginales` y `_tiempo`.
+  La mudanza de los de antes (D-1072 a D-1076): `M.nube.mudarOriginales()`, `mudanza()` (sus cuentas), `pararOriginales()`, `seguirOriginales()` y `comprobarOriginales()`;
+  en el núcleo, `mudar`, `parar`, `seguir`, `comprobar` y `mudanza` de `NubeNucleo.originales`; en `nubeAlmacen`, `mudanza`, `ponerMudanza`, `encolarOriginales` y `fotosDe`.
   La puerta (D-1042, esquema 15): las 22 funciones que se llaman con una sesión empiezan por `mesa.puerta`; las 7 de las tareas, no. Quién escribió cada registro, en `usuario` (D-1043), también en el historial y en `mesa_bajar`.
   El timbre (D-1052 a D-1054, esquema 16): `mesa_escribir` acaba en `mesa.timbre(orden)` si el orden avanzó; quién lo oye, en las políticas `mesa_timbre_oir`, `mesa_timbre_solo_dueno` y `mesa_timbre_cerrado` de `realtime.messages`. Un fallo suyo, `timbre_fallo` en la actividad. El que oye, `tests/oyente.mjs`.
 - `tools/zernio.mjs`: script Node 18+ sin dependencias para la API de Zernio. Solo en local, nunca en el navegador. Su `resumen`

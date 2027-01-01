@@ -121,7 +121,7 @@
   // la nube de mentira: el servidor de vaSrv, más `mesa_archivos_apuntar`, el almacén de las copias y el que recibe por partes. `puerta`: un trozo espera
   const voNube = () => {
     const sv = vaSrv(), rpc0 = sv.rpc, S = { mesa: new Map(), orig: new Map(), filas: new Map(), sub: new Map(), http: [], puerta: null, red: true, n: 0 }, de = 'https://prueba.supabase.co';
-    sv.rpc = async (fn, a) => { if (fn !== 'mesa_archivos_apuntar') return rpc0(fn, a); if (!S.red) throw Object.assign(new Error('sin conexión'), { status: 0 });
+    sv.rpc = async (fn, a) => { if (fn === 'mesa_archivos_ver') { if (!S.red) throw Object.assign(new Error('sin conexión'), { status: 0 }); return { ok: true, archivos: a.huellas.filter(h => S.filas.has(h)).map(h => { const x = S.filas.get(h); return { ...x, arriba: (x.almacen === 'mesa' ? S.mesa : S.orig).get(x.ruta) === x.tam }; }) }; } if (fn !== 'mesa_archivos_apuntar') return rpc0(fn, a); if (!S.red) throw Object.assign(new Error('sin conexión'), { status: 0 });
       const l = a.archivos.map(x => { const t = (x.almacen === 'mesa' ? S.mesa : S.orig).get(x.ruta); if (t == null) return { sha256: x.sha256, ok: false, codigo: 'no_esta' }; if (t !== x.tam) return { sha256: x.sha256, ok: false, codigo: 'peso' }; S.filas.set(x.sha256, JSON.parse(json(x))); return { sha256: x.sha256, ok: true }; }); return { ok: true, archivos: l }; };
     const red = async (url, op) => {
       S.http.push(op.method); if (!S.red) throw new TypeError('Failed to fetch'); const h = op.headers, R = (st, hs) => new W.Response(null, { status: st, headers: hs || {} });
@@ -207,15 +207,14 @@
       ok(S.http.filter(x => x === 'PATCH').length === Math.ceil(fo.size / 20000), 'por partes: ' + S.http.join());
     });
   });
-  prueba('JT356', 'Solo lo que entra desde ahora (D-1066): con 30 fotos de antes y una nueva sube un original, también tras abrir otra vez; la mudanza está escrita y apagada', async () => {
+  prueba('JT356', 'Solo lo que entra desde ahora (D-1066): con 30 fotos de antes y una nueva sube un original, también tras abrir otra vez; a la mudanza de las demás no la llama nadie (D-1072)', async () => {
     await tablero([pub(1)]); const nv = voNube(), B = await voGrande('vo-v.jpg'), viejas = []; for (let i = 0; i < 30; i++) { const b = new W.Blob([B, 'n' + i], { type: 'image/jpeg' }), id = 'vo-vieja' + i; viejas.push(id); await M._in.diario.sinDiario('files', 'readwrite', s => s.put({ name: id + '.jpg', size: b.size, type: 'image/jpeg', w: 2800, h: 1900, blob: b, thumb: b, de: CLIENTE }, id)); }
     try {
       await voMesa(nv, async n => {
         const [id] = await M.addFiles([await voGrande('vo-n.jpg')]); await voSube(n); await hasta(async () => { await voTic(); return !(await voCola()).length; }, 8000, 'la nueva');
         M.nube._con(nv.sv, nv.al); await M.nube._nucleo().abrir(); await voTic(5); igual([nv.S.orig.size, nv.S.filas.size, await voCola()], [1, 1, []], 'subió algo de antes'); ok(id, 'la nueva');
-        igual(await M.nube.mudarOriginales(), { error: 'apagada' }, 'la mudanza, encendida'); igual(await voCola(), [], 'apagada, encola');
-        const t = await (await W.fetch('nube.js?vo=' + Date.now())).text(); igual([(t.match(/mudarOriginales/g) || []).length, (t.match(/let MUDANZA = false;/g) || []).length], [2, 1], 'algo llama a la mudanza'); for (const m of ['mesa.js', 'arranque.js', 'portada.js', 'personal.js', 'copia.js', 'finanzas.js']) ok(!/mudarOriginales/.test(await (await W.fetch(m + '?vo=' + Date.now())).text()), m + ' la llama');
-        M.nube._mudanza(true); const r = await M.nube.mudarOriginales(); igual([r.encoladas, (await voCola()).filter(x => viejas.includes(x[0])).length], [31, 30], 'encendida, las encola'); igual((await M.nube.mudarOriginales()).encoladas, 0, 'dos veces, las encola dos veces'); M.nube._mudanza(false);
+        igual(M.nube.mudanza(), null, 'hay una mudanza sin pedirla'); const de = f => W.fetch(f + '?vo=' + Date.now()).then(x => x.text());
+        igual([((await de('nube.js')).match(/mudarOriginales/g) || []).length, ((await de('nube.js')).match(/OR\.mudar\(/g) || []).length], [3, 1], 'algo llama a la mudanza'); for (const m of ['mesa.js', 'arranque.js', 'portada.js', 'personal.js', 'copia.js', 'finanzas.js', 'solomira.js']) ok(!/mudarOriginales/.test(await de(m)), m + ' la llama');
       });
     } finally { await M._in.diario.sinDiario('files', 'readwrite', s => viejas.forEach(k => s.delete(k))); }
   });
@@ -283,5 +282,73 @@
     });
   });
   // ---- /varios-aparatos · lote 8 ----
+
+  // ---- varios-aparatos · lote 9 ---- la mudanza de los originales que ya estaban (D-1072 a D-1076), con la base de datos de verdad. Las cuentas, a fondo, en tests/nube-simulada.mjs
+  // n fotos grandes de antes, dos pequeñas que subieron tal cual y una de cada clase sin su original; fn recibe {grandes, peso}. Al acabar, fuera
+  const mvViejas = async (nv, n, fn) => {
+    const B = await voGrande('mv.jpg'), P = await foto('mv-p.jpg'), ks = [], pon = (k, v) => { ks.push(k); return M._in.diario.sinDiario('files', 'readwrite', s => s.put({ name: k + '.jpg', type: 'image/jpeg', de: CLIENTE, ...v }, k)); }, ref = { nube: 1, sha256: 'a'.repeat(64), ruta: 'files/' + 'a'.repeat(64) + '.jpg', tam: 9, tipo: 'image/jpeg' };
+    const grandes = []; let peso = 0;
+    for (let i = 0; i < n; i++) { const b = new W.Blob([B, 'mv' + i], { type: 'image/jpeg' }); await pon('mv-g' + i, { size: b.size, w: 2800, h: 1900, blob: b, thumb: b }); grandes.push('mv-g' + i); peso += b.size; }
+    for (let i = 0; i < 2; i++) { const b = new W.Blob([P, 'mvp' + i], { type: 'image/jpeg' }); await pon('mv-p' + i, { size: b.size, w: 800, h: 1000, blob: b, thumb: b }); nv.S.mesa.set(`files/${await M._in.NUBE.huellaDe(b)}.jpg`, b.size); }
+    await pon('mv-red', { w: 1000, h: 1000, blob: P, thumb: P, reduced: true }); await pon('mv-cop', { w: 4000, h: 3000, blob: P, thumb: P, copia: { w: 2560, h: 1920, ref } }); await pon('mv-dis', { w: 3000, h: 3000, blob: B, thumb: B, design: { v: 1 } });
+    try { await fn({ grandes, peso, ks }); } finally { await M._in.diario.sinDiario('files', 'readwrite', s => ks.forEach(k => s.delete(k))); }
+  };
+  const mvCab = () => M._in.nubeAlmacen.mudanza(), mvDlg = () => q('.detail[data-dlg="nube"] .card'), mvBot = () => mvDlg().querySelector('[data-nube^="originales-"]'), mvAvisos = () => qa('.toasts .toast').map(x => x.textContent).filter(x => /original/i.test(x));
+  const mvAcaba = () => hasta(async () => { await voTic(); return ((await mvCab()) || {}).fin; }, 20000, 'que acabe la mudanza');
+  prueba('JT368', 'La mudanza (D-1072 a D-1075): pedida, sube lo que ya había por detrás; la línea dice cuántos van, «Parar» y «Seguir» están en el panel, y al acabar lo cuenta una vez, sin tocar ni una foto de aquí', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await mvViejas(nv, 5, async ({ grandes, peso, ks }) => voMesa(nv, async n => {
+      voFase('guardado'); igual(voChip(), 'En la nube', 'antes'); const antes = json((await M._in.nubeAlmacen.fotosDe((k, v) => (ks.includes(k) ? { b: v.blob && v.blob.size, t: v.thumb && v.thumb.size, c: v.copia || 0 } : null))));
+      qa('.toasts .toast').forEach(x => x.remove()); let pasan = 0; S.puerta = { then: (si, no) => (++pasan <= Math.ceil(peso / 5 / 20000) + 1 ? Promise.resolve() : new Promise(() => {})).then(si, no) };
+      const r = await M.nube.mudarOriginales(); igual([r.total, r.encoladas, r.sin], [7, 7, { reducidas: 1, copias: 1, apartadas: 0, porBajar: 0 }], 'lo que encola'); M.nube._ticOriginales();
+      await hasta(() => M.nube.mudanza().hechos === 3 && (M.nube.originales().subiendo || {}).enviado > 0, 15000, 'las dos pequeñas, una grande y otra a medias'); voFase('guardado'); igual([voChip(), q('.appbar .nubest').dataset.k], ['Originales: 3 de 7', 'sube'], 'la línea');
+      voFase('guardado', { cola: 2 }); igual(voChip(), '2 cambios por subir', 'sus cambios, delante'); voFase('guardado');
+      const nb = qa('.appbar button').length; await M.nube._panel(); ok(/^Las fotos que ya tenías suben también enteras: faltan 4 originales( \([\d,]+ MB\))?\. Van por detrás de tu trabajo y, si cierras la Mesa, siguen al volver\. Parar$/.test(mvDlg().querySelector('[data-mudanza]').textContent), 'el panel: ' + mvDlg().querySelector('[data-mudanza]').textContent); ok(!/Cada foto que entra/.test(mvDlg().textContent), 'lo dice dos veces'); igual(qa('.appbar button').length, nb, 'un botón nuevo en la cabecera');
+      mvBot().click(); await hasta(() => mvBot() && mvBot().textContent === 'Seguir', 6000, '«Parar»'); await M.nube._originales().quieta(); igual([voChip(), q('.appbar .nubest').dataset.k, !!(await mvCab()).parada], ['Originales en pausa: 3 de 7', 'pausa', true], 'parada'); ok(/faltan 4 originales.* Están en pausa\. Seguir$/.test(mvDlg().querySelector('[data-mudanza]').textContent), 'el panel, parada'); igual(D.activeElement, mvBot(), 'pierde el foco');
+      S.puerta = null; const h0 = S.http.length; await voTic(4); igual([S.http.length, S.orig.size], [h0, 1], 'parada, sube'); mvBot().click(); await hasta(() => mvBot() && mvBot().textContent === 'Parar', 6000, '«Seguir»'); await voTic(); igual(S.http[h0], 'HEAD', 'no sigue por donde iba');
+      await mvAcaba(); voFase('guardado'); igual([voChip(), S.orig.size, S.filas.size, await voCola()], ['En la nube', 5, 7, []], 'al acabar'); const m = M.nube.mudanza(); igual([m.subidos, m.tal, m.estaban, m.otras, m.fallan, m.peso, m.cuenta.verde, m.cuenta.aqui], [5, 2, 0, 0, 0, peso, true, 7], 'las cuentas');
+      igual(mvAvisos(), ['Tus originales están en la nube: 5 subieron ahora y 2 ya estaban.'], 'el aviso'); await hasta(() => /^Tus originales están en la nube: 5 subieron ahora y 2 ya estaban\. De 2 fotos no hay original en este Mac: 1 entró ya reducida, 1 es solo la copia de trabajo\.$/.test((mvDlg().querySelector('[data-mudanza]') || {}).textContent || ''), 6000, 'el panel abierto, al acabar'); ok(!mvBot(), 'un botón al acabar'); M._in.closeDetail();
+      igual(json((await M._in.nubeAlmacen.fotosDe((k, v) => (ks.includes(k) ? { b: v.blob && v.blob.size, t: v.thumb && v.thumb.size, c: v.copia || 0 } : null)))), antes, 'tocó una foto de aquí'); igual(await M._in.diario.contar(), 0, 'dejó algo en el diario'); ok(grandes.length === 5, '');
+    }));
+  });
+  prueba('JT369', 'La mudanza sobrevive a recargar y a una época nueva, no viaja en «Exportar», y la foto que entra pasa delante (D-1072, D-1073)', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await mvViejas(nv, 4, async () => voMesa(nv, async n => {
+      let p = 0; S.puerta = { then: (si, no) => (++p <= 2 ? Promise.resolve() : Promise.reject(new TypeError('Failed to fetch'))).then(si, no) }; await M.nube.mudarOriginales(); await voTic(2); const c0 = await mvCab(); igual([c0.total, c0.tal, c0.subidos, c0.fin, (await voCola()).length], [6, 2, 0, 0, 4], 'a medias');
+      await M._in.nubeAlmacen.olvidar(); igual(await mvCab(), c0, 'una época nueva la cambia'); M.nube._originales().cortar(); await M.nube._originales().quieta(); M.nube._con(nv.sv, nv.al); await M.nube._nucleo().abrir(); M._in.NUBE.alDia = true; M.nube._ticOriginales(); await M.nube._originales().quieta(); igual([M.nube.mudanza().hechos, M.nube.mudanza().quedan], [2, 4], 'tras recargar');
+      const [id] = await M.addFiles([await voGrande('mv-nueva.jpg')]); await voSube(n); S.puerta = null; M.nube._originales().ya(); const sha = await M._in.NUBE.huellaDe((await M._in.idbGet('files', id)).blob); let prim = ''; const set = S.orig.set.bind(S.orig); S.orig.set = (k, v) => { prim = prim || k; return set(k, v); }; await mvAcaba(); igual(prim, sha + '.jpg', 'la nueva no pasa delante'); const m = M.nube.mudanza(); igual([m.total, m.subidos, m.tal, m.otras, S.orig.size], [6, 4, 2, 0, 5], 'las cuentas, con una nueva por medio');
+      const t = await (await W.fetch('mesa.js?vo=' + Date.now())).text(); ok(/const ALMACENES = \[|ALMACENES = \[/.test(t) && !/ALMACENES = \[[^\]]*'nube'/.test(t), '«nube» viaja en «Exportar»');
+    }));
+  });
+  prueba('JT370', 'La mudanza y quien mira (D-555, D-1075): desde una ventana que solo mira no se empieza, ni se para, ni se sigue; con la Mesa en otro aparato dice cuántos faltan, y al volver sigue', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await mvViejas(nv, 3, async () => voMesa(nv, async () => {
+      let p = 0; S.puerta = { then: (si, no) => (++p <= 1 ? Promise.resolve() : new Promise(() => {})).then(si, no) }; await M.nube.mudarOriginales(); M.nube._ticOriginales(); await hasta(() => (M.nube.originales().subiendo || {}).enviado === 20000, 8000, 'a mitad');
+      await M.nube._panel(); ok(mvBot(), 'sin «Parar»'); const parar = mvBot(); await vvOtra(); M.nube._ticOriginales(); await M.nube._originales().quieta(); ok(M._in.mira, 'no mira'); S.puerta = null; const h0 = S.http.length;
+      const no = { error: 'esta ventana solo mira: lo hace la ventana con el turno' }; igual([await M.nube.mudarOriginales(), await M.nube.pararOriginales(), (await M.nube.comprobarOriginales()).error], [no, no, no.error], 'desde la que mira'); D.body.appendChild(parar); parar.click(); parar.remove(); await voTic(3); igual([S.http.length, (await mvCab()).parada], [h0, 0], 'la que mira la para o la sigue');
+      voFase('pausada', { tiene: { dispositivo: 'mac-safari-0123456789abcdef' } }); igual(voChip(), 'Faltan 3 originales', 'la línea, con la Mesa en otro'); await M.nube._panel(); ok(/faltan 3 originales.* Siguen cuando la Mesa vuelva a este Mac\.$/.test(mvDlg().querySelector('[data-mudanza]').textContent) && !mvBot(), 'el panel, con la Mesa en otro: ' + mvDlg().textContent); M._in.closeDetail();
+      const so = await (await W.fetch('solomira.js?vo=' + Date.now())).text(); ok(/cambiar: '[^']*originales-parar originales-seguir'/.test(so), 'solomira.js no los tiene en «cambiar»'); await vvUsar(); voFase('guardado'); await mvAcaba(); igual([M.nube.mudanza().subidos, S.orig.size], [3, 3], 'al volver no sigue');
+    }));
+  });
+  prueba('JT371', 'La comprobación (D-1076): `MESA.nube.comprobar()` dice también si cada original de aquí está entero arriba; uno que falta o pesa otra cosa se ve, y el que no pudo sale al acabar, todos en un solo aviso', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await mvViejas(nv, 4, async ({ grandes }) => voMesa(nv, async () => {
+      let c = await M.nube.comprobar(); igual([c.originales.verde, c.originales.aqui, c.originales.faltan, c.originales.porque, await voCola()], [false, 6, 6, { no_consta: 6 }, []], 'sin subir nada'); ok('registros' in c, 'pierde lo de antes');
+      const sh = []; for (const k of grandes) sh.push(await M._in.NUBE.huellaDe((await M._in.idbGet('files', k)).blob)); S.orig.set(sh[0] + '.jpg', 7); S.orig.set(sh[1] + '.jpg', 8); qa('.toasts .toast').forEach(x => x.remove()); await M.nube.mudarOriginales(); await mvAcaba();
+      igual(mvAvisos(), ['Tus originales están en la nube: 2 subieron ahora y 2 ya estaban. 2 originales se quedan solo en este Mac: mira «Nube».'], 'un solo aviso'); let m = M.nube.mudanza(); igual([m.subidos, m.tal, m.fallan, m.otras, m.cuenta.porque], [2, 2, 2, 0, { peso: 2 }], 'las cuentas'); voFase('guardado'); igual(voChip(), 'En la nube', 'la línea');
+      await M.nube._panel(); ok(/2 originales se quedan solo en este Mac: en la nube hay otro con su nombre y otro peso\./.test(mvDlg().textContent), 'el panel no dice por qué'); M._in.closeDetail(); S.orig.delete(sh[2] + '.jpg'); c = (await M.nube.comprobar()).originales; igual([c.verde, c.faltan, c.porque, c.aqui === c.originales + c.mesa + c.faltan], [false, 3, { peso: 3 }, true], 'uno que ya no está');
+      S.orig.delete(sh[0] + '.jpg'); S.orig.delete(sh[1] + '.jpg'); igual((await M.nube.mudarOriginales()).encoladas, 3, 'pedida otra vez'); await mvAcaba(); m = M.nube.mudanza(); igual([m.subidos, m.fallan, m.cuenta.verde, S.orig.size], [3, 0, true, 4], 'y acaban arriba');
+    }));
+  });
+  prueba('JT372', 'La línea de la mudanza cabe y se entiende (D-1075): los miles con su punto, el tiempo en redondo y solo si se ha medido; en una ventana estrecha, sin el tiempo; sin red y con la mudanza, lo dice', async () => {
+    const T = M.nube._tiempo; igual([null, 20, 60, 400, 1700, 3200, 3600, 5400, 7300, 12600, 25000].map(T), ['', 'queda menos de 1 min', 'queda 1 min', 'quedan unos 7 min', 'quedan unos 30 min', 'quedan unos 55 min', 'queda 1 h', 'queda 1 h y media', 'quedan unas 2 h', 'quedan unas 4 h', 'quedan unas 7 h'], 'el tiempo');
+    await tablero([pub(1)]); const nv = voNube();
+    await mvViejas(nv, 2, async () => voMesa(nv, async () => {
+      await M.nube.mudarOriginales(); const O = M.nube._originales(), m0 = O.mudanza, an = M._in.anchura.util; let util = 1440; O.mudanza = () => ({ ...m0(), total: 1468, hechos: 812, quedan: 656, falta: 13.24e9, segundos: 7300 });
+      try { M._in.anchura.util = () => util; voFase('guardado'); igual(voChip(), 'Originales: 812 de 1.468 · quedan unas 2 h', 'ancha'); const t = q('.appbar .nubest .nubest-t'); ok(t.scrollWidth <= t.clientWidth + 1, `se corta: ${t.scrollWidth} en ${t.clientWidth}`); util = 1100; voFase('subiendo'); igual(voChip(), 'Originales: 812 de 1.468', 'estrecha');
+        voFase('sin_conexion'); ok(/ · 4 originales en cola$/.test(voChip()), 'sin red: ' + voChip()); await M.nube._panel(); ok(/faltan 656 originales \(13,2 GB\)\. Siguen solos cuando vuelva la conexión\./.test(mvDlg().textContent), 'el panel sin red: ' + mvDlg().textContent); M._in.closeDetail(); } finally { O.mudanza = m0; M._in.anchura.util = an; }
+    }));
+  });
+  // ---- /varios-aparatos · lote 9 ----
 
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

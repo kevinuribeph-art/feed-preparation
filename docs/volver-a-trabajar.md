@@ -95,7 +95,7 @@ cuentas, lo de los clientes y Finanzas, y sobran los pasos 6, 10 y 11 y, del 7, 
 
 | # | Paso | Quién | Tiempo |
 |---|---|---|---|
-| 1 | Proyecto nuevo en Fráncfort, plan Pro (lo piden los vídeos de 500 MB), y esperar a que arranque | Kevin, en el panel | 10 min |
+| 1 | Proyecto nuevo en Fráncfort, plan Pro (lo piden los vídeos de 500 MB), esperar a que arranque y, en «Storage», subir a 500 MB el tope por archivo del proyecto: con menos de 200 MB, `mesa real` no entra (D-1032) | Kevin, en el panel | 10 min |
 | 2 | Claves nuevas (`sb_publishable_…`, `sb_secret_…`) y un token de gestión solo para ese proyecto, al final de `.env` | Kevin | 10 min |
 | 3 | `esquema real`, `entrada real`, `mesa real --si` y `funciones real` | Claude | 10 min |
 | 4 | `zernio real --si`, `avisos real --si`, `avisos-tarea real si --si` y `avisos-zernio real si --si` | Claude | 10 min |

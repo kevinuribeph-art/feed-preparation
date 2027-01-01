@@ -6,6 +6,7 @@
 //         apunta en la actividad (`cliente_borrado`, también a medias); en pruebas, como antes.
 //   JL10  `mesa-version`: en el real, sin --si no pide nada; nunca más alta que la Mesa publicada (la más baja de sus dos páginas) ni,
 //         si no se puede leer, a ciegas; en pruebas, nunca más alta que la de este repo.
+//   AO30  `mesa`: el tope de `originales` (D-1032) corta solo en el real y antes de aplicar nada; en pruebas se aplica y se dice.
 //   JL12  `quitar` en el real, sin --si no pide nada; `entrada` pone los 90 días sin entrar (D-708) y dice si un plan gratis no los deja.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
@@ -37,6 +38,9 @@ const STUB = `
     if (/\\/database\\/query$/.test(url)) {
       const q = String(e.cuerpo && e.cuerpo.query);
       e.q = q.slice(0, 300);
+      if (q.includes("to_regclass('mesa.ajustes') is not null as hay")) return J([{ hay: true }]);
+      if (q.includes("(to_jsonb(a) ->> 'esquema')::integer, 0) as v")) return J([{ v: 13 }]);
+      if (q.includes('v_archivo constant integer')) { e.aplica = true; e.cuerpo = 'mesa.sql'; return J([]); }   // entero no: no cabe en lo que lee quien lanza la orden
       if (q.includes('from public.clientes where id')) return J(R.nombre ? [{ nombre: R.nombre }] : []);
       if (q.includes("to_regprocedure('mesa.apuntar")) return J([{ hay: true }]);
       if (q.includes('mesa.apuntar(')) return R.falla === 'apuntar' ? J({ message: 'fallo inventado' }, 500) : J([{}]);
@@ -44,6 +48,8 @@ const STUB = `
       if (q.includes('update mesa.ajustes set version_minima')) return J([{ antes: '5.08', ahora: (q.match(/version_minima = '([0-9.]+)'/) || [])[1] }]);
       return J([]);
     }
+    if (/\\/postgrest$/.test(url)) return J({ db_schema: 'public, storage' });
+    if (/\\/config\\/storage$/.test(url)) return J({ fileSizeLimit: R.global });
     if (/\\/config\\/auth$/.test(url)) {
       if (e.metodo === 'PATCH') return e.cuerpo && 'sessions_inactivity_timeout' in e.cuerpo && R.plan === 'gratis'
         ? J({ message: 'This feature requires a paid plan', error: { code: 'entitlement_required' } }, 402) : J({});
@@ -147,6 +153,21 @@ try {
   ok(o.codigo === 0 && ina(o).join() === '2160' && /"inactividad": "90 días sin entrar piden el código otra vez"/.test(o.out), 'JL12.4 comprobado después en su configuración', o.out);
   o = orden(['entrada', 'real'], { ina: null });
   ok(o.codigo === 0 && /"inactividad": "SIN PONER/.test(o.out), 'JL12.5 si contesta bien pero no la guarda, lo dice', o.out);
+
+  console.log('AO30 · mesa: el tope de `originales` (D-1032)');
+  const aplica = x => (x.reg || []).filter(e => e.aplica).length, MB = 1048576;
+  o = orden(['mesa', 'real'], { global: 500 * MB });
+  ok(o.codigo !== 0 && /solo con --si/.test(o.out) && (o.reg || []).length === 0, 'AO30.1 en el real sin --si se niega sin pedir nada', o.out);
+  o = orden(['mesa', 'real', '--si'], { global: 200 * MB });
+  ok(o.codigo === 0 && aplica(o) === 1 && /"originales": "200 MB"/.test(o.out) && /"archivo_maximo": "25 MB"/.test(o.out), 'AO30.2 en el real, si caben los 200 MB justos, se aplica', o.out);
+  o = orden(['mesa', 'real', '--si'], { global: 200 * MB - 1 });
+  ok(o.codigo !== 0 && aplica(o) === 0 && /originales pide 200 MB/.test(o.out), 'AO30.3 en el real, si no caben, no se aplica nada y lo dice', o.out);
+  o = orden(['mesa', 'pruebas'], { global: 50 * MB });
+  ok(o.codigo === 0 && aplica(o) === 1 && /"originales": "200 MB \(aquí el proyecto solo deja 50 MB por archivo/.test(o.out), 'AO30.4 en pruebas (50 MB) se aplica igual y lo dice', o.out);
+  for (const cual of [['mesa', 'real', '--si'], ['mesa', 'pruebas']]) {
+    o = orden(cual, { global: 20 * MB });
+    ok(o.codigo !== 0 && aplica(o) === 0 && /el almacén mesa pide 25 MB/.test(o.out), `AO30.5 el de «mesa» sigue cortando en los dos (${cual[1]})`, o.out);
+  }
   ok(todas.every(r => Array.isArray(r.reg) && !fuera(r).length), 'JL12.6 ninguna orden pidió nada fuera de lo inventado');
 } finally { rmSync(dir, { recursive: true, force: true }); }
 

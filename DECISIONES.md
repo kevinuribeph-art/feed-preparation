@@ -844,6 +844,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1025 · 01/01/2027 · `MESA.nube.sombra()` da solo cuentas: nunca un dato, un id ni el texto de un fallo; un campo fuera de su lista sale «·»
 - D-1026 · 01/01/2027 · Una marca de hora que solo se mueve no dice nada: se cuenta aparte y no irá sola
 - D-1027 · 01/01/2027 · La sombra está limpia con 7 días de uso, 500 registros comprobados (de los que cambian por campos) y ni un desajuste ni un error: sin eso, la Mesa no manda cambios
+- D-1032 · 01/01/2027 · El almacén `originales` (esquema `mesa` 14): las fotos enteras, una por huella, hasta 200 MB, privado y solo de Kevin; nadie cambia ni borra desde la Mesa; `web.mjs mesa` no lo aplica en el real si no cabe
+- D-1033 · 01/01/2027 · De quién es cada archivo: `mesa.archivos`, una fila por huella del original que está entero en la nube, y aparte sus clientes, que pueden ser varios o ninguno
+- D-1034 · 01/01/2027 · Apuntar un archivo no se fía de la Mesa: el servidor mira que está y que pesa lo mismo; sus clientes se suman y nunca se quitan
+- D-1035 · 01/01/2027 · El espejo de la copia (`mesa.espejo`) lo escribe solo la orden de la copia; ninguna función que se pueda llamar por la API lo toca
+- D-1036 · 01/01/2027 · `mesa_archivos_ver`: si un original sigue en la nube y si está en la copia, comprobado; para soltarlo de un aparato harán falta las dos cosas
 
 ## Sustituidas
 

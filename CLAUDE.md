@@ -61,6 +61,8 @@ Aquí, el mapa y las reglas.
   cuentas, avisos, guardia, vídeos; lo del real sin vuelta atrás pide `--si`, D-707, D-708), `tools/zernio.mjs` (la API de Zernio,
   por la v2 con la v1 de reserva, D-717 a D-719) y `tools/correo.mjs`. Las copias: `tools/huellas.mjs`, `tools/copia-fuera.mjs`
   (la base, con `copia-base.mjs`; su máquina de Fly, `copia-maquina.mjs` y `fly-copia/`, D-1012 a D-1018) y `docs/volver-a-trabajar.md` (D-484, D-705).
+- **Los originales (D-1032 a D-1036, esquema 14):** el almacén `originales` y, en `mesa`, de quién es cada archivo y qué hay en la copia. `mesa.espejo` lo escribe solo la orden de la
+  copia: ninguna función que se pueda llamar por la API lo toca (AO19). La Mesa aún no sube ahí; el contrato, en `contrato.md`.
 - **El buzón (D-846 a D-848):** lo que se cambia en Finanzas lo aplica la Mesa que tiene el turno, con las operaciones del iPhone. Un campo nuevo que Finanzas pueda pedir entra en la lista
   `BUZON` de `mesa.js`, y su petición dice en `desde` la primera versión de la Mesa que lo entiende; nada de eso es un paso de ⌘Z ni abre una pregunta.
 - **Finanzas y Personal comparte los dos proyectos de Supabase** (otro repo, `finanzas-personal`; D-730): son suyos los esquemas `nucleo`, `finanzas` y

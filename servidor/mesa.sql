@@ -13,9 +13,11 @@
 -- llamar). Lleva su versión (`v_archivo`, abajo): súbela en cada cambio; un archivo más viejo que el aplicado no se aplica.
 --
 -- Reglas (plan: «Lo que guarda el servidor», «Reglas para construirlo»; lecciones 88, 89, 94, 118, 120, 121, 136):
---   · Solo Kevin (`public.duenos`). Cada función `mesa_*` empieza comprobando `dueno_cuenta()` (si no, «ajeno») y después
---     `es_dueno()`, que con el interruptor encendido pide además el código de su app (si no, el rechazo `verificacion`, D-262) y
---     su sesión abierta en `auth.sessions` (si no, el rechazo `sesion`: cerró todas, D-298). El esquema `mesa` no se expone en
+--   · Solo Kevin (`public.duenos`). Cada función `mesa_*` que se llama con una sesión entra por `mesa.puerta` (D-1042), lo primero
+--     de todo: comprueba `dueno_cuenta()` (si no, «ajeno») y después `es_dueno()`, que con el interruptor encendido pide además el
+--     código de su app (si no, el rechazo `verificacion`, D-262) y su sesión abierta en `auth.sessions` (si no, el rechazo `sesion`:
+--     cerró todas, D-298). Ninguna decide por su cuenta (PU1, PU2). Las de las tareas no pasan por ella: no llevan sesión, las llama
+--     una función del servidor con su llave. El esquema `mesa` no se expone en
 --     la API (no está en los esquemas de PostgREST) y nadie más que su dueño lo usa; las funciones son la única puerta.
 --   · La hora la pone el servidor (`now()`), nunca el aparato; las respuestas dan la hora del servidor y las edades en
 --     segundos, para que el cliente no use su reloj.
@@ -43,7 +45,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 14;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012). 14: el almacén `originales`, de quién es cada archivo y el espejo de la copia («varios aparatos», lote 5, D-1032)
+  v_archivo constant integer := 15;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012). 14: el almacén `originales`, de quién es cada archivo y el espejo de la copia («varios aparatos», lote 5, D-1032). 15: quién hizo cada cambio y una sola puerta («varios aparatos», lote 6, D-1042, D-1043)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -115,6 +117,9 @@ create unique index if not exists registros_orden on mesa.registros (orden);
 -- El turno con que se escribió (null en lo escrito antes de esta columna): con el dispositivo, dice si un choque es el propio
 -- lote de quien lo manda, cuya respuesta se perdió.
 alter table mesa.registros add column if not exists turno bigint;
+-- Quién hizo el cambio (D-1043): la cuenta que lo mandó, sacada de su sesión y nunca de lo que diga el aparato. Null en lo escrito antes
+-- de esta columna. Sin `references`: quitar una cuenta no puede tocar lo que escribió.
+alter table mesa.registros add column if not exists usuario uuid;
 
 -- Versiones anteriores, 30 días. Nunca una lápida (no hay nada que recuperar).
 create table if not exists mesa.historial (
@@ -132,6 +137,7 @@ create table if not exists mesa.historial (
 create index if not exists historial_clave on mesa.historial (almacen, clave, guardada desc);
 create index if not exists historial_guardada on mesa.historial (guardada);
 alter table mesa.historial add column if not exists turno bigint;
+alter table mesa.historial add column if not exists usuario uuid;   -- quién escribió esa versión (D-1043)
 
 -- Registro de actividad: solo se añaden filas. Nunca valores de registros, tokens, claves ni IP (una IP sería un dato personal
 -- de los clientes). El detalle es corto (2 KB como mucho): almacén, clave (un id), cuántos, el código del rechazo, la app…
@@ -309,6 +315,17 @@ begin
   return mesa.rechazar(p_fn, p_disp, mesa.rechazo('verificacion', 401, 'falta el código de tu app: escríbelo para seguir'));
 end $$;
 
+-- La puerta (D-1042): la única entrada de las funciones que se llaman con una sesión. Null si pasa; si no, el rechazo, ya apuntado.
+-- `p_disp`, el aparato que dice ser, o null si esa función no lo pide. Hoy pasa solo Kevin; quién más entre, y a qué, se decide aquí.
+-- `is not true`: si una de las dos no supiera contestar, no se pasa.
+create or replace function mesa.puerta(p_fn text, p_disp text) returns jsonb
+  language plpgsql volatile set search_path = '' as $$
+begin
+  if public.dueno_cuenta() is not true then return mesa.ajeno(p_fn, p_disp); end if;
+  if public.es_dueno() is not true then return mesa.sin_codigo(p_fn, p_disp); end if;
+  return null;
+end $$;
+
 -- El dispositivo y la versión de la app: forma y mínima. Null si valen; si no, el rechazo (sin apuntar: lo hace quien llama).
 create or replace function mesa.validar(d text, a text) returns jsonb
   language plpgsql stable set search_path = '' as $$
@@ -358,7 +375,7 @@ create or replace function mesa.turno_json(t mesa.turno, yo text) returns jsonb
 $$;
 
 revoke all on function mesa.version_num(text), mesa.app_ok(text), mesa.epoca(), mesa.rechazo(text, integer, text, jsonb),
-  mesa.apuntar(text, text, jsonb), mesa.rechazar(text, text, jsonb, jsonb), mesa.ajeno(text, text), mesa.sin_codigo(text, text), mesa.validar(text, text),
+  mesa.apuntar(text, text, jsonb), mesa.rechazar(text, text, jsonb, jsonb), mesa.ajeno(text, text), mesa.sin_codigo(text, text), mesa.puerta(text, text), mesa.validar(text, text),
   mesa.hace(timestamptz), mesa.turno_json(mesa.turno, text), mesa.actividad_fija() from public, anon, authenticated, service_role;
 
 -- ───────────────────────── El turno, en dos fases ─────────────────────────
@@ -377,8 +394,8 @@ declare
   v_err jsonb;
   t mesa.turno;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_turno_pedir', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_turno_pedir', v_yo); end if;
+  v_err := mesa.puerta('mesa_turno_pedir', v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, mesa_turno_pedir.app);
   if v_err is not null then
     return mesa.rechazar('mesa_turno_pedir', v_yo, v_err, jsonb_strip_nulls(jsonb_build_object('app', mesa.app_ok(mesa_turno_pedir.app))));
@@ -400,9 +417,10 @@ create or replace function public.mesa_turno_no_pedir(dispositivo text) returns 
 declare
   v_yo text := mesa_turno_no_pedir.dispositivo;
   t mesa.turno;
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_turno_no_pedir', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_turno_no_pedir', v_yo); end if;
+  v_err := mesa.puerta('mesa_turno_no_pedir', v_yo);
+  if v_err is not null then return v_err; end if;
   if v_yo is null or v_yo !~ '^[A-Za-z0-9_-]{8,64}$' then
     return mesa.rechazar('mesa_turno_no_pedir', v_yo, mesa.rechazo('forma', 400, 'dispositivo no válido: de 8 a 64 letras, cifras, - o _'));
   end if;
@@ -420,9 +438,10 @@ create or replace function public.mesa_turno_ver(dispositivo text) returns jsonb
 declare
   v_yo text := mesa_turno_ver.dispositivo;
   t mesa.turno;
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_turno_ver', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_turno_ver', v_yo); end if;
+  v_err := mesa.puerta('mesa_turno_ver', v_yo);
+  if v_err is not null then return v_err; end if;
   if v_yo is null or v_yo !~ '^[A-Za-z0-9_-]{8,64}$' then
     return mesa.rechazar('mesa_turno_ver', v_yo, mesa.rechazo('forma', 400, 'dispositivo no válido: de 8 a 64 letras, cifras, - o _'));
   end if;
@@ -447,8 +466,8 @@ declare
   v_err jsonb;
   t mesa.turno;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_turno_latido', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_turno_latido', v_yo); end if;
+  v_err := mesa.puerta('mesa_turno_latido', v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, mesa_turno_latido.app);
   if v_err is null and (v_turno is null or v_cola is null or v_cola < 0) then v_err := mesa.rechazo('forma', 400, 'turno y cola: dos números'); end if;
   if v_err is not null then return mesa.rechazar('mesa_turno_latido', v_yo, v_err, v_det); end if;
@@ -487,8 +506,8 @@ declare
   t mesa.turno;
   t0 mesa.turno;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_turno_reclamar', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_turno_reclamar', v_yo); end if;
+  v_err := mesa.puerta('mesa_turno_reclamar', v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, mesa_turno_reclamar.app);
   if v_err is null and v_visto is null then v_err := mesa.rechazo('forma', 400, 'visto: el número de turno que se vio'); end if;
   if v_err is not null then return mesa.rechazar('mesa_turno_reclamar', v_yo, v_err, v_det); end if;
@@ -538,9 +557,10 @@ declare
   v_yo text := mesa_turno_soltar.dispositivo;
   v_turno bigint := mesa_turno_soltar.turno;
   t mesa.turno;
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_turno_soltar', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_turno_soltar', v_yo); end if;
+  v_err := mesa.puerta('mesa_turno_soltar', v_yo);
+  if v_err is not null then return v_err; end if;
   if v_yo is null or v_yo !~ '^[A-Za-z0-9_-]{8,64}$' or v_turno is null then
     return mesa.rechazar('mesa_turno_soltar', v_yo, mesa.rechazo('forma', 400, 'dispositivo y turno'));
   end if;
@@ -610,8 +630,8 @@ declare
   v_por_alm jsonb := '{}'::jsonb;
   v_muestra jsonb[] := '{}';
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.puerta(v_fn, v_yo);
+  if v_err is not null then return v_err; end if;
   v_det := jsonb_strip_nulls(jsonb_build_object('app', mesa.app_ok(v_app), 'turno', v_turno, 'reescanear', v_resc,
                               'cambios', case when jsonb_typeof(v_cambios) = 'array' then jsonb_array_length(v_cambios) end));
   v_err := mesa.validar(v_yo, v_app);
@@ -679,8 +699,8 @@ begin
         v_res := v_res || jsonb_build_object('almacen', v_alm, 'clave', v_cla, 'estado', 'igual', 'version', 0);
       else
         v_ord := v_ord + 1;
-        insert into mesa.registros (almacen, clave, valor, version, orden, app, dispositivo, hora, borrado, turno)
-        values (v_alm, v_cla, v_val, 1, v_ord, v_app, v_yo, now(), null, v_turno);
+        insert into mesa.registros (almacen, clave, valor, version, orden, app, dispositivo, hora, borrado, turno, usuario)
+        values (v_alm, v_cla, v_val, 1, v_ord, v_app, v_yo, now(), null, v_turno, auth.uid());
         v_res := v_res || jsonb_build_object('almacen', v_alm, 'clave', v_cla, 'estado', 'ok', 'version', 1, 'orden', v_ord);
       end if;
     elsif (v_val is null and r.valor is null) or v_val = r.valor then
@@ -698,13 +718,13 @@ begin
     else
       if r.valor is not null and (v_val is null or r.dispositivo is distinct from v_yo or r.turno is distinct from v_turno or not exists (
             select 1 from mesa.historial h where h.almacen = v_alm and h.clave = v_cla and h.guardada > now() - interval '5 minutes')) then
-        insert into mesa.historial (almacen, clave, valor, version, orden, app, dispositivo, hora, turno)
-        values (r.almacen, r.clave, r.valor, r.version, r.orden, r.app, r.dispositivo, r.hora, r.turno);
+        insert into mesa.historial (almacen, clave, valor, version, orden, app, dispositivo, hora, turno, usuario)
+        values (r.almacen, r.clave, r.valor, r.version, r.orden, r.app, r.dispositivo, r.hora, r.turno, r.usuario);
       end if;
       v_ord := v_ord + 1;
       update mesa.registros x
          set valor = v_val, version = r.version + 1, orden = v_ord, app = v_app, dispositivo = v_yo, hora = now(),
-             borrado = case when v_val is null then now() end, turno = v_turno
+             borrado = case when v_val is null then now() end, turno = v_turno, usuario = auth.uid()
        where x.almacen = v_alm and x.clave = v_cla;
       v_res := v_res || jsonb_build_object('almacen', v_alm, 'clave', v_cla, 'estado', 'ok', 'version', r.version + 1, 'orden', v_ord);
       if v_val is null then
@@ -741,6 +761,7 @@ end $$;
 -- se dice) y unos 4 MB de valores por página (siempre al menos uno). `mas` dice si hay más: se sigue con `desde = hasta`.
 -- Cuando no hay más, `hasta` es como poco el contador del turno leído al empezar (`orden`), aunque falte una fila: el bucle
 -- termina. Un `desde` mayor que ese contador es un cursor de otra época (rechazo `cursor`). No hace falta el turno.
+-- Esquema 15 (D-1043): cada fila dice también quién la escribió (`usuario`, null en lo de antes). Una Mesa de antes no lo mira.
 create or replace function public.mesa_bajar(desde bigint, limite integer default 500) returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -754,9 +775,10 @@ declare
   v_tam bigint;
   v_hasta bigint;
   v_mas boolean := false;
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_bajar', null); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_bajar', null); end if;
+  v_err := mesa.puerta('mesa_bajar', null);
+  if v_err is not null then return v_err; end if;
   if v_desde is null or v_desde < 0 then
     return mesa.rechazar('mesa_bajar', null, mesa.rechazo('forma', 400, 'desde: un número de orden desde 0'));
   end if;
@@ -773,7 +795,7 @@ begin
     if v_bytes > 0 and v_bytes + v_tam > 4194304 then v_mas := true; exit; end if;
     v_bytes := v_bytes + v_tam;
     v_filas := v_filas || jsonb_build_object('almacen', r.almacen, 'clave', r.clave, 'valor', r.valor, 'version', r.version,
-      'orden', r.orden, 'borrado', r.valor is null, 'hora', r.hora, 'app', r.app, 'dispositivo', r.dispositivo, 'turno', r.turno);
+      'orden', r.orden, 'borrado', r.valor is null, 'hora', r.hora, 'app', r.app, 'dispositivo', r.dispositivo, 'turno', r.turno, 'usuario', r.usuario);
     v_hasta := r.orden;
   end loop;
   if not v_mas then v_mas := exists (select 1 from mesa.registros x where x.orden > v_hasta); end if;
@@ -803,9 +825,10 @@ declare
   v_r jsonb;
   v_lv jsonb;
   v_vh bigint;
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_actividad', null); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_actividad', null); end if;
+  v_err := mesa.puerta('mesa_actividad', null);
+  if v_err is not null then return v_err; end if;
   if v_desde is null or v_desde < 0 then
     return mesa.rechazar('mesa_actividad', null, mesa.rechazo('forma', 400, 'desde: un id desde 0'));
   end if;
@@ -838,9 +861,10 @@ create or replace function public.mesa_visto(dispositivo text, avisos bigint[]) 
 declare
   v_yo text := mesa_visto.dispositivo;
   v_av bigint[] := mesa_visto.avisos;
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_visto', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_visto', v_yo); end if;
+  v_err := mesa.puerta('mesa_visto', v_yo);
+  if v_err is not null then return v_err; end if;
   if v_yo is null or v_yo !~ '^[A-Za-z0-9_-]{8,64}$' then
     return mesa.rechazar('mesa_visto', null, mesa.rechazo('forma', 400, 'dispositivo no válido: de 8 a 64 letras, cifras, - o _'));
   end if;
@@ -867,9 +891,10 @@ declare
   v_mio boolean := mesa_aparato.es_mio;
   v_ses integer := 0;
   v_solto boolean := false;
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_aparato', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_aparato', v_yo); end if;
+  v_err := mesa.puerta('mesa_aparato', v_yo);
+  if v_err is not null then return v_err; end if;
   if v_yo is null or v_yo !~ '^[A-Za-z0-9_-]{8,64}$' or v_ap is null or v_ap !~ '^[A-Za-z0-9_-]{8,64}$' then
     return mesa.rechazar('mesa_aparato', v_yo, mesa.rechazo('forma', 400, 'dispositivo o aparato no válido: de 8 a 64 letras, cifras, - o _'));
   end if;
@@ -1047,7 +1072,7 @@ revoke all on function mesa.aparato_de(text), mesa.portal_quien(uuid), mesa.port
 --   zernio_eventos   lo que avisó Zernio (`post.failed`, `post.partial` y, desde el esquema 11, `post.published`), una vez por evento (60 días)
 --   avisos_cursor    hasta dónde se leyó el portal (aprobaciones y comentarios ya avisados) y quién hace la pasada
 --   avisos_config    la clave pública VAPID (la pone `tools/web.mjs avisos`; la privada solo es secreto de la función)
--- Para la sesión de Kevin, con las comprobaciones de siempre (`dueno_cuenta()`, `es_dueno()` y `mesa.validar`, con su
+-- Para la sesión de Kevin, con las comprobaciones de siempre (`mesa.puerta` y `mesa.validar`, con su
 -- dispositivo y la versión mínima): su aparato, la lista (además con el turno de la Mesa), la clave pública, «Probar aviso» y lo
 -- que dijo Zernio. Para la función, solo `service_role`: la pasada (`mesa_avisos_tic`), lo hecho (`mesa_avisos_hecho`) y
 -- guardar un evento de Zernio (`mesa_zernio_guardar`). Del portal solo se leen `aprobaciones`, `comentarios` y
@@ -1291,8 +1316,8 @@ declare
   v_n integer;
   v_nuevo boolean;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.puerta(v_fn, v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, v_app);
   if v_err is not null then return mesa.rechazar(v_fn, v_yo, v_err); end if;
   if not mesa.avisos_endpoint_ok(v_e) then
@@ -1341,8 +1366,8 @@ declare
   v_ant text;
   t mesa.turno;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.puerta(v_fn, v_yo);
+  if v_err is not null then return v_err; end if;
   v_det := jsonb_strip_nulls(jsonb_build_object('app', mesa.app_ok(v_app), 'turno', v_turno));
   v_err := mesa.validar(v_yo, v_app);
   if v_err is null and v_turno is null then v_err := mesa.rechazo('forma', 400, 'falta el turno'); end if;
@@ -1388,8 +1413,8 @@ declare
   v_err jsonb;
   v_k text;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_avisos_clave', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_avisos_clave', v_yo); end if;
+  v_err := mesa.puerta('mesa_avisos_clave', v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, mesa_avisos_clave.app);
   if v_err is not null then return mesa.rechazar('mesa_avisos_clave', v_yo, v_err); end if;
   select x.vapid_publica into v_k from mesa.avisos_config x where x.id;
@@ -1414,8 +1439,8 @@ declare
   v_hay boolean := false;
   v_desp boolean := false;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.puerta(v_fn, v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, mesa_avisos_probar.app);
   if v_err is not null then return mesa.rechazar(v_fn, v_yo, v_err); end if;
   select * into r from mesa.avisos_aparatos x where x.endpoint = v_e for update;
@@ -1465,8 +1490,8 @@ declare
   v_ev jsonb;
   v_hasta bigint;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno('mesa_zernio_eventos', v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo('mesa_zernio_eventos', v_yo); end if;
+  v_err := mesa.puerta('mesa_zernio_eventos', v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, mesa_zernio_eventos.app);
   if v_err is null and (v_desde is null or v_desde < 0) then v_err := mesa.rechazo('forma', 400, 'desde: un número desde 0'); end if;
   if v_err is not null then return mesa.rechazar('mesa_zernio_eventos', v_yo, v_err); end if;
@@ -2694,9 +2719,10 @@ declare
   b mesa.buzon;
   v_nuevas integer := 0;
   v_res jsonb[] := '{}';
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, null); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, null); end if;
+  v_err := mesa.puerta(v_fn, null);
+  if v_err is not null then return v_err; end if;
   if jsonb_typeof(v_l) is distinct from 'array' then
     return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400, 'peticiones: una lista'));
   end if;
@@ -2762,9 +2788,10 @@ declare
   v_ids text[] := mesa_buzon_ver.ids;
   v_vistas text[] := mesa_buzon_ver.vistas;
   v_r jsonb;
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, null); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, null); end if;
+  v_err := mesa.puerta(v_fn, null);
+  if v_err is not null then return v_err; end if;
   if coalesce(cardinality(v_ids), 0) > 500 or coalesce(cardinality(v_vistas), 0) > 500 then
     return mesa.rechazar(v_fn, null, mesa.rechazo('tope', 413, 'como mucho 500 ids', jsonb_build_object('tope', 'ids', 'maximo', 500)), jsonb_build_object('tope', 'ids'));
   end if;
@@ -2798,8 +2825,8 @@ declare
   v_err jsonb;
   t mesa.turno;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.puerta(v_fn, v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, v_app);
   if v_err is null and v_turno is null then v_err := mesa.rechazo('forma', 400, 'falta el turno'); end if;
   if v_err is not null then return mesa.rechazar(v_fn, v_yo, v_err, v_det); end if;
@@ -2837,8 +2864,8 @@ declare
   v_rec jsonb;
   v_res jsonb[] := '{}';
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, v_yo); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, v_yo); end if;
+  v_err := mesa.puerta(v_fn, v_yo);
+  if v_err is not null then return v_err; end if;
   v_err := mesa.validar(v_yo, v_app);
   if v_err is null and v_turno is null then v_err := mesa.rechazo('forma', 400, 'falta el turno'); end if;
   if v_err is null and jsonb_typeof(v_l) is distinct from 'array' then v_err := mesa.rechazo('forma', 400, 'hechas: una lista'); end if;
@@ -3000,9 +3027,10 @@ declare
   v_pesa bigint;
   v_bien integer := 0;
   v_res jsonb[] := '{}';
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, null); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, null); end if;
+  v_err := mesa.puerta(v_fn, null);
+  if v_err is not null then return v_err; end if;
   if jsonb_typeof(v_l) is distinct from 'array' or v_l = '[]'::jsonb then
     return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400, 'archivos: una lista con alguno'));
   end if;
@@ -3068,9 +3096,10 @@ declare
   v_fn constant text := 'mesa_archivos_ver';
   v_h text[] := mesa_archivos_ver.huellas;
   v_n integer := coalesce(cardinality(v_h), 0);
+  v_err jsonb;
 begin
-  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, null); end if;
-  if not public.es_dueno() then return mesa.sin_codigo(v_fn, null); end if;
+  v_err := mesa.puerta(v_fn, null);
+  if v_err is not null then return v_err; end if;
   if v_n = 0 then return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400, 'huellas: una lista con alguna')); end if;
   if v_n > c_cuantas then
     return mesa.rechazar(v_fn, null, mesa.rechazo('tope', 413, format('como mucho %s huellas por llamada', c_cuantas),

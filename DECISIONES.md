@@ -849,6 +849,8 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1034 · 01/01/2027 · Apuntar un archivo no se fía de la Mesa: el servidor mira que está y que pesa lo mismo; sus clientes se suman y nunca se quitan
 - D-1035 · 01/01/2027 · El espejo de la copia (`mesa.espejo`) lo escribe solo la orden de la copia; ninguna función que se pueda llamar por la API lo toca
 - D-1036 · 01/01/2027 · `mesa_archivos_ver`: si un original sigue en la nube y si está en la copia, comprobado; para soltarlo de un aparato harán falta las dos cosas
+- D-1042 · 01/01/2027 · Una sola puerta en el servidor (esquema `mesa` 15): toda función `mesa_*` que se llama con una sesión empieza por `mesa.puerta` y ninguna decide por su cuenta quién es Kevin, salvo `mesa_yo`; no abre nada nuevo
+- D-1043 · 01/01/2027 · Quién hizo cada cambio: `usuario` en cada registro y en su historial, sacado de la sesión; vacío en lo de antes; la Mesa aún no lo usa
 
 ## Sustituidas
 

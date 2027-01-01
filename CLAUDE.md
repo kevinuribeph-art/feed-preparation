@@ -63,6 +63,8 @@ Aquí, el mapa y las reglas.
   (la base, con `copia-base.mjs`; su máquina de Fly, `copia-maquina.mjs` y `fly-copia/`, D-1012 a D-1018) y `docs/volver-a-trabajar.md` (D-484, D-705).
 - **Los originales (D-1032 a D-1036, esquema 14):** el almacén `originales` y, en `mesa`, de quién es cada archivo y qué hay en la copia. `mesa.espejo` lo escribe solo la orden de la
   copia: ninguna función que se pueda llamar por la API lo toca (AO19). La Mesa aún no sube ahí; el contrato, en `contrato.md`.
+- **La puerta (D-1042, D-1043, esquema 15):** toda función `mesa_*` que se llama con una sesión empieza por `mesa.puerta`, lo primero, y ninguna mira por su cuenta quién es Kevin (PU1, PU2), salvo
+  `mesa_yo` (`esquema.sql`); las de las tareas, con su llave, no pasan por ella. Cada registro dice en `usuario` qué cuenta lo escribió.
 - **El buzón (D-846 a D-848):** lo que se cambia en Finanzas lo aplica la Mesa que tiene el turno, con las operaciones del iPhone. Un campo nuevo que Finanzas pueda pedir entra en la lista
   `BUZON` de `mesa.js`, y su petición dice en `desde` la primera versión de la Mesa que lo entiende; nada de eso es un paso de ⌘Z ni abre una pregunta.
 - **Finanzas y Personal comparte los dos proyectos de Supabase** (otro repo, `finanzas-personal`; D-730): son suyos los esquemas `nucleo`, `finanzas` y
@@ -168,7 +170,7 @@ Aquí, el mapa y las reglas.
 - El aislamiento del portal tiene su prueba contra el proyecto de pruebas de Supabase, nunca el real:
   `node tests/portal-aislamiento.mjs`. Antes de cada PR que toque el servidor, el portal o lo que la Mesa envía, entera en verde.
 - El servidor de la Mesa (esquema `mesa`, D-251), igual, contra el proyecto de pruebas y nunca el real: `node tests/mesa-servidor.mjs`
-  (necesita `node tools/web.mjs mesa pruebas` aplicado; sin red, `--sin-red`: las políticas del almacén, JP1). Antes de cada PR que toque `servidor/mesa.sql`, entera en verde.
+  (necesita `node tools/web.mjs mesa pruebas` aplicado; sin red, `--sin-red`: las políticas del almacén, JP1, y la puerta, PU1). Antes de cada PR que toque `servidor/mesa.sql`, entera en verde.
 - La entrada de la Mesa en el servidor (D-262: el código de la app, el interruptor `exigir_codigo`, «¿Olvidaste?» y el rescate),
   contra el proyecto de pruebas y nunca el real: `node tests/entrada-servidor.mjs` (deja el interruptor como estaba). Los Kevin
   inventados de las pruebas del servidor entran con el código de su app (`tests/codigo-app.mjs`). Antes de cada PR que toque

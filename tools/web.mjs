@@ -438,29 +438,38 @@ export function scram(c, sal = randomBytes(16), vueltas = 4096) {
 }
 const COPIA_ROL = 'copia_nube', COPIA_FN = 'mesa.copia_apuntar(text, timestamptz, jsonb)';
 // Lo que puede ese usuario, mirado en la base: si lee todo y, en `de_mas`, cualquier cosa que no sea leer (solo nombres). Las
-// funciones de disparador no se pueden llamar.
+// funciones de disparador no se pueden llamar. Aparte, en `de_supabase`, las tablas internas de sus extensiones (pg_cron, pg_net)
+// que Supabase abre a cualquier usuario de la base y nadie más puede cerrar (D-1019): solo si son de una extensión, de Supabase, y el
+// permiso no es de este usuario. En un proyecto sin esas extensiones no hay ninguna.
+export const copiaRolSql = (rol = 'copia_nube') => {
+  const suyos = `n.nspname !~ '^pg_' and n.nspname <> 'information_schema'`;
+  const abierta = `(c.relowner = to_regrole('supabase_admin') and exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')
+        and not exists (select 1 from aclexplode(c.relacl) a where a.grantee = to_regrole('${rol}') and a.privilege_type <> 'SELECT'))`;
+  const escribe = `select coalesce(jsonb_agg(c.oid::regclass::text order by c.oid::regclass::text), '[]') from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p', 'v', 'm', 'f') and ${suyos} and (has_table_privilege('${rol}', c.oid, 'insert, update, delete, truncate')
+        or has_any_column_privilege('${rol}', c.oid, 'insert, update'))`;
+  return `select
+    (select coalesce(jsonb_agg(c.oid::regclass::text), '[]') from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where c.relkind in ('r', 'p', 'S', 'm') and ${suyos} and not has_table_privilege('${rol}', c.oid, 'select')) as no_lee,
+    (${escribe} and ${abierta} is not true) as escribe,
+    (${escribe} and ${abierta}) as de_supabase,
+    (select coalesce(jsonb_agg(n.nspname), '[]') from pg_namespace n where ${suyos} and has_schema_privilege('${rol}', n.oid, 'create')) as crea,
+    (select coalesce(jsonb_agg(p.oid::regprocedure::text), '[]') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where p.prosecdef and ${suyos} and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
+        and p.oid <> '${COPIA_FN}'::regprocedure and has_function_privilege('${rol}', p.oid, 'execute')) as llama,
+    (select coalesce(jsonb_agg(g.rolname), '[]') from pg_auth_members m join pg_roles g on g.oid = m.roleid join pg_roles u on u.oid = m.member
+      where u.rolname = '${rol}' and g.rolname <> 'pg_read_all_data') as es_de,
+    has_function_privilege('${rol}', '${COPIA_FN}', 'execute') as apunta`;
+};
 async function copiaRolVer(P) {
   const [r] = await sqlDe(P, `select (select jsonb_build_object('entra', rolcanlogin, 'sin_filas', rolbypassrls, 'manda', rolsuper or rolcreaterole or rolcreatedb or rolreplication)
     from pg_roles where rolname = '${COPIA_ROL}') as rol`);
   if (!r || !r.rol) return { copia_nube: 'no existe' };
-  const suyos = `n.nspname !~ '^pg_' and n.nspname <> 'information_schema'`;
-  const [v] = await sqlDe(P, `select
-    (select coalesce(jsonb_agg(c.oid::regclass::text), '[]') from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where c.relkind in ('r', 'p', 'S', 'm') and ${suyos} and not has_table_privilege('${COPIA_ROL}', c.oid, 'select')) as no_lee,
-    (select coalesce(jsonb_agg(c.oid::regclass::text), '[]') from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where c.relkind in ('r', 'p', 'v', 'm', 'f') and ${suyos} and (has_table_privilege('${COPIA_ROL}', c.oid, 'insert, update, delete, truncate')
-        or has_any_column_privilege('${COPIA_ROL}', c.oid, 'insert, update'))) as escribe,
-    (select coalesce(jsonb_agg(n.nspname), '[]') from pg_namespace n where ${suyos} and has_schema_privilege('${COPIA_ROL}', n.oid, 'create')) as crea,
-    (select coalesce(jsonb_agg(p.oid::regprocedure::text), '[]') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where p.prosecdef and ${suyos} and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
-        and p.oid <> '${COPIA_FN}'::regprocedure and has_function_privilege('${COPIA_ROL}', p.oid, 'execute')) as llama,
-    (select coalesce(jsonb_agg(g.rolname), '[]') from pg_auth_members m join pg_roles g on g.oid = m.roleid join pg_roles u on u.oid = m.member
-      where u.rolname = '${COPIA_ROL}' and g.rolname <> 'pg_read_all_data') as es_de,
-    has_function_privilege('${COPIA_ROL}', '${COPIA_FN}', 'execute') as apunta`);
+  const [v] = await sqlDe(P, copiaRolSql(COPIA_ROL));
   const de_mas = [...(r.rol.manda ? ['manda en la base'] : []), ...v.escribe.map(x => 'escribe en ' + x), ...v.crea.map(x => 'crea en ' + x),
     ...v.llama.map(x => 'llama a ' + x), ...v.es_de.map(x => 'es de ' + x)];
   return { copia_nube: r.rol.entra ? 'entra' : 'no entra', lee_todo: r.rol.sin_filas && !v.no_lee.length ? 'sí' : 'NO: ' + (v.no_lee.slice(0, 5).join(', ') || 'los permisos por fila le tapan'),
-    apunta: v.apunta ? 'sí' : 'NO', de_mas: de_mas.length ? de_mas.slice(0, 10) : 'nada' };
+    apunta: v.apunta ? 'sí' : 'NO', de_mas: de_mas.length ? de_mas.slice(0, 10) : 'nada', ...(v.de_supabase && v.de_supabase.length ? { de_supabase: v.de_supabase } : {}) };
 }
 
 // Cómo está la guardia (solo lee). Nunca una IP ni un correo: lo que guarda el servidor ya no los lleva.

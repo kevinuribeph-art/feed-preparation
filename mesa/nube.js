@@ -2041,8 +2041,9 @@
   function lineaMudanza(m) {
     if (!m || m.fin) return null;
     if (!m.quedan) return m.parada ? null : 'Comprobando los originales';
-    const van = `${nMil(m.hechos)} de ${nMil(m.total)}`; if (m.parada) return `Originales en pausa: ${van}`;
-    const t = X().anchura && X().anchura.util() <= 1100 ? '' : quedaTiempo(m.segundos); return `Originales: ${van}${t ? ' · ' + t : ''}`;
+    const van = `${nMil(m.hechos)} de ${nMil(m.total)}`; const corta = X().anchura && X().anchura.util() <= 1100;   // ahí la línea mide 200 px
+    if (m.parada) return corta ? `En pausa: ${van}` : `Originales en pausa: ${van}`;
+    const t = corta ? '' : quedaTiempo(m.segundos); return `Originales: ${van}${t ? ' · ' + t : ''}`;
   }
   function resumenMudanza(m) {
     const ya = m.estaban + m.tal; if (!m.subidos && !ya) return 'No había originales que subir.';

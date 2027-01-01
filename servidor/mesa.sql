@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 13;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012)
+  v_archivo constant integer := 14;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012). 14: el almacén `originales`, de quién es cada archivo y el espejo de la copia («varios aparatos», lote 5, D-1032)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -2906,6 +2906,188 @@ drop policy if exists mesa_solo_dueno on storage.objects;
 create policy mesa_solo_dueno on storage.objects as restrictive for all to public
   using (bucket_id <> 'mesa' or (select public.es_dueno()))
   with check (bucket_id <> 'mesa' or (select public.es_dueno()));
+
+-- Almacén `originales` (esquema 14, «Varios aparatos», lote 5, D-1032): las fotos enteras, tal como salieron de la cámara. Un archivo por
+-- huella, sin carpetas: `<sha256 del original>.<ext>`, la misma huella que ya lleva su referencia en cada registro. Solo los tipos
+-- que admite la Mesa (JPEG, PNG y WebP) y 200 MB por archivo, lo más que deja guardar la Mesa (`LIMITE_DE_SIEMPRE`, mesa.js). Como en
+-- `mesa`: solo Kevin lee, lista y sube; nadie cambia ni borra desde la Mesa, y una política restrictiva lo cierra a cualquier otra
+-- que venga. El tope lo mira antes `tools/web.mjs mesa` contra el global del proyecto: en el real, si no cabe, no se aplica.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('originales', 'originales', false, 209715200, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists mesa_originales_ver on storage.objects;
+create policy mesa_originales_ver on storage.objects for select to authenticated
+  using (bucket_id = 'originales' and (select public.es_dueno()));
+drop policy if exists mesa_originales_subir on storage.objects;
+create policy mesa_originales_subir on storage.objects for insert to authenticated
+  with check (bucket_id = 'originales' and (select public.es_dueno()) and name ~ '^[0-9a-f]{64}\.(jpg|png|webp)$');
+drop policy if exists mesa_originales_solo_dueno on storage.objects;
+create policy mesa_originales_solo_dueno on storage.objects as restrictive for all to public
+  using (bucket_id <> 'originales' or (select public.es_dueno()))
+  with check (bucket_id <> 'originales' or (select public.es_dueno()));
+
+-- ───────────────────────── De quién es cada archivo y si está en la copia (esquema 14, D-1033 a D-1036) ─────────────────────────
+-- Tres tablas que nadie lee ni escribe por la API:
+--   · `mesa.archivos`: una fila por huella del ORIGINAL, de todo archivo que la Mesa guarda con su referencia (fotos, PDF, fotos de
+--     tareas, diseños, logos). Dice dónde están sus bytes enteros: en `originales` o, si subió tal cual, en `mesa`. Una foto de la que
+--     arriba solo está su copia de 2.560 px no tiene fila: su original no ha llegado.
+--   · `mesa.archivos_clientes`: de qué clientes es cada uno. Aparte, porque una misma huella puede ser de varios (una collab, un logo) o
+--     de ninguno (la foto de una tarea personal).
+--   · `mesa.espejo`: qué hay en la copia de fuera, por almacén y ruta, con la huella calculada al bajarlo. Vale para todo lo de los
+--     almacenes, no solo para los originales. LA ESCRIBE SOLO LA ORDEN DE LA COPIA: ninguna función que se pueda llamar por la API la
+--     toca, y así un fallo de la Mesa nunca da por copiado lo que no lo está.
+-- «En la nube y en la copia», lo que hará falta para soltar un original de un aparato, sale de cruzarlas (`mesa_archivos_ver`).
+create table if not exists mesa.archivos (
+  sha256   text primary key check (sha256 ~ '^[0-9a-f]{64}$'),
+  tam      bigint not null check (tam > 0),
+  tipo     text not null check (tipo in ('image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf')),
+  almacen  text not null check (almacen in ('originales', 'mesa')),
+  ruta     text not null check (char_length(ruta) between 1 and 200 and strpos(ruta, sha256 || '.') > 0),
+  llego    timestamptz not null default now(),   -- cuándo se comprobó que estaba en la nube (ese sitio, la primera vez)
+  borrado  timestamptz,                          -- cuándo se borró de la nube: lo pondrá la papelera; hoy, nadie
+  unique (almacen, ruta)
+);
+create table if not exists mesa.archivos_clientes (
+  sha256   text not null references mesa.archivos (sha256) on delete cascade,
+  cliente  text not null check (char_length(cliente) between 1 and 80 and cliente !~ '[[:cntrl:]]'),
+  desde    timestamptz not null default now(),
+  primary key (sha256, cliente)
+);
+create table if not exists mesa.espejo (
+  almacen  text not null check (almacen ~ '^[a-z][a-z0-9_-]{0,62}$'),
+  ruta     text not null check (char_length(ruta) between 1 and 1024),
+  tam      bigint not null check (tam >= 0),
+  sha256   text not null check (sha256 ~ '^[0-9a-f]{64}$'),   -- la calculada al bajarlo, no la que dice su nombre
+  copiado  timestamptz not null,                              -- cuándo entró en la copia
+  primary key (almacen, ruta)
+);
+revoke all on mesa.archivos, mesa.archivos_clientes, mesa.espejo from public, anon, authenticated, service_role;
+alter table mesa.archivos enable row level security;
+alter table mesa.archivos_clientes enable row level security;
+alter table mesa.espejo enable row level security;
+
+-- Lo que pesa un archivo en su almacén, o nulo si no está (o no ha llegado entero: sin peso).
+create or replace function mesa.archivo_pesa(p_almacen text, p_ruta text) returns bigint
+  language sql stable set search_path = '' as $$
+  select case when o.metadata ->> 'size' ~ '^[0-9]{1,15}$' then (o.metadata ->> 'size')::bigint end
+    from storage.objects o where o.bucket_id = p_almacen and o.name = p_ruta
+$$;
+revoke all on function mesa.archivo_pesa(text, text) from public, anon, authenticated, service_role;
+
+-- Apuntar que unos archivos están enteros en la nube y de qué clientes son. Sin turno y desde cualquier aparato de Kevin. Cada uno:
+-- `{sha256, tam, almacen, ruta, clientes: [ids]}`, con la huella y el peso del original como los sabe la Mesa. No se fía de ella:
+-- mira en el almacén que la ruta existe y pesa eso, y la ruta tiene que llevar la huella del original (la de una copia de 2.560 px lleva la
+-- suya: no cuela). Que los bytes sean de verdad los de esa huella lo comprueba el espejo, al bajarlos.
+--   · Uno que no vale no tira a los demás: `archivos` contesta por cada uno, en el orden en que se pidieron: `{sha256, ok: true}` o
+--     `{sha256, ok: false, codigo, mensaje, …}` con `codigo` `forma`, `no_esta` (no hay nada en esa ruta) o `peso` (`arriba`, lo que pesa allí).
+--   · Apuntarlo otra vez igual no cambia nada, y sus clientes se suman: quien sube una foto sabe de quién es la suya, no de quién más es.
+--     Nunca quita a ninguno. Si se apunta en otra ruta, su sitio pasa a ser ese, con su hora.
+create or replace function public.mesa_archivos_apuntar(archivos jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  c_cuantos  constant integer := 200;   -- por llamada
+  c_clientes constant integer := 50;    -- por archivo
+  v_fn constant text := 'mesa_archivos_apuntar';
+  v_l jsonb := mesa_archivos_apuntar.archivos;
+  v_n integer;
+  p jsonb;
+  v_sha text;
+  v_vale boolean;
+  v_ext text;
+  v_pesa bigint;
+  v_bien integer := 0;
+  v_res jsonb[] := '{}';
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, null); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, null); end if;
+  if jsonb_typeof(v_l) is distinct from 'array' or v_l = '[]'::jsonb then
+    return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400, 'archivos: una lista con alguno'));
+  end if;
+  v_n := jsonb_array_length(v_l);
+  if v_n > c_cuantos then
+    return mesa.rechazar(v_fn, null, mesa.rechazo('tope', 413, format('como mucho %s archivos por llamada', c_cuantos),
+      jsonb_build_object('tope', 'archivos', 'maximo', c_cuantos, 'tiene', v_n)), jsonb_build_object('tope', 'archivos', 'tiene', v_n));
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('mesa.archivos', 0));   -- de una en una: dos aparatos con las mismas fotos no se cruzan
+  for p in select e from jsonb_array_elements(v_l) with ordinality x(e, i) order by i loop
+    -- La forma, por pasos: cada uno se fía del anterior (la huella ya es una huella cuando entra en la ruta; `clientes` ya es una lista).
+    v_sha := case when jsonb_typeof(p) = 'object' and p ->> 'sha256' ~ '^[0-9a-f]{64}$' then p ->> 'sha256' end;
+    v_vale := coalesce(v_sha is not null and jsonb_typeof(p -> 'tam') = 'number' and p ->> 'tam' ~ '^[1-9][0-9]{0,14}$'
+      and jsonb_typeof(p -> 'ruta') = 'string' and jsonb_typeof(p -> 'clientes') = 'array', false);
+    if v_vale then
+      v_vale := coalesce(case p ->> 'almacen'
+        when 'originales' then p ->> 'ruta' ~ ('^' || v_sha || '\.(jpg|png|webp)$')
+        when 'mesa' then p ->> 'ruta' ~ ('^[a-z][a-z0-9_]{0,39}/' || v_sha || '\.(jpg|png|webp|heic|heif|pdf)$') end, false)
+        and jsonb_array_length(p -> 'clientes') <= c_clientes
+        and not exists (select 1 from jsonb_array_elements(p -> 'clientes') c
+                         where jsonb_typeof(c) <> 'string' or char_length(c #>> '{}') not between 1 and 80 or c #>> '{}' ~ '[[:cntrl:]]');
+    end if;
+    if not v_vale then
+      v_res := v_res || jsonb_build_object('sha256', v_sha, 'ok', false, 'codigo', 'forma', 'mensaje',
+        'mal formado: {sha256, tam, almacen («originales» o «mesa»), ruta con esa misma huella, clientes: [ids]}');
+      continue;
+    end if;
+    v_pesa := mesa.archivo_pesa(p ->> 'almacen', p ->> 'ruta');
+    if v_pesa is null then
+      v_res := v_res || jsonb_build_object('sha256', v_sha, 'ok', false, 'codigo', 'no_esta', 'mensaje', 'no está en la nube');
+      continue;
+    end if;
+    if v_pesa <> (p ->> 'tam')::bigint then
+      v_res := v_res || jsonb_build_object('sha256', v_sha, 'ok', false, 'codigo', 'peso', 'mensaje', 'en la nube no pesa lo mismo', 'arriba', v_pesa);
+      continue;
+    end if;
+    v_ext := substring(p ->> 'ruta' from '[a-z]+$');
+    insert into mesa.archivos as a (sha256, tam, tipo, almacen, ruta)
+    values (v_sha, v_pesa, case v_ext when 'jpg' then 'image/jpeg' when 'pdf' then 'application/pdf' else 'image/' || v_ext end, p ->> 'almacen', p ->> 'ruta')
+    on conflict (sha256) do update set tam = excluded.tam, tipo = excluded.tipo, almacen = excluded.almacen, ruta = excluded.ruta,
+      llego = case when a.almacen = excluded.almacen and a.ruta = excluded.ruta and a.borrado is null then a.llego else excluded.llego end, borrado = null;
+    insert into mesa.archivos_clientes (sha256, cliente)
+    select distinct v_sha, c from jsonb_array_elements_text(p -> 'clientes') c
+    on conflict do nothing;
+    v_bien := v_bien + 1;
+    v_res := v_res || jsonb_build_object('sha256', v_sha, 'ok', true);
+  end loop;
+  return jsonb_build_object('ok', true, 'archivos', to_jsonb(v_res), 'apuntados', v_bien, 'fallan', v_n - v_bien, 'hora', now(), 'epoca', mesa.epoca());
+end $$;
+
+-- Cómo están unos archivos, por la huella de su original (como mucho 1.000). Solo salen los apuntados: del que falta no se sabe (lo que
+-- ya estaba en `mesa` antes de este esquema no tiene fila hasta que la Mesa lo apunte).
+-- `{sha256, tam, tipo, almacen, ruta, llego, borrado, clientes: [ids], arriba, copiado, copia_mal}`:
+--   · `arriba`: sigue ahora mismo en su almacén y pesa lo mismo.
+--   · `copiado`: cuándo entró en la copia, solo si lo que se bajó tenía esta huella y este peso; si no, nulo.
+--   · `copia_mal`: se bajó para la copia y no era este archivo (otra huella u otro peso).
+-- Soltar un original de un aparato pide las dos cosas: `arriba` y `copiado`.
+create or replace function public.mesa_archivos_ver(huellas text[]) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  c_cuantas constant integer := 1000;
+  v_fn constant text := 'mesa_archivos_ver';
+  v_h text[] := mesa_archivos_ver.huellas;
+  v_n integer := coalesce(cardinality(v_h), 0);
+begin
+  if not public.dueno_cuenta() then return mesa.ajeno(v_fn, null); end if;
+  if not public.es_dueno() then return mesa.sin_codigo(v_fn, null); end if;
+  if v_n = 0 then return mesa.rechazar(v_fn, null, mesa.rechazo('forma', 400, 'huellas: una lista con alguna')); end if;
+  if v_n > c_cuantas then
+    return mesa.rechazar(v_fn, null, mesa.rechazo('tope', 413, format('como mucho %s huellas por llamada', c_cuantas),
+      jsonb_build_object('tope', 'huellas', 'maximo', c_cuantas, 'tiene', v_n)), jsonb_build_object('tope', 'huellas', 'tiene', v_n));
+  end if;
+  return jsonb_build_object('ok', true, 'hora', now(), 'epoca', mesa.epoca(), 'archivos', coalesce((
+    select jsonb_agg(jsonb_build_object('sha256', a.sha256, 'tam', a.tam, 'tipo', a.tipo, 'almacen', a.almacen, 'ruta', a.ruta, 'llego', a.llego, 'borrado', a.borrado,
+        'clientes', coalesce((select jsonb_agg(c.cliente order by c.cliente) from mesa.archivos_clientes c where c.sha256 = a.sha256), '[]'::jsonb),
+        'arriba', coalesce(mesa.archivo_pesa(a.almacen, a.ruta) = a.tam, false),
+        'copiado', case when e.sha256 = a.sha256 and e.tam = a.tam then e.copiado end,
+        'copia_mal', coalesce(e.sha256 <> a.sha256 or e.tam <> a.tam, false)) order by a.sha256)
+      from mesa.archivos a left join mesa.espejo e on e.almacen = a.almacen and e.ruta = a.ruta
+     where a.sha256 = any (v_h)), '[]'::jsonb));
+end $$;
+
+revoke all on function public.mesa_archivos_apuntar(jsonb), public.mesa_archivos_ver(text[]) from public, anon, service_role;
+grant execute on function public.mesa_archivos_apuntar(jsonb), public.mesa_archivos_ver(text[]) to authenticated;
 
 -- La versión de este archivo, ya aplicado entero (el bloque del principio no deja aplicar uno más viejo).
 update mesa.ajustes set esquema = current_setting('mesa.esquema_archivo')::integer

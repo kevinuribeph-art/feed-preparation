@@ -42,7 +42,8 @@
 //                                                     (en el real, solo con --si y su nombre repetido; queda en la actividad)
 //   node tools/web.mjs mesa <pruebas|real> [--si]     aplica servidor/mesa.sql (la Mesa en el servidor; después de `esquema`).
 //                                                     En el real, solo con --si. Nunca uno más viejo que el aplicado, ni si la
-//                                                     API expone el esquema mesa
+//                                                     API expone el esquema mesa, ni (en el real) si los 200 MB de `originales`
+//                                                     no caben en el tope global del proyecto (D-1032)
 //   node tools/web.mjs mesa-version <pruebas|real> <x.yy> [--si]   la versión mínima de la Mesa que puede escribir (4.9 < 4.10)
 //                                                     (en el real, solo con --si; nunca más alta que la Mesa publicada)
 //   node tools/web.mjs mesa-epoca <pruebas|real> [--si]     época nueva, tras restaurar una copia de la base: las Mesas vuelven a
@@ -1352,8 +1353,8 @@ const ORDENES = {
       throw e;
     }
   },
-  // La Mesa en el servidor (traspaso C, lote 2). Antes de aplicar, que el límite por archivo del almacén `mesa` quepa en el
-  // global del proyecto (el global no se cambia desde aquí).
+  // La Mesa en el servidor (traspaso C, lote 2). Antes de aplicar, que el límite por archivo de sus almacenes (`mesa` y, solo en el
+  // real, `originales`) quepa en el global del proyecto (el global no se cambia desde aquí).
   async mesa(cual, ...op) {
     const P = proyecto(cual);
     if (cual === 'real' && !op.includes('--si')) throw new Fallo('en el proyecto real solo con --si (y con el OK de Kevin)');
@@ -1362,6 +1363,8 @@ const ORDENES = {
     if (!ver) throw new Fallo('no encuentro la versión del esquema (v_archivo) en servidor/mesa.sql');
     const lim = +((sql.match(/\('mesa', 'mesa', false, (\d+),/) || [])[1] || 0);
     if (!lim) throw new Fallo('no encuentro el límite del almacén mesa en servidor/mesa.sql');
+    const limO = +((sql.match(/\('originales', 'originales', false, (\d+),/) || [])[1] || 0);
+    if (!limO) throw new Fallo('no encuentro el límite del almacén originales en servidor/mesa.sql');
     // La API no puede exponer el esquema mesa. Su configuración lleva secretos: solo se mira db_schema y no se imprime.
     const pg = await gestion(`projects/${P.ref}/postgrest`);
     const expuestos = pg.ok && pg.json && typeof pg.json.db_schema === 'string' ? pg.json.db_schema.split(',').map(x => x.trim()) : null;
@@ -1377,9 +1380,12 @@ const ORDENES = {
     if (!global) throw new Fallo(`no se pudo leer el límite global de archivos del proyecto (${g.status})`);
     const mb = n => Math.round(n / 1048576) + ' MB';
     if (lim > global) throw new Fallo(`el almacén mesa pide ${mb(lim)} por archivo y el proyecto permite ${mb(global)}: baja el de mesa.sql o sube el global en el panel`);
+    // `originales` (D-1032) no cabe en el plan gratis de pruebas: allí se aplica igual y se dice; en el real, no se aplica.
+    if (limO > global && cual === 'real') throw new Fallo(`el almacén originales pide ${mb(limO)} por archivo y el proyecto permite ${mb(global)}: no se ha aplicado nada. Súbelo en el panel (Storage, el tope por archivo del proyecto; los vídeos piden ${mb(VIDEO_TOPE)})`);
     const r = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query: sql } });
     if (!r.ok) throw new Fallo(`mesa.sql no entró (${r.status}): ${r.text}`);
-    return { proyecto: P.ref, mesa: 'aplicado', esquema: { antes: aplicada, ahora: ver }, archivo_maximo: mb(lim), global: mb(global) };
+    return { proyecto: P.ref, mesa: 'aplicado', esquema: { antes: aplicada, ahora: ver }, archivo_maximo: mb(lim),
+      originales: mb(limO) + (limO > global ? ` (aquí el proyecto solo deja ${mb(global)} por archivo: uno más grande no entra)` : ''), global: mb(global) };
   },
   // Tras restaurar una copia de la base (Supabase), los cursores y las versiones que guarda cada Mesa ya no valen: una época
   // nueva hace que bajen todo desde 0.

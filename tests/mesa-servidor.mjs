@@ -6,7 +6,7 @@
 // turno en dos fases (pedir, latido, soltar, reclamar y forzar, también a la vez), versiones y choques, la versión mínima, los
 // topes, el borrado blando, el historial y su poda, las páginas y la época, el orden con lotes a la vez, el registro de
 // actividad, que aplicar mesa.sql y esquema.sql otra vez no pierde nada (y que uno más viejo no entra), el catálogo, y que
-// nadie más que Kevin usa las funciones, el esquema `mesa` ni el almacén `mesa`. Al final, también si algo falla o con Ctrl-C,
+// nadie más que Kevin usa las funciones, el esquema `mesa` ni los almacenes `mesa` y `originales` (AO1 a AO22, D-1032 a D-1036). Al final, también si algo falla o con Ctrl-C,
 // borra sus filas, archivos, usuarios y su fila de dueño, y deja el turno (sin bajar nunca su número), la mínima y la época
 // como estaban.
 //   node tests/mesa-servidor.mjs [--sin-red]
@@ -31,10 +31,13 @@ const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else {
 // ---- Mesa y Finanzas · lote M1 ----
 // Las políticas del almacén (`pg_policies` del esquema `storage`): qué sobra y qué falta; vacío, todo en orden. Solo las del
 // portal (`archivos_`), la Mesa (`mesa_`), los vídeos (`videos_`, D-595) y Finanzas y Personal (`finanzas_`, otra app en el mismo
-// proyecto, D-728): una con otro nombre no debería estar. En `mesa` nadie borra, y las dos restrictivas tienen que seguir.
+// proyecto, D-728): una con otro nombre no debería estar. En `mesa` y en `originales` (D-1032) nadie cambia ni borra, y las restrictivas
+// tienen que seguir las tres.
+const RESTRICTIVAS = ['mesa_solo_dueno', 'videos_solo_dueno', 'mesa_originales_solo_dueno'];
+const DE_LA_MESA = ['mesa_ver', 'mesa_subir', 'mesa_solo_dueno', 'mesa_originales_ver', 'mesa_originales_subir', 'mesa_originales_solo_dueno'];
 function politicasMal(pols) {
-  const mal = pols.filter(y => !/^(archivos|mesa|videos|finanzas)_/.test(y.policyname) || y.policyname === 'mesa_borrar').map(y => 'sobra ' + y.policyname);
-  for (const x of ['mesa_solo_dueno', 'videos_solo_dueno'])
+  const mal = pols.filter(y => !/^(archivos|mesa|videos|finanzas)_/.test(y.policyname) || (/^mesa_/.test(y.policyname) && !DE_LA_MESA.includes(y.policyname))).map(y => 'sobra ' + y.policyname);
+  for (const x of RESTRICTIVAS)
     if (!pols.some(y => y.policyname === x && y.permissive === 'RESTRICTIVE')) mal.push(`falta ${x} (restrictiva)`);
   return mal;
 }
@@ -42,17 +45,18 @@ function politicasMal(pols) {
 function jp1() {
   console.log('JP1 · Las políticas del almacén, sin red (D-728)');
   const pol = (policyname, permissive = 'PERMISSIVE') => ({ policyname, permissive });
-  const hoy = [...['archivos_ver', 'archivos_kevin_subir', 'archivos_kevin_cambiar', 'archivos_kevin_borrar', 'mesa_ver', 'mesa_subir', 'videos_ver', 'videos_subir'].map(x => pol(x)),
-    pol('mesa_solo_dueno', 'RESTRICTIVE'), pol('videos_solo_dueno', 'RESTRICTIVE')];
+  const hoy = [...['archivos_ver', 'archivos_kevin_subir', 'archivos_kevin_cambiar', 'archivos_kevin_borrar', 'mesa_ver', 'mesa_subir', 'videos_ver', 'videos_subir', 'mesa_originales_ver', 'mesa_originales_subir'].map(x => pol(x)),
+    ...RESTRICTIVAS.map(x => pol(x, 'RESTRICTIVE'))];
   const da = (txt, lista, espera = '') => { const r = politicasMal(lista).join(' · '); ok(r === espera, `JP1 ${txt}` + (r === espera ? '' : ` (dice «${r}»)`)); };
   da('las de hoy, en orden', hoy);
   da('con las de Finanzas (finanzas_ver, finanzas_subir y su restrictiva), en orden', [...hoy, pol('finanzas_ver'), pol('finanzas_subir'), pol('finanzas_solo_dueno', 'RESTRICTIVE')]);
   for (const x of ['otra_ver', 'finanzas', 'finanzasver', 'mis_finanzas_ver', 'Finanzas_ver', ' finanzas_ver', 'Enable read access for all users']) da(`«${x}» sobra`, [...hoy, pol(x)], 'sobra ' + x);
-  da('mesa_borrar sobra', [...hoy, pol('mesa_borrar')], 'sobra mesa_borrar');
-  for (const x of ['mesa_solo_dueno', 'videos_solo_dueno']) {
+  for (const x of ['mesa_borrar', 'mesa_originales_borrar', 'mesa_originales_cambiar', 'mesa_otra']) da(`${x} sobra`, [...hoy, pol(x)], 'sobra ' + x);
+  for (const x of RESTRICTIVAS) {
     da(`sin ${x}, falta`, hoy.filter(y => y.policyname !== x), `falta ${x} (restrictiva)`);
     da(`${x} que ya no restringe, falta`, hoy.map(y => y.policyname === x ? pol(x) : y), `falta ${x} (restrictiva)`);
   }
+  da('la de `mesa` no vale por la de `originales`', hoy.filter(y => y.policyname !== 'mesa_originales_solo_dueno'), 'falta mesa_originales_solo_dueno (restrictiva)');
   da('la restrictiva de Finanzas no vale por la de la Mesa', [...hoy.filter(y => y.policyname !== 'mesa_solo_dueno'), pol('finanzas_solo_dueno', 'RESTRICTIVE')], 'falta mesa_solo_dueno (restrictiva)');
 }
 jp1();
@@ -71,6 +75,7 @@ const sha = t => createHash('sha256').update(t).digest('hex');
 const RUN = randomBytes(4).toString('hex');
 const PRE = `prueba-${RUN}-`;                         // las claves de esta pasada (todas las de prueba empiezan por «prueba-»)
 const DA = 'prueba-a-' + RUN, DB = 'prueba-b-' + RUN;  // dos ordenadores inventados
+const CUANDO = '2001-01-01T03:00:00.123456+00:00';   // cuándo entró en la copia lo inventado: ninguna de verdad puede llevar esa hora, y así se limpia aunque su archivo ya no esté
 const ALM = 'pruebas';                                 // un almacén inventado
 const APP = '4.10';
 const TOPE = { cambios: 500, valor: 2097152, lote: 4194304 };   // los de mesa_escribir
@@ -139,6 +144,23 @@ const act = cond => sql(`select id, tipo, usuario, sesion, dispositivo, detalle 
 const ultimaAct = async cond => (await act(cond)).pop() || null;
 const cuantasAct = async cond => (await act(cond)).length;
 
+// Lo del almacén `originales` y sus tres tablas (D-1032). Sus archivos no llevan carpeta: son los que subieron los usuarios de estas pruebas.
+async function limpiarOriginales() {
+  await sql('drop policy if exists mesa_originales_prueba_abierta on storage.objects');   // la de AO23
+  if (!(await sql(`select to_regclass('mesa.espejo') is not null as hay`))[0].hay) return;
+  const mios = (await sql(`select o.name from storage.objects o join auth.users u on u.id::text = o.owner_id where o.bucket_id = 'originales' and u.email in (${Object.values(CORREO).map(c => `'${c}'`).join(', ')})`)).map(x => x.name);
+  const lista = mios.length ? `(${mios.map(x => `'${x}'`).join(', ')})` : `('')`;
+  await sql(`delete from mesa.espejo where copiado = '${CUANDO}' or almacen like 'prueba%' or ruta like '${ALM}/%' or (almacen = 'originales' and ruta in ${lista});
+    delete from mesa.archivos a where a.ruta like '${ALM}/%' or (a.almacen = 'originales' and a.ruta in ${lista})
+      or exists (select 1 from mesa.archivos_clientes c where c.sha256 = a.sha256 and c.cliente like 'prueba-%');`);
+  const quita = async (b, rutas) => { const d = await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(S), 'Content-Type': 'application/json' }, body: { prefixes: rutas } }); if (!d.ok) throw new Fallo(`no se pudieron borrar los archivos de ${b}: ${d.text}`); };
+  if (mios.length) await quita('originales', mios);
+  for (const { id } of await sql(`select id from storage.buckets where id like 'originales-tope-%'`)) {
+    const l = (await sql(`select name from storage.objects where bucket_id = '${id}'`)).map(x => x.name);
+    if (l.length) await quita(id, l);
+    const d = await pedir(`${P.url}/storage/v1/bucket/${id}`, { method: 'DELETE', headers: cab(S) }); if (!d.ok) throw new Fallo(`no se pudo quitar el almacén ${id}: ${d.text}`);
+  }
+}
 // Lo inventado de cualquier pasada (también de una que se cortó): filas, historial, actividad, ordenadores, archivos,
 // clienta, usuarios y su dueño. La actividad solo se borra con la misma llave que su poda (`mesa.poda`); los archivos, con la
 // clave secreta (en el almacén `mesa` no hay política de borrar).
@@ -156,6 +178,7 @@ async function limpiarDatos() {
     const d = await pedir(`${P.url}/storage/v1/object/mesa`, { method: 'DELETE', headers: { ...cab(S), 'Content-Type': 'application/json' }, body: { prefixes: rutas } });
     if (!d.ok) throw new Fallo('no se pudieron borrar los archivos de prueba: ' + d.text);
   }
+  await limpiarOriginales();
   await servicio(`clientes?id=eq.${CLI.id}`, { method: 'DELETE' });
   await servicio(`clientes_borrados?id=eq.${CLI.id}`, { method: 'DELETE' });   // la reserva del id inventado
   for (const c of Object.values(CORREO)) {
@@ -172,6 +195,7 @@ async function limpiarDatos() {
 // El turno, la mínima y la época como estaban. El número de turno nunca baja (un dispositivo con el número viejo ya no
 // escribe); el contador de orden tampoco.
 let FOTO = null;
+const exigir = si => sql(`update public.ajustes_entrada set exigir_codigo = ${si === true} where id and exigir_codigo <> ${si === true}`);   // el código de la app de Kevin (D-262)
 async function restaurar() {
   if (!FOTO) return;
   const t = { ...FOTO.t };
@@ -181,6 +205,7 @@ async function restaurar() {
     (select greatest(s.numero, x.numero), s.dispositivo, s.desde, s.latido, s.cola, s.cola_desde, s.pide, s.pide_desde, s.pide_ultima
        from jsonb_populate_record(null::mesa.turno, '${JSON.stringify(t).replace(/'/g, "''")}'::jsonb) s) where x.id`);
   if (/^[0-9]{1,4}\.[0-9]{1,4}$/.test(FOTO.v)) await sql(`update mesa.ajustes set version_minima = '${FOTO.v}' where id`);
+  if (typeof FOTO.exige === 'boolean') await exigir(FOTO.exige);
   if (/^[0-9a-f-]{36}$/.test(FOTO.epoca || '')) await sql(`update mesa.ajustes set epoca = '${FOTO.epoca}' where id`);
 }
 let cerrando = null;
@@ -238,7 +263,7 @@ async function main() {
   if (!w.ok) throw new Fallo('sin mesa.sql no hay nada que probar');
   w = web('mesa'); ok(w.ok, 'y otra vez');
   FOTO = (await sql(`select to_jsonb(t) - 'orden' as t, (select version_minima from mesa.ajustes where id) as v,
-    (select epoca from mesa.ajustes where id) as epoca from mesa.turno t where id`))[0];
+    (select epoca from mesa.ajustes where id) as epoca, (select exigir_codigo from public.ajustes_entrada where id) as exige from mesa.turno t where id`))[0];
   await limpiarDatos();
   A0 = +(await sql('select coalesce(max(id), 0) as m from mesa.actividad'))[0].m;
   const uk = await usuario(CORREO.k), ua = await usuario(CORREO.a), un = await usuario(CORREO.n);
@@ -766,7 +791,7 @@ async function main() {
   ok(g.ok && g.json && typeof g.json.db_schema === 'string' && !g.json.db_schema.split(',').map(v => v.trim()).includes('mesa') && g.json.jwt_secret === '[clave]',
     'el esquema mesa no está entre los de la API (y pedir tapa el jwt_secret de esa respuesta)', g.ok ? '' : String(g.status));
   for (const [quien, h, guardar] of [['la clienta', cab(P.publica, ka), true], ['la clave pública', cab(P.publica), true], ['la clave secreta', cab(S), false]])
-    for (const t of ['registros', 'historial', 'turno', 'ajustes', 'actividad', 'dispositivos', 'buzon']) {
+    for (const t of ['registros', 'historial', 'turno', 'ajustes', 'actividad', 'dispositivos', 'buzon', 'archivos', 'archivos_clientes', 'espejo']) {
       r = await pedir(`${P.url}/rest/v1/${t}?select=*`, { headers: { ...h, 'Accept-Profile': 'mesa' } }); if (guardar) ajeno.push(r.text);
       ok(!r.ok, `${quien}: ${t} con Accept-Profile: mesa, no`, `${r.status} ${r.text}`);
       r = await pedir(`${P.url}/rest/v1/${t}?select=*`, { headers: h }); if (guardar) ajeno.push(r.text);
@@ -895,9 +920,10 @@ async function main() {
   // esquema 7 (los avisos del iPhone, lote 5 de «Mesa 6.0»): cinco de Kevin y tres solo de la función `avisos` (service_role)
   siete.push('mesa_avisos_aparato', 'mesa_avisos_poner', 'mesa_avisos_clave', 'mesa_avisos_probar', 'mesa_zernio_eventos');
   siete.push('mesa_buzon_dejar', 'mesa_buzon_ver', 'mesa_buzon_tomar', 'mesa_buzon_hecho');   // esquema 12 («Sin frontera», lote 4, D-846): el buzón
+  siete.push('mesa_archivos_apuntar', 'mesa_archivos_ver');   // esquema 14 («Varios aparatos», lote 5, D-1034, D-1036): de quién es cada archivo
   const deLaFuncion = ['mesa_avisos_tic', 'mesa_avisos_hecho', 'mesa_zernio_guardar', 'mesa_guardia_pasada', 'mesa_guardia_correos_hecho'];   // las dos de la guardia, desde el esquema 8 (D-481)
   deLaFuncion.push('mesa_videos_pendientes', 'mesa_videos_hecho');   // esquema 10 (lote 7 de «Mesa 7.0», D-597): el borrado de los vídeos, solo la función `videos`
-  ok(fns.length === 28 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 27 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
+  ok(fns.length === 30 && [...siete, ...deLaFuncion, 'mesa_yo'].every(f => fns.some(y => y.proname === f)) && fns.every(y => +y.firmas === 1), 'las 29 funciones mesa_* y mesa_yo, una sola firma cada una', JSON.stringify(fns.map(y => y.proname)));
   ok(fns.every(y => y.prosecdef && y.conf === '{"search_path=\\"\\""}'), "todas security definer con search_path=''", JSON.stringify(fns.map(y => y.conf)));
   const deKevin = fns.filter(y => !deLaFuncion.includes(y.proname)), soloFuncion = fns.filter(y => deLaFuncion.includes(y.proname));
   ok(deKevin.every(y => !/(^|[{,])(anon)?=X/.test(y.acl) && /authenticated=X/.test(y.acl)), 'ninguna ejecutable por anon ni por PUBLIC; sí por authenticated', JSON.stringify(deKevin.map(y => y.acl)));
@@ -913,7 +939,7 @@ async function main() {
   ok(!usos.length, 'ningún rol de la API usa el esquema mesa ni tiene permisos en sus tablas', JSON.stringify(usos));
   const pols = await sql(`select policyname, permissive from pg_policies where schemaname = 'storage'`);
   const malPol = politicasMal(pols);
-  ok(!malPol.length, 'en storage solo políticas archivos_*, mesa_*, videos_* (D-595) y finanzas_* (D-728), sin borrar en mesa y con sus dos restrictivas', malPol.join(' · '));
+  ok(!malPol.length, 'en storage solo políticas archivos_*, mesa_*, videos_* (D-595) y finanzas_* (D-728), sin cambiar ni borrar en mesa ni en originales y con sus tres restrictivas', malPol.join(' · '));
   ok(!(await sql(`select 1 from pg_publication_tables where schemaname = 'mesa'`)).length, 'nada de mesa en las publicaciones de Realtime');
 
   console.log('Almacén mesa');
@@ -930,41 +956,219 @@ async function main() {
   ok(((await listaK()) || []).includes(RUTA), 'Kevin la ve al listar');
   r = await SK('DELETE', 'object/mesa', { tipo: 'application/json', body: { prefixes: [RUTA] } });
   ok(((await listaK()) || []).includes(RUTA), 'ni Kevin borra desde la Mesa (sin política de borrar: si hace falta, con la clave secreta)', `${r.status} ${r.text}`);
-  const destino = `${ALM}/${sha('copia' + RUN)}.jpg`;
-  for (const [quien, f, tk] of [['la clienta', SA, ka], ['la clave pública', SN, null]]) {
-    const a = await f('GET', `object/authenticated/mesa/${RUTA}`), b = await f('GET', `object/authenticated/mesa/${NOHAY}`);
-    ok(!a.ok && a.status === b.status && a.text === b.text, `${quien}: no la lee, y una ruta que existe y una que no dan la misma respuesta`, `${a.status} ${b.status}`);
-    r = await f('GET', `object/public/mesa/${RUTA}`); ok(!r.ok, `${quien}: ni por la URL pública`, String(r.status));
-    r = await f('POST', `object/sign/mesa/${RUTA}`, { tipo: 'application/json', body: { expiresIn: 60 } }); ok(!r.ok, `${quien}: ni la firma`, `${r.status} ${r.text}`);
-    r = await f('POST', 'object/list/mesa', { tipo: 'application/json', body: { prefix: ALM, limit: 100 } }); ok(!r.ok || (Array.isArray(r.json) && r.json.length === 0), `${quien}: al listar no ve nada`, r.text);
-    r = await f('GET', 'bucket/mesa'); ok(!r.ok, `${quien}: ni el almacén`, `${r.status} ${r.text}`);
-    r = await f('GET', 'bucket'); ok(!r.ok || !(r.json || []).some(y => y && y.id === 'mesa'), `${quien}: ni en la lista de almacenes`, r.text);
-    r = await f('POST', `object/mesa/${ALM}/${sha('intruso' + RUN + quien)}.jpg`, { tipo: 'image/jpeg', body: new Uint8Array(JPG) }); ok(!r.ok, `${quien}: no sube`, `${r.status} ${r.text}`);
-    r = await f('DELETE', 'object/mesa', { tipo: 'application/json', body: { prefixes: [RUTA] } });
-    ok(((await listaK()) || []).includes(RUTA), `${quien}: no borra`, `${r.status} ${r.text}`);
-    if (tk) { r = await pedir(`${P.url}/storage/v1/object/mesa/${RUTA}`, { method: 'PUT', headers: { ...cab(P.publica, tk), 'Content-Type': 'image/jpeg' }, body: new Uint8Array(JPG) }); ajeno.push(r.text); ok(!r.ok, `${quien}: no la cambia`, `${r.status} ${r.text}`); }
-    for (const [nombre, metodo, ruta, cuerpo] of [
-      ['copiarla', 'POST', 'object/copy', { bucketId: 'mesa', sourceKey: RUTA, destinationKey: destino }],
-      ['copiarla a otro almacén', 'POST', 'object/copy', { bucketId: 'mesa', sourceKey: RUTA, destinationBucket: 'fotos', destinationKey: `${CLI.id}/${sha('fuera' + RUN)}.jpg` }],
-      ['moverla', 'POST', 'object/move', { bucketId: 'mesa', sourceKey: RUTA, destinationKey: destino }],
-      ['pedir una URL para subir', 'POST', `object/upload/sign/mesa/${destino}`, {}]]) {
-      r = await f(metodo, ruta, { tipo: 'application/json', body: cuerpo }); ok(!r.ok, `${quien}: no puede ${nombre}`, `${r.status} ${r.text}`);
+  // Nadie más que Kevin, en un almacén de la Mesa: ni leer, ni saber si existe, ni listar, ni subir, ni cambiar, ni copiar, ni mover, ni por partes.
+  // `ruta0`, un archivo de Kevin; `nohay`, uno que no está; `en`, la carpeta (con su barra) o nada; `lista`, lo que ve Kevin.
+  const nadieMas = async (B, { ruta0, nohay, en, lista, mas = [] }) => {
+    const prefix = en.replace(/\/$/, ''), destino = `${en}${sha('copia' + RUN)}.jpg`;
+    for (const [quien, f, tk] of [['la clienta', SA, ka], ['la clave pública', SN, null], ...mas]) {
+      const a = await f('GET', `object/authenticated/${B}/${ruta0}`), b = await f('GET', `object/authenticated/${B}/${nohay}`);
+      ok(!a.ok && a.status === b.status && a.text === b.text, `${quien}: no la lee, y una ruta que existe y una que no dan la misma respuesta`, `${a.status} ${b.status}`);
+      r = await f('GET', `object/public/${B}/${ruta0}`); ok(!r.ok, `${quien}: ni por la URL pública`, String(r.status));
+      r = await f('POST', `object/sign/${B}/${ruta0}`, { tipo: 'application/json', body: { expiresIn: 60 } }); ok(!r.ok, `${quien}: ni la firma`, `${r.status} ${r.text}`);
+      r = await f('POST', `object/list/${B}`, { tipo: 'application/json', body: { prefix, limit: 100 } }); ok(!r.ok || (Array.isArray(r.json) && r.json.length === 0), `${quien}: al listar no ve nada`, r.text);
+      r = await f('GET', `bucket/${B}`); ok(!r.ok, `${quien}: ni el almacén`, `${r.status} ${r.text}`);
+      r = await f('GET', 'bucket'); ok(!r.ok || !(r.json || []).some(y => y && y.id === B), `${quien}: ni en la lista de almacenes`, r.text);
+      r = await f('POST', `object/${B}/${en}${sha('intruso' + RUN + quien)}.jpg`, { tipo: 'image/jpeg', body: new Uint8Array(JPG) }); ok(!r.ok, `${quien}: no sube`, `${r.status} ${r.text}`);
+      r = await f('DELETE', `object/${B}`, { tipo: 'application/json', body: { prefixes: [ruta0] } });
+      ok(((await lista()) || []).includes(ruta0), `${quien}: no borra`, `${r.status} ${r.text}`);
+      if (tk) { r = await pedir(`${P.url}/storage/v1/object/${B}/${ruta0}`, { method: 'PUT', headers: { ...cab(P.publica, tk), 'Content-Type': 'image/jpeg' }, body: new Uint8Array(JPG) }); ajeno.push(r.text); ok(!r.ok, `${quien}: no la cambia`, `${r.status} ${r.text}`); }
+      for (const [nombre, metodo, ruta, cuerpo] of [
+        ['copiarla', 'POST', 'object/copy', { bucketId: B, sourceKey: ruta0, destinationKey: destino }],
+        ['copiarla a otro almacén', 'POST', 'object/copy', { bucketId: B, sourceKey: ruta0, destinationBucket: 'fotos', destinationKey: `${CLI.id}/${sha('fuera' + RUN)}.jpg` }],
+        ['moverla', 'POST', 'object/move', { bucketId: B, sourceKey: ruta0, destinationKey: destino }],
+        ['pedir una URL para subir', 'POST', `object/upload/sign/${B}/${destino}`, {}]]) {
+        r = await f(metodo, ruta, { tipo: 'application/json', body: cuerpo }); ok(!r.ok, `${quien}: no puede ${nombre}`, `${r.status} ${r.text}`);
+      }
+      for (const ruta of [`object/info/${B}/${ruta0}`, `object/info/authenticated/${B}/${ruta0}`, `render/image/authenticated/${B}/${ruta0}`]) {
+        r = await f('GET', ruta); ok(!r.ok, `${quien}: ${ruta.split(`/${B}/`)[0]}, no`, `${r.status} ${r.text}`);
+      }
+      const tus = await f('POST', 'upload/resumable', { h: { 'Tus-Resumable': '1.0.0', 'Upload-Length': String(JPG.length),
+        'Upload-Metadata': `bucketName ${Buffer.from(B).toString('base64')},objectName ${Buffer.from(destino).toString('base64')},contentType ${Buffer.from('image/jpeg').toString('base64')}` } });
+      let tusOk = tus.ok;
+      if (tus.ok && tus.status === 201) {   // si deja empezar, que no deje terminar
+        const loc = (await fetch(`${P.url}/storage/v1/upload/resumable`, { method: 'POST', headers: { ...cab(P.publica, tk || undefined), 'Tus-Resumable': '1.0.0', 'Upload-Length': String(JPG.length),
+          'Upload-Metadata': `bucketName ${Buffer.from(B).toString('base64')},objectName ${Buffer.from(destino).toString('base64')}` } })).headers.get('location');
+        const pt = loc ? await fetch(loc, { method: 'PATCH', headers: { ...cab(P.publica, tk || undefined), 'Tus-Resumable': '1.0.0', 'Upload-Offset': '0', 'Content-Type': 'application/offset+octet-stream' }, body: new Uint8Array(JPG) }) : { ok: false };
+        tusOk = pt.ok;
+      }
+      ok(!tusOk && !((await lista()) || []).includes(destino), `${quien}: tampoco sube por TUS (subida por partes)`, `${tus.status} ${tus.text}`);
     }
-    for (const ruta of [`object/info/mesa/${RUTA}`, `object/info/authenticated/mesa/${RUTA}`, `render/image/authenticated/mesa/${RUTA}`]) {
-      r = await f('GET', ruta); ok(!r.ok, `${quien}: ${ruta.split('/mesa/')[0]}, no`, `${r.status} ${r.text}`);
-    }
-    const tus = await f('POST', 'upload/resumable', { h: { 'Tus-Resumable': '1.0.0', 'Upload-Length': String(JPG.length),
-      'Upload-Metadata': `bucketName ${Buffer.from('mesa').toString('base64')},objectName ${Buffer.from(destino).toString('base64')},contentType ${Buffer.from('image/jpeg').toString('base64')}` } });
-    let tusOk = tus.ok;
-    if (tus.ok && tus.status === 201) {   // si deja empezar, que no deje terminar
-      const loc = (await fetch(`${P.url}/storage/v1/upload/resumable`, { method: 'POST', headers: { ...cab(P.publica, tk || undefined), 'Tus-Resumable': '1.0.0', 'Upload-Length': String(JPG.length),
-        'Upload-Metadata': `bucketName ${Buffer.from('mesa').toString('base64')},objectName ${Buffer.from(destino).toString('base64')}` } })).headers.get('location');
-      const pt = loc ? await fetch(loc, { method: 'PATCH', headers: { ...cab(P.publica, tk || undefined), 'Tus-Resumable': '1.0.0', 'Upload-Offset': '0', 'Content-Type': 'application/offset+octet-stream' }, body: new Uint8Array(JPG) }) : { ok: false };
-      tusOk = pt.ok;
-    }
-    ok(!tusOk && !((await listaK()) || []).includes(destino), `${quien}: tampoco sube por TUS (subida por partes)`, `${tus.status} ${tus.text}`);
-  }
+  };
+  await nadieMas('mesa', { ruta0: RUTA, nohay: NOHAY, en: ALM + '/', lista: listaK });
   ok(((await listaK()) || []).length === 1, 'y en el almacén sigue solo la de Kevin');
+
+  // ---- varios-aparatos · lote 5 · el almacén de originales y de quién es cada archivo (esquema 14, D-1032 a D-1036) ----
+  console.log('Almacén originales');
+  {
+    const SX = almacen(kn, true), B = 'originales', foto = c => Buffer.concat([JPG, Buffer.from(`original-${RUN}-${c}`)]), de = c => `${sha(foto(c))}.jpg`;
+    const sube = (b, ruta, bytes, tipo = 'image/jpeg', o = {}) => SK('POST', `object/${b}/${ruta}`, { tipo, body: new Uint8Array(bytes), ...o });
+    const lista = async () => { const q = await SK('POST', `object/list/${B}`, { tipo: 'application/json', body: { prefix: '', limit: 1000 } }); return q.ok && Array.isArray(q.json) ? q.json.map(y => y.name) : null; };
+    // por partes (TUS), como los subirá la Mesa: cada parte de 6 MB menos la última. Da lo que contesta al empezar y a cada parte
+    const porPartes = async (b, ruta, bytes, tipo = 'image/jpeg') => {
+      const b64 = x => Buffer.from(x).toString('base64'), h = { ...cab(P.publica, kk), 'Tus-Resumable': '1.0.0' }, va = [];
+      const c = await fetch(`${P.url}/storage/v1/upload/resumable`, { method: 'POST', headers: { ...h, 'Upload-Length': String(bytes.length), 'x-upsert': 'false', 'Upload-Metadata': `bucketName ${b64(b)},objectName ${b64(ruta)},contentType ${b64(tipo)}` } });
+      await c.text(); va.push(c.status); const donde = c.headers.get('location');
+      for (let i = 0; c.ok && donde && i < bytes.length; i += 6291456) {
+        const p = await fetch(donde, { method: 'PATCH', headers: { ...h, 'Upload-Offset': String(i), 'Content-Type': 'application/offset+octet-stream' }, body: new Uint8Array(bytes.subarray(i, i + 6291456)) });
+        await p.text(); va.push(p.status); if (!p.ok) break;
+      }
+      return va;
+    };
+    const O1 = de('uno'), T1 = foto('uno').length;
+    const [bk] = await sql(`select public, file_size_limit, allowed_mime_types as tipos from storage.buckets where id = '${B}'`);
+    ok(bk && bk.public === false && +bk.file_size_limit === 209715200 && JSON.stringify(bk.tipos) === '["image/jpeg","image/png","image/webp"]', 'AO1 privado, 200 MB por archivo y solo JPEG, PNG y WebP', JSON.stringify(bk));
+    r = await sube(B, O1, foto('uno')); ok(r.ok, 'AO2 Kevin sube un original por su huella, sin carpeta', r.text);
+    r = await sube(B, O1, foto('uno')); ok(!r.ok && (es(r, 409) || /exist|duplicate/i.test(r.text)), 'AO2 otra vez, «ya existe»', `${r.status} ${r.text}`);
+    r = await sube(B, O1, Buffer.from('otra cosa'), 'image/jpeg', { upsert: true }); ok(!r.ok, 'AO2 no se sobrescribe ni con x-upsert', `${r.status} ${r.text}`);
+    r = await pedir(`${P.url}/storage/v1/object/${B}/${O1}`, { method: 'PUT', headers: { ...cab(P.publica, kk), 'Content-Type': 'image/jpeg' }, body: new Uint8Array(JPG) }); ok(!r.ok, 'AO2 ni se cambia', `${r.status} ${r.text}`);
+    r = await SK('POST', 'object/move', { tipo: 'application/json', body: { bucketId: B, sourceKey: O1, destinationKey: de('movida') } }); ok(!r.ok, 'AO2 ni se mueve', `${r.status} ${r.text}`);
+    await SK('DELETE', `object/${B}`, { tipo: 'application/json', body: { prefixes: [O1] } });
+    ok(((await lista()) || []).includes(O1), 'AO2 ni la borra Kevin desde la Mesa (y la ve al listar)');
+    r = await SK('GET', `object/authenticated/${B}/${O1}`); ok(r.ok, 'AO2 Kevin lo lee', String(r.status));
+    for (const [txt, ruta, tipo] of [['con carpeta', `files/${de('c')}`, 'image/jpeg'], ['que no es una huella', `foto-${RUN}.jpg`, 'image/jpeg'], ['en mayúsculas', de('m').toUpperCase().replace('.JPG', '.jpg'), 'image/jpeg'],
+      ['de un carácter más', 'a' + de('l'), 'image/jpeg'], ['.heic', de('h').replace('.jpg', '.heic'), 'image/jpeg'], ['.pdf', de('p').replace('.jpg', '.pdf'), 'image/jpeg'], ['sin extensión', de('s').replace('.jpg', ''), 'image/jpeg'],
+      ['de un tipo que no es una foto', de('t'), 'application/pdf'], ['HEIC', de('i'), 'image/heic']]) {
+      r = await sube(B, ruta, foto(txt), tipo); ok(!r.ok, `AO3 uno ${txt} no entra`, `${r.status} ${r.text}`);
+    }
+    const grande = Buffer.concat([foto('grande'), Buffer.alloc(6291456 + 1000, 7)]), OG = `${sha(grande)}.png`;
+    let va = await porPartes(B, OG, grande, 'image/png'); ok(va.join() === '201,204,204', 'AO4 Kevin sube uno por partes (6 MB y el resto)', va.join());
+    va = await porPartes(B, `files/${OG}`, foto('x')); ok(va.at(-1) >= 400, 'AO4 por partes tampoco entra uno con carpeta', va.join());
+    va = await porPartes(B, de('pdf'), foto('pdf'), 'application/pdf'); ok(va.at(-1) >= 400, 'AO4 ni uno que no es una foto', va.join());
+    console.log('Nadie más, en originales');
+    await nadieMas(B, { ruta0: O1, nohay: de('no-hay'), en: '', lista, mas: [['quien no es de nadie', SX, kn]] });
+    ok(JSON.stringify(((await lista()) || []).filter(x => [O1, OG].includes(x) || [de('c'), de('t'), de('i'), de('pdf'), de('movida')].includes(x)).sort()) === JSON.stringify([O1, OG].sort()), 'AO4 y en el almacén solo están los dos de Kevin');
+    // el tope: 200 MB no caben en el plan de pruebas, así que se ve con un almacén pequeño, igual y con 1 MB
+    const PEQ = `originales-tope-${RUN}`, MB1 = 1048576, glob = +((await gestion(`projects/${P.ref}/config/storage`)).json || {}).fileSizeLimit;
+    await sql(`insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('${PEQ}', '${PEQ}', false, ${MB1}, array['image/jpeg'])`);
+    const conS = (ruta, n) => pedir(`${P.url}/storage/v1/object/${PEQ}/${ruta}`, { method: 'POST', headers: { ...cab(S), 'Content-Type': 'image/jpeg' }, body: new Uint8Array(Buffer.alloc(n, 1)) });
+    r = await conS('justo.jpg', MB1); ok(r.ok, 'AO5 en el tope justo, entra (almacén pequeño)', r.text);
+    r = await conS('mas.jpg', MB1 + 1); ok(!r.ok, 'AO5 un byte más, no, ni con la clave secreta', r.text);
+    if (glob < 209715200) console.log(`  (sin probar aquí: uno de 200 MB de verdad; este proyecto deja ${Math.round(glob / 1048576)} MB por archivo)`);
+
+    console.log('De quién es cada archivo (mesa_archivos_apuntar y mesa_archivos_ver)');
+    const h = x => x.slice(0, 64).replace(/^.*\//, ''), C1 = 'prueba-c1', C2 = 'prueba-c2', sh = c => sha(foto(c));
+    const ap = l => K('mesa_archivos_apuntar', { archivos: l }), ver = (...l) => K('mesa_archivos_ver', { huellas: l });
+    const uno = (c, o = {}) => ({ sha256: sh(c), tam: foto(c).length, almacen: B, ruta: de(c), clientes: [C1], ...o });
+    const filaA = async s => (await sql(`select a.*, (select jsonb_agg(c.cliente order by c.cliente) from mesa.archivos_clientes c where c.sha256 = a.sha256) as de from mesa.archivos a where a.sha256 = '${s}'`))[0] || null;
+    const cuantos = async () => +(await sql('select count(*) as n from mesa.archivos'))[0].n;
+    const fallo = (q, i, codigo) => bien(q) && q.json.archivos[i].ok === false && q.json.archivos[i].codigo === codigo && !!q.json.archivos[i].mensaje;
+    const espejos = async () => +(await sql('select count(*) as n from mesa.espejo'))[0].n, esp0 = await espejos();
+    const n0 = await cuantos(), objetos = async () => +(await sql(`select count(*) as n from storage.objects where bucket_id = '${B}'`))[0].n, obj0 = (await objetos()) - 2;   // menos los dos de arriba
+    r = await ap([uno('falta')]); ok(fallo(r, 0, 'no_esta') && r.json.apuntados === 0 && r.json.fallan === 1 && !(await filaA(sh('falta'))), 'AO6 uno que no está arriba: «no_esta», y no se apunta', r.text);
+    r = await ap([uno('uno', { tam: T1 + 1 })]); ok(fallo(r, 0, 'peso') && r.json.archivos[0].arriba === T1 && !(await filaA(sh('uno'))), 'AO6 uno que arriba pesa otra cosa: «peso», con lo que pesa, y no se apunta', r.text);
+    r = await ap([uno('uno')]); let f = await filaA(sh('uno')); const llego1 = f && f.llego;
+    ok(bien(r) && r.json.apuntados === 1 && r.json.fallan === 0 && r.json.archivos[0].ok === true && r.json.archivos[0].sha256 === sh('uno') && r.json.epoca === (await sql('select epoca from mesa.ajustes where id'))[0].epoca && r.json.hora, 'AO7 uno entero en `originales`: apuntado', r.text);
+    ok(f && +f.tam === T1 && f.tipo === 'image/jpeg' && f.almacen === B && f.ruta === O1 && f.llego && f.borrado === null && JSON.stringify(f.de) === JSON.stringify([C1]), 'AO7 con su peso, su tipo, su sitio, cuándo llegó y de quién es', JSON.stringify(f));
+    r = await ap([uno('uno', { clientes: [C2, C2] })]); f = await filaA(sh('uno'));
+    ok(bien(r) && r.json.apuntados === 1 && JSON.stringify(f.de) === JSON.stringify([C1, C2]) && f.llego === llego1, 'AO8 apuntarlo otra vez con otro cliente lo suma (también repetido en la lista), y llegó cuando llegó', JSON.stringify(f));
+    r = await ap([uno('uno', { clientes: [] })]); f = await filaA(sh('uno')); ok(bien(r) && f.de.length === 2, 'AO8 sin clientes, no quita a ninguno', JSON.stringify(f));
+    r = await ap([{ sha256: h(OG), tam: grande.length, almacen: B, ruta: OG, clientes: [] }]); f = await filaA(h(OG));
+    ok(bien(r) && r.json.apuntados === 1 && f && +f.tam === grande.length && f.tipo === 'image/png' && f.de === null, 'AO9 el que subió por partes, igual; y uno puede no ser de ningún cliente', r.text + JSON.stringify(f));
+    // en `mesa`: lo que subió tal cual (una foto pequeña y un PDF); y lo que es solo su copia, no
+    const pdf = Buffer.from(`%PDF-1.4 inventado ${RUN}`), RP = `${ALM}/${sha(pdf)}.pdf`, RC = `${ALM}/${sh('copia')}.jpg`, ori = sh('original-de-la-copia');
+    await sube('mesa', RP, pdf, 'application/pdf'); await sube('mesa', RC, foto('copia'));
+    r = await ap([{ sha256: sha(JPG), tam: JPG.length, almacen: 'mesa', ruta: RUTA, clientes: [C1] }, { sha256: sha(pdf), tam: pdf.length, almacen: 'mesa', ruta: RP, clientes: [C2] }]);
+    ok(bien(r) && r.json.apuntados === 2 && (await filaA(sha(JPG))).almacen === 'mesa' && (await filaA(sha(pdf))).tipo === 'application/pdf', 'AO10 lo que subió tal cual se apunta en `mesa`, con su ruta (una foto y un PDF)', r.text);
+    r = await ap([{ sha256: ori, tam: foto('copia').length, almacen: 'mesa', ruta: RC, clientes: [C1] }]);
+    ok(fallo(r, 0, 'forma') && !(await filaA(ori)), 'AO10 la copia de 2.560 px no pasa por el original: su ruta lleva otra huella', r.text);
+    await sube(B, `${sha(JPG)}.jpg`, JPG); await espera(20);
+    const antes = await filaA(sha(JPG)); r = await ap([{ sha256: sha(JPG), tam: JPG.length, almacen: B, ruta: `${sha(JPG)}.jpg`, clientes: [C2] }]); f = await filaA(sha(JPG));
+    ok(bien(r) && f.almacen === B && f.ruta === `${sha(JPG)}.jpg` && f.llego > antes.llego && JSON.stringify(f.de) === JSON.stringify([C1, C2]), 'AO10 si luego está en `originales`, su sitio es el último comprobado y sus clientes siguen', JSON.stringify(f));
+    // uno malo no tira a los demás, y contesta en orden
+    await sube(B, de('dos'), foto('dos'));
+    r = await ap([uno('falta'), uno('dos'), { nada: 1 }, uno('uno', { tam: 5 })]);
+    ok(bien(r) && r.json.apuntados === 1 && r.json.fallan === 3 && r.json.archivos.map(x => x.codigo || 'ok').join() === 'no_esta,ok,forma,peso' && r.json.archivos[2].sha256 === null && !!(await filaA(sh('dos'))), 'AO11 en una lista, cada uno con lo suyo y en su orden: uno malo no tira a los demás', r.text);
+    const n1 = await cuantos(), cu = l => Array.from({ length: l }, (_, i) => `prueba-m${i}`);
+    const malos = [['un texto', 'hola'], ['nulo', null], ['una lista', []], ['sin huella', uno('uno', { sha256: undefined })], ['la huella en mayúsculas', uno('uno', { sha256: sh('uno').toUpperCase() })], ['la huella con algo detrás', uno('uno', { sha256: sh('uno') + '\n' })], ['una huella que es un patrón', uno('uno', { sha256: '('.repeat(64) })],
+      ['el peso en texto', uno('uno', { tam: String(T1) })], ['el peso con decimales', uno('uno', { tam: T1 + 0.5 })], ['el peso 0', uno('uno', { tam: 0 })], ['el peso negativo', uno('uno', { tam: -T1 })], ['un peso enorme', uno('uno', { tam: 1e30 })], ['sin peso', uno('uno', { tam: null })],
+      ['otro almacén', uno('uno', { almacen: 'fotos' })], ['sin almacén', uno('uno', { almacen: undefined })], ['la ruta de otra huella', uno('uno', { ruta: de('dos') })], ['la ruta con carpeta en `originales`', uno('uno', { ruta: 'files/' + O1 })], ['la ruta sin carpeta en `mesa`', uno('uno', { almacen: 'mesa' })], ['un PDF en `originales`', uno('uno', { ruta: sh('uno') + '.pdf' })], ['sin ruta', uno('uno', { ruta: null })],
+      ['sin decir los clientes', uno('uno', { clientes: undefined })], ['los clientes en texto', uno('uno', { clientes: C1 })], ['un cliente que es un número', uno('uno', { clientes: [7] })], ['un cliente nulo', uno('uno', { clientes: [null] })], ['un cliente vacío', uno('uno', { clientes: [''] })], ['un cliente de 81 letras', uno('uno', { clientes: ['prueba-' + 'a'.repeat(74)] })], ['un cliente con un salto de línea', uno('uno', { clientes: ['prueba-\n'] })], ['51 clientes', uno('uno', { clientes: cu(51) })]];
+    r = await ap(malos.map(x => x[1])); const mal = bien(r) ? malos.filter((x, i) => !fallo(r, i, 'forma')).map(x => x[0]) : ['todo'];
+    ok(!mal.length && r.json.fallan === malos.length && (await cuantos()) === n1 && (await filaA(sh('uno'))).de.length === 2, `AO12 ${malos.length} maneras de pedirlo mal: «forma» cada una y nada cambia`, mal.join(' · ') + r.text.slice(0, 120));
+    r = await ap([uno('dos', { clientes: cu(50) })]); ok(bien(r) && r.json.apuntados === 1 && (await filaA(sh('dos'))).de.length === 51, 'AO12 50 clientes, sí', r.text);
+    for (const [txt, v] of [['un objeto', {}], ['vacía', []], ['nula', null], ['un texto', 'x']]) { r = await ap(v); ok(rech(r, 'forma', 400), `AO13 una lista ${txt}: «forma»`, `${r.status} ${r.text}`); }
+    const muchos = c => Array.from({ length: c }, (_, i) => uno('falta-' + i));
+    r = await ap(muchos(201)); ok(rech(r, 'tope', 413) && r.json.error.maximo === 200 && r.json.error.tiene === 201, 'AO13 201 a la vez: «tope»', r.text.slice(0, 200));
+    r = await ap(muchos(200)); ok(bien(r) && r.json.fallan === 200, 'AO13 200, sí', r.text.slice(0, 200));
+    const dosV = await Promise.all([ap([uno('dos', { clientes: ['prueba-p1'] }), uno('uno', { clientes: ['prueba-p1'] })]), ap([uno('uno', { clientes: ['prueba-p2'] }), uno('dos', { clientes: ['prueba-p2'] })])]);
+    const conP = async c => (await filaA(sh(c))).de.filter(x => /^prueba-p[12]$/.test(x)).length;
+    ok(dosV.every(q => bien(q) && q.json.apuntados === 2) && (await conP('uno')) === 2 && (await conP('dos')) === 2, 'AO14 dos aparatos a la vez con las mismas fotos: los dos entran y no se pierde ningún cliente', dosV.map(q => q.text).join(' · '));
+    // y de una en una: con otra llamada a medias (aquí, el mismo cerrojo cogido 4 s), la segunda espera; si no, dos listas cruzadas podrían pararse la una a la otra
+    const aMedias = sql(`do $c$ begin perform pg_advisory_xact_lock(hashtextextended('mesa.archivos', 0)); perform pg_sleep(4); end $c$`); await espera(1200);
+    const t0 = Date.now(); r = await ap([uno('uno')]); ok(bien(r) && Date.now() - t0 > 1500, 'AO14 una llamada espera a la que está a medias', `${Date.now() - t0} ms`); await aMedias;
+    ok((await cuantos()) === n0 + 5, 'AO14 y solo están los cinco archivos que de verdad llegaron');
+
+    // ver: lo que dice, y el espejo
+    const V = async s => { const q = await ver(s); return bien(q) ? q.json.archivos[0] : { error: q.text }; };
+    const espejo = (ruta, tam, s, al = B) => sql(`insert into mesa.espejo (almacen, ruta, tam, sha256, copiado) values ('${al}', '${ruta}', ${tam}, '${s}', '${CUANDO}') on conflict (almacen, ruta) do update set tam = excluded.tam, sha256 = excluded.sha256`);
+    r = await ver(sh('uno'), sh('falta'), 'x', h(OG)); f = bien(r) && r.json.archivos.find(x => x.sha256 === sh('uno'));
+    ok(bien(r) && r.json.archivos.length === 2 && f && f.tam === T1 && f.tipo === 'image/jpeg' && f.almacen === B && f.ruta === O1 && f.llego && f.borrado === null && f.clientes.length === 4 && f.arriba === true && f.copiado === null && f.copia_mal === false, 'AO15 ver: los apuntados con todo lo suyo; los que no han llegado no salen; sin copia, `copiado` nulo', r.text);
+    ok(JSON.stringify(r.json.archivos.find(x => x.sha256 === h(OG)).clientes) === '[]', 'AO15 uno sin clientes, lista vacía');
+    await espejo(O1, T1, sh('uno')); f = await V(sh('uno')); ok(Date.parse(f.copiado) === Date.parse(CUANDO) && f.copia_mal === false, 'AO16 en la copia, con su huella y su peso: `copiado` dice cuándo', JSON.stringify(f));
+    await espejo(O1, T1, sh('otra')); f = await V(sh('uno')); ok(f.copiado === null && f.copia_mal === true, 'AO16 si lo que se bajó tenía otra huella: no está copiado, y lo dice', JSON.stringify(f));
+    await espejo(O1, T1 - 1, sh('uno')); f = await V(sh('uno')); ok(f.copiado === null && f.copia_mal === true, 'AO16 con otro peso, igual', JSON.stringify(f));
+    await espejo(RUTA, JPG.length, sha(JPG), 'mesa'); f = await V(sha(JPG)); ok(f.copiado === null && f.copia_mal === false, 'AO16 la copia de otro sitio no cuenta por la suya', JSON.stringify(f));
+    await pedir(`${P.url}/storage/v1/object/${B}`, { method: 'DELETE', headers: { ...cab(S), 'Content-Type': 'application/json' }, body: { prefixes: [de('dos')] } });
+    f = await V(sh('dos')); ok(f.arriba === false && f.llego, 'AO17 si alguien lo quita del almacén, `arriba` dice que ya no está', JSON.stringify(f));
+    await sql(`update mesa.archivos set tam = tam + 1 where sha256 = '${sh('uno')}'`); f = await V(sh('uno')); await sql(`update mesa.archivos set tam = ${T1} where sha256 = '${sh('uno')}'`);
+    ok(f.arriba === false, 'AO17 ni si arriba pesa otra cosa que la apuntada', JSON.stringify(f));
+    await sql(`update mesa.archivos set borrado = now(), llego = '2026-01-01' where sha256 = '${sh('dos')}'`); await sube(B, de('dos'), foto('dos'));
+    f = await V(sh('dos')); ok(!!f.borrado, 'AO17 cuándo se borró, si está puesto', JSON.stringify(f));
+    await ap([uno('dos')]); f = await V(sh('dos')); ok(f.borrado === null && f.arriba === true && f.llego > '2026-06', 'AO17 y al volver a llegar, deja de estar borrado y llega otra vez', JSON.stringify(f));
+    for (const [txt, v] of [['vacía', []], ['nula', null]]) { r = await K('mesa_archivos_ver', { huellas: v }); ok(rech(r, 'forma', 400), `AO18 ver una lista ${txt}: «forma»`, `${r.status} ${r.text}`); }
+    r = await ver(...Array.from({ length: 1001 }, (_, i) => sha('v' + i))); ok(rech(r, 'tope', 413), 'AO18 ver 1.001: «tope»', r.text);
+    r = await ver(...Array.from({ length: 999 }, (_, i) => sha('v' + i)), sh('uno')); ok(bien(r) && r.json.archivos.length === 1, 'AO18 ver 1.000, sí', r.text.slice(0, 200));
+
+    // el espejo: nada que pueda llamar la Mesa lo escribe (D-1035)
+    const espejo0 = JSON.stringify(await sql(`select * from mesa.espejo where almacen in ('${B}', 'mesa') order by almacen, ruta`));
+    await ap([uno('uno'), uno('dos')]); await ver(sh('uno'), sh('dos'));
+    ok(JSON.stringify(await sql(`select * from mesa.espejo where almacen in ('${B}', 'mesa') order by almacen, ruta`)) === espejo0, 'AO19 apuntar y ver no tocan el espejo');
+    // las que lo nombran y las que llaman a esas: de las que se pueden llamar por la API, solo la que lo lee. Una de la copia, de su usuario y de nadie más, puede (lote 10)
+    const nombran = await sql(`with f as (select p.oid, p.oid::regprocedure::text as f, p.proname, p.prosrc, p.pronamespace::regnamespace::text = 'public' or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
+          or has_function_privilege('service_role', p.oid, 'execute') as api, p.prosrc ~* '(insert\\s+into|update|delete\\s+from|merge\\s+into|truncate)\\s+(only\\s+)?(table\\s+)?mesa\\.espejo' as escribe
+        from pg_proc p where p.pronamespace::regnamespace::text !~ '^(pg_|information_schema)'), n as (select * from f where prosrc ~* 'espejo')
+      select f, escribe from f where api and (prosrc ~* 'espejo' or exists (select 1 from n where n.oid <> f.oid and not n.api and f.prosrc ~ ('\\m' || n.proname || '\\M')))`);
+    ok(nombran.length === 1 && nombran[0].f === 'mesa_archivos_ver(text[])' && nombran[0].escribe === false, 'AO19 nada que se pueda llamar por la API escribe en el espejo: solo lo nombra la que lo lee', JSON.stringify(nombran));
+    ok(!(await sql(`select 1 from pg_trigger t where not t.tgisinternal and t.tgrelid in ('mesa.archivos'::regclass, 'mesa.archivos_clientes'::regclass, 'mesa.espejo'::regclass)`)).length, 'AO19 ni un disparador');
+    for (const perfil of ['mesa', 'public']) { r = await pedir(`${P.url}/rest/v1/espejo`, { method: 'POST', headers: { ...cab(P.publica, kk), 'Content-Profile': perfil, 'Content-Type': 'application/json' }, body: { almacen: B, ruta: de('falsa'), tam: 1, sha256: sh('falsa'), copiado: CUANDO } }); ok(!r.ok, `AO19 ni Kevin, por la API (${perfil})`, `${r.status} ${r.text}`); }
+    for (const [txt, q] of [['archivos: una huella que no lo es', `insert into mesa.archivos (sha256, tam, tipo, almacen, ruta) values ('x', 1, 'image/jpeg', 'originales', 'x.jpg')`], ['archivos: la ruta de otra huella', `insert into mesa.archivos (sha256, tam, tipo, almacen, ruta) values ('${sh('q')}', 1, 'image/jpeg', 'originales', '${de('w')}')`],
+      ['archivos: otro almacén', `insert into mesa.archivos (sha256, tam, tipo, almacen, ruta) values ('${sh('q')}', 1, 'image/jpeg', 'videos', '${de('q')}')`], ['archivos: sin ruta', `insert into mesa.archivos (sha256, tam, tipo, almacen) values ('${sh('q')}', 1, 'image/jpeg', 'originales')`], ['clientes: de un archivo que no está', `insert into mesa.archivos_clientes (sha256, cliente) values ('${sh('q')}', 'prueba-x')`],
+      ['espejo: sin su huella', `insert into mesa.espejo (almacen, ruta, tam, copiado) values ('prueba', 'x', 1, now())`], ['espejo: sin decir cuándo', `insert into mesa.espejo (almacen, ruta, tam, sha256) values ('prueba', 'x', 1, '${sh('q')}')`]]) ok(!(await sqlIntento(q)).ok, `AO20 ${txt}: la tabla no lo admite`);
+
+    // nadie más que Kevin, y Kevin sin su código
+    const todo = async () => JSON.stringify(await sql(`select (select jsonb_agg(a order by a.sha256) from mesa.archivos a) as a, (select jsonb_agg(c order by c.sha256, c.cliente) from mesa.archivos_clientes c) as c`)), todo0 = await todo();
+    for (const [fn, args] of [['mesa_archivos_apuntar', { archivos: [uno('uno', { clientes: ['prueba-intruso'] })] }], ['mesa_archivos_ver', { huellas: [sh('uno')] }]]) {
+      r = await A(fn, args); ok(rech(r, 'permiso', 403) && Object.keys(r.json).length === 2 && Object.keys(r.json.error).length === 3, `AO21 la clienta: ${fn} da «permiso» (403) y nada más`, `${r.status} ${r.text}`);
+      r = await NAD(fn, args); ok(rech(r, 'permiso', 403), `AO21 quien no es de nadie: ${fn}, igual`, `${r.status} ${r.text}`);
+      r = await N(fn, args); ok(!r.ok && es(r, 401), `AO21 la clave pública: ${fn} no llega (401)`, `${r.status} ${r.text}`);
+      r = await rest(P, 'rpc/' + fn, { method: 'POST', apikey: S, body: args }); ok(!r.ok, `AO21 ni la clave secreta: ${fn}`, `${r.status} ${r.text}`);
+    }
+    // Kevin sin el código de su app, con el interruptor encendido como en el real (al acabar, como estaba)
+    const sinC = await entrar(CORREO.k); await exigir(true);
+    try {
+      r = await K('mesa_archivos_ver', { huellas: [sh('uno')] }); ok(bien(r), 'AO21 con el código de su app, Kevin sigue entrando', r.text);
+      r = await rpcDe(sinC)('mesa_archivos_apuntar', { archivos: [uno('uno', { clientes: ['prueba-sincodigo'] })] }); ok(rech(r, 'verificacion', 401), 'AO21 Kevin sin el código de su app no apunta', r.text);
+      r = await rpcDe(sinC)('mesa_archivos_ver', { huellas: [sh('uno')] }); ok(rech(r, 'verificacion', 401), 'AO21 ni ve', r.text);
+      r = await almacen(sinC)('GET', `object/authenticated/${B}/${O1}`); ok(!r.ok, 'AO21 ni lee un original', `${r.status} ${r.text}`);
+      r = await almacen(sinC)('POST', `object/${B}/${de('sincodigo')}`, { tipo: 'image/jpeg', body: new Uint8Array(foto('sincodigo')) }); ok(!r.ok, 'AO21 ni sube', `${r.status} ${r.text}`);
+      ok((await todo()) === todo0, 'AO21 y las tablas siguen igual');
+    } finally { await exigir(FOTO.exige); }
+
+    // la restrictiva cierra de verdad: con una política de más, abierta a todos, sigue sin entrar nadie (D-1032)
+    await sql(`create policy mesa_originales_prueba_abierta on storage.objects for all to public using (bucket_id = '${B}') with check (bucket_id = '${B}')`);
+    try {
+      for (const [quien, f2] of [['la clienta', SA], ['quien no es de nadie', SX], ['la clave pública', SN]]) {
+        r = await f2('GET', `object/authenticated/${B}/${O1}`); ok(!r.ok, `AO23 con una política abierta a todos, ${quien} sigue sin leer`, `${r.status} ${r.text}`);
+        r = await f2('POST', `object/${B}/${de('colado' + quien)}`, { tipo: 'image/jpeg', body: new Uint8Array(foto('colado' + quien)) }); ok(!r.ok, `AO23 ni sube`, `${r.status} ${r.text}`);
+        r = await f2('DELETE', `object/${B}`, { tipo: 'application/json', body: { prefixes: [O1] } }); ok(((await lista()) || []).includes(O1), 'AO23 ni borra', `${r.status} ${r.text}`);
+      }
+    } finally { await sql('drop policy if exists mesa_originales_prueba_abierta on storage.objects'); }
+
+    await limpiarOriginales();
+    const queda = { archivos: (await cuantos()) - n0, objetos: (await objetos()) - obj0, espejo: (await espejos()) - esp0, almacen: (await sql(`select 1 from storage.buckets where id = '${PEQ}'`)).length };
+    ok(Object.values(queda).every(x => x === 0), 'AO22 lo inventado, fuera: ni un archivo, ni una fila, ni el almacén pequeño', JSON.stringify(queda));
+  }
+
 
   console.log('La orden de la terminal');
   await servicio('miembros', { method: 'POST', body: { user_id: uk, cliente_id: CLI.id, nombre: 'Kevin Prueba' } });

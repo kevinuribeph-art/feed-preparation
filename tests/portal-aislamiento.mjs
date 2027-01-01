@@ -41,6 +41,8 @@ const CLAVE = 'Pr-' + randomBytes(16).toString('hex'); // solo para estos usuari
 const JPG = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 const FE = `prueba-esporadica/s-${sha('foto-e')}.jpg`, FA = `prueba-norte/${sha('foto-a')}.jpg`, FAH = `prueba-norte/${sha('foto-oculta')}.jpg`, FB = `prueba-sur/${sha('foto-b')}.jpg`, PDFB = 'prueba-sur/f-b1.pdf';
+const ORIB = Buffer.concat([JPG, Buffer.from('original de prueba del aislamiento')]), ORI = `${sha(ORIB)}.jpg`;   // un original de la Mesa (D-1032)
+const gestionSql = async query => { const g = await gestion(`projects/${P.ref}/database/query`, { method: 'POST', body: { query } }); if (!g.ok) throw new Fallo(`SQL de la prueba (${g.status}): ${g.text}`); return g.json || []; };
 // Columnas que un usuario puede leer (las demás no tienen permiso: `return=representation` las pide todas si no se dicen).
 const C_PUB = 'cliente_id,pid,mes,orden,tipo,nombre,fecha,sin_hora,caption,imagenes,estado,version,visible,enviada';
 const C_APR = 'id,cliente_id,pid,version,decision,motivo,diapositiva,autor_nombre,hora';
@@ -92,8 +94,9 @@ const firmarFn = (tk, bucket, rutas) => pedir(`${P.url}/functions/v1/firmar`, { 
 async function limpiar() {
   await servicio(`clientes?id=in.(${A.id},${B.id},${BORRADO},${NUEVO},${E.id})`, { method: 'DELETE' });
   await servicio(`clientes_borrados?id=in.(${A.id},${B.id},${BORRADO},${NUEVO},${E.id})`, { method: 'DELETE' });   // la reserva de los inventados
-  for (const [b, rutas] of [['fotos', [FA, FAH, FB, FE]], ['facturas', [PDFB]]])
+  for (const [b, rutas] of [['fotos', [FA, FAH, FB, FE]], ['facturas', [PDFB]], ['originales', [ORI, `${sha('intruso')}.jpg`]]])
     await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(S), 'Content-Type': 'application/json' }, body: { prefixes: rutas } });
+  await gestionSql(`do $l$ begin if to_regclass('mesa.archivos') is not null then delete from mesa.archivos where sha256 = '${ORI.slice(0, 64)}'; end if; end $l$`);
   for (const c of Object.values(CORREO)) {
     const u = await usuarioPorCorreo(P, c).catch(() => null);
     if (u) { await servicio(`duenos?user_id=eq.${u.id}`, { method: 'DELETE' }); await pedir(`${P.url}/auth/v1/admin/users/${u.id}`, { method: 'DELETE', headers: cab(S) }); }
@@ -258,6 +261,26 @@ async function main() {
   r = await pedir(`${P.url}/storage/v1/object/authenticated/facturas/${PDFB}`, { headers: cab(P.publica, ka) }); ok(!r.ok, 'Ana no descarga la factura de Sur');
   r = await pedir(`${P.url}/storage/v1/object/fotos/${A.id}/intruso.jpg`, { method: 'POST', headers: { ...cab(P.publica, ka), 'Content-Type': 'image/jpeg' }, body: new Uint8Array(JPG) });
   ok(!r.ok, 'Ana no sube archivos', r.text);
+  // Los originales y de quién es cada archivo (D-1032 a D-1036): son de la Mesa; un cliente, ni los suyos. El archivo y su fila están de verdad
+  await subir('originales', ORI, ORIB, 'image/jpeg');
+  await gestionSql(`insert into mesa.archivos (sha256, tam, tipo, almacen, ruta) values ('${ORI.slice(0, 64)}', ${ORIB.length}, 'image/jpeg', 'originales', '${ORI}') on conflict do nothing;
+    insert into mesa.archivos_clientes (sha256, cliente) values ('${ORI.slice(0, 64)}', '${A.id}') on conflict do nothing;`);
+  for (const [quien, tk] of [['Ana', ka], ['la clave pública', '']]) {
+    const c = (o = {}) => ({ ...cab(P.publica, tk || undefined), ...o }), al = (m, ruta, body, h) => pedir(`${P.url}/storage/v1/${ruta}`, { method: m, headers: c(body && !h ? { 'Content-Type': 'application/json' } : h), ...(body ? { body } : {}) });
+    r = await al('GET', `object/authenticated/originales/${ORI}`); const no = await al('GET', `object/authenticated/originales/${ORI.replace(/^./, x => (x === 'a' ? 'b' : 'a'))}`);
+    ok(!r.ok && r.status === no.status && r.text === no.text, `${quien} no lee un original de su cliente, ni sabe si existe`, `${r.status} ${no.status}`);
+    r = await al('POST', 'object/list/originales', { prefix: '', limit: 100 }); ok(!r.ok || (Array.isArray(r.json) && r.json.length === 0), `${quien} no los lista`, r.text);
+    r = await al('POST', `object/sign/originales/${ORI}`, { expiresIn: 60 }); ok(!r.ok, `${quien} no los firma`, r.text);
+    r = await al('GET', `object/public/originales/${ORI}`); ok(!r.ok, `${quien}: ni por la dirección pública`, r.text);
+    r = await al('POST', `object/originales/${sha('intruso')}.jpg`, new Uint8Array(JPG), { 'Content-Type': 'image/jpeg' }); ok(!r.ok, `${quien} no sube ninguno`, r.text);
+    for (const [fn, body] of [['mesa_archivos_apuntar', { archivos: [{ sha256: ORI.slice(0, 64), tam: ORIB.length, almacen: 'originales', ruta: ORI, clientes: ['prueba-intruso'] }] }], ['mesa_archivos_ver', { huellas: [ORI.slice(0, 64)] }]]) {
+      r = await rest(P, 'rpc/' + fn, { method: 'POST', token: tk || undefined, body }); ok(tk ? r.ok && r.json && r.json.ok === false && r.json.error.codigo === 'permiso' && !r.text.includes(ORI.slice(0, 64)) : !r.ok, `${quien} no puede llamar a ${fn}`, `${r.status} ${r.text}`);
+    }
+    for (const t of ['archivos', 'archivos_clientes', 'espejo']) { r = await pedir(`${P.url}/rest/v1/${t}?select=*`, { headers: c({ 'Accept-Profile': 'mesa' }) }); ok(!r.ok, `${quien} no lee mesa.${t}`, r.text); }
+  }
+  for (const b of ['fotos', 'facturas', 'originales']) { r = await firmarFn(ka, b, [ORI]); ok(!Object.keys((r.json && r.json.urls) || {}).length, `la función no firma un original a Ana (pedido en ${b})`, `${r.status} ${r.text}`); }
+  r = await gestionSql(`select (select count(*) from mesa.archivos_clientes where sha256 = '${ORI.slice(0, 64)}') as n, (select count(*) from storage.objects where bucket_id = 'originales' and name = '${sha('intruso')}.jpg') as x`);
+  ok(+r[0].n === 1 && +r[0].x === 0, 'y nada de eso dejó rastro', JSON.stringify(r));
 
   console.log('Escribir');
   const apr = (body, tk = ka) => rest(P, `aprobaciones?select=${C_APR}`, { method: 'POST', token: tk, body, prefer: 'return=representation' });

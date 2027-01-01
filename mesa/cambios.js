@@ -1,6 +1,6 @@
-// cambios.js · 1.0 · el motor de cambios (D-1002 a D-1007): qué cambió en un registro, campo a campo, y cómo se suma lo de varios
+// cambios.js · 1.1 · el motor de cambios (D-1002 a D-1007): qué cambió en un registro, campo a campo, y cómo se suma lo de varios
 // aparatos sin perder nada. Puro: ni DOM, ni IndexedDB, ni red, ni la hora del aparato, ni `window.MESA`. Trabaja con cada registro
-// en la forma en que viaja (`NubeNucleo.serializar`: JSON, y cada archivo, su referencia). Nadie lo llama todavía: lo hará nube.js.
+// en la forma en que viaja (`NubeNucleo.serializar`: JSON, y cada archivo, su referencia). Lo llama nube.js, en sombra: calcula y comprueba, y sube como siempre (D-1024).
 // Se prueba en Node, sin red: `node tests/cambios.mjs`.
 //
 //   NubeCambios.diferencia(base, valor, almacen)          → [cambio, …]
@@ -25,7 +25,7 @@
 // se le enseña a alguien sale de `fusionar`: ahí lo que ya no está viene entero, no solo el campo.
 (function (G) {
   'use strict';
-  const VERSION = '1.0';
+  const VERSION = '1.1';
 
   // ---------- las reglas de cada almacén ----------
   // Rutas con puntos: `[]`, el elemento de una lista por id; `*`, cualquier clave. Lo que no está aquí va campo a campo; una lista de

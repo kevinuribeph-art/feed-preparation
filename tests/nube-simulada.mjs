@@ -54,6 +54,10 @@ const ctx = { console, Promise, JSON, Math, Object, Array, String, Number, Boole
   clearTimeout, clearInterval };
 ctx.window = ctx;
 vm.createContext(ctx);
+// el motor de cambios (D-1002), como lo carga index.html: delante de nube.js. Con SOMBRA=1, todos los ordenadores de esta batería van con la sombra (D-1024)
+try { vm.runInContext(readFileSync(process.env.CAMBIOS_JS ? pathToFileURL(process.env.CAMBIOS_JS) : new URL('../mesa/cambios.js', import.meta.url), 'utf8'), ctx, { filename: 'cambios.js' }); }
+catch (e) { console.log('cambios.js no carga en Node: ' + ((e && e.stack) || e)); process.exit(1); }
+const CAMBIOS = ctx.NubeCambios;
 try { vm.runInContext(readFileSync(RUTA, 'utf8'), ctx, { filename: 'nube.js' }); }
 catch (e) { console.log('nube.js no carga en Node sin MESA: ' + ((e && e.stack) || e)); process.exit(1); }
 const N = ctx.NubeNucleo;
@@ -383,7 +387,8 @@ function servidorSimulado(reloj) {
 // ── Almacén simulado: la interfaz del contrato sobre Maps, con ayudas de prueba ──
 function cmpClave(x, y) { for (let i = 0; i < Math.min(x.length, y.length); i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return x.length - y.length; }
 function almacenSimulado(reloj) {
-  const regs = new Map(), vers = new Map(), diario = new Map(), sinSubir = new Map();
+  const regs = new Map(), vers = new Map(), diario = new Map(), sinSubir = new Map(), bases = new Map();
+  let cuentas = null;
   let meta = { epoca: null, cursor: 0, turno: null, actividad: null }, avisos = [], ficha = 0;
   const KD = (a, k) => JSON.stringify(k == null ? [a] : [a, k]);
   const de = a => { if (!regs.has(a)) regs.set(a, new Map()); return regs.get(a); };
@@ -441,6 +446,16 @@ function almacenSimulado(reloj) {
     async avisos() { return avisos.map(x => ({ ...x })); },
     async ponerAvisos(filas = []) { for (const f of filas) { const i = avisos.findIndex(x => x.id === f.id); if (i >= 0) avisos[i] = { ...f }; else avisos.push({ ...f }); } },
     async quitarAviso(id) { avisos = avisos.filter(x => x.id !== id); },
+    // las bases y las cuentas de la sombra (D-1022, D-1025): como mesa.js, cada una en su propia transacción. `falla` las rompe a propósito
+    falla: null, espiaBases: { leer: 0, poner: 0, filas: 0, vaciar: 0, blobs: 0 },
+    async _rota(q) { const f = A.falla && A.falla[q]; if (f === 'colgar') return new Promise(() => {}); if (typeof f === 'number') return reloj.esperar(f); if (f) { const e = new Error('sin sitio: «un dato de un cliente»'); e.name = 'QuotaExceededError'; throw e; } },
+    async leerBases(claves) { A.espiaBases.leer++; await A._rota('leer'); return claves.map(([a, k]) => { const b = bases.get(KD(a, k)), c = vers.get(KD(a, k)); return { base: b ? structuredClone(b) : null, conocida: c ? { ...c } : null }; }); },
+    async ponerBases(lista) { A.espiaBases.poner++; await A._rota('poner'); for (const x of lista) { A.espiaBases.filas++; if (hayBlob(x.valor)) A.espiaBases.blobs++; bases.set(KD(x.a, x.k), structuredClone({ v: x.v, b: !!x.b, e: x.e == null ? null : x.e, valor: x.b ? null : x.valor })); } },
+    async vaciarBases() { A.espiaBases.vaciar++; await A._rota('vaciar'); bases.clear(); },
+    async contarBases() { return bases.size; },
+    async sombra() { return cuentas ? structuredClone(cuentas) : null; },
+    async sumarSombra(f) { await A._rota('cuentas'); const n = f(cuentas ? structuredClone(cuentas) : null); if (n) cuentas = structuredClone(n); },
+    baseDe: (a, k) => bases.get(KD(a, k)) || null, ponerBaseYa: (a, k, b) => bases.set(KD(a, k), b), quitarBasesYa: () => bases.clear(), cuentasYa: () => cuentas,
     // ayudas de prueba (como la Mesa: escribe, apunta en el diario con una ficha nueva y avisa al núcleo)
     escribirLocal(a, k, valor) { de(a).set(k, copia(valor)); nota(a, k); avisar(); },
     borrarLocal(a, k) { de(a).delete(k); nota(a, k); avisar(); },
@@ -479,10 +494,10 @@ let semilla = 0;
 function mundo() {
   const reloj = relojFalso(), srv = servidorSimulado(reloj);
   const W = { reloj, srv, S: srv.S };
-  W.nodo = (disp, { alm = almacenSimulado(reloj), hooks = {}, archivo, movil, mirando } = {}) => {
+  W.nodo = (disp, { alm = almacenSimulado(reloj), hooks = {}, archivo, movil, mirando, cambios = process.env.SOMBRA ? CAMBIOS : undefined } = {}) => {
     const dueno = 'nodo' + ++semilla, cli = srv.cliente(dueno), efectos = efectosEspia(reloj, hooks);
     const nucleo = N.crear({ servidor: { rpc: (fn, args) => cli.rpc(fn, args) }, almacen: alm, reloj: { ahora: () => reloj.t, esperar: ms => reloj.esperar(ms, dueno) },
-      dispositivo: disp, app: APP, huella, efectos, ...(archivo ? { archivo } : {}), ...(movil ? { movil: true } : {}), ...(mirando ? { mirando } : {}) });
+      dispositivo: disp, app: APP, huella, efectos, ...(archivo ? { archivo } : {}), ...(movil ? { movil: true } : {}), ...(mirando ? { mirando } : {}), ...(cambios ? { cambios } : {}) });
     alm.nucleo = nucleo;
     const x = { disp, alm, cli, efectos, n: nucleo, dueno, errores: [], congelado: false };
     x.congelar = () => { x.congelado = true; reloj.congelar(dueno); cli.congelado = true; };
@@ -2076,6 +2091,165 @@ await grupo('JT82 la espera de una publicación, con su envío y su recordatorio
   const B = W.nodo(DB); await W.abrir(B); await W.vivir(6, B); ok(mismo(B.alm.ver('boards', 'k1'), tab(E)), 'JT82.1 el otro ordenador la ve igual', { b: B.alm.ver('boards', 'k1'), t: S.turno });
   const E2 = { ...E, recordado: '2026-11-08T09:00:00.000Z' }; B.alm.escribirLocal('boards', 'k1', tab(E2)); await W.vivir(6, B); await W.correr(() => B.n.parar(), { max: 30 }); B.matar();
   const A2 = W.nodo(DA, { alm: A.alm }); await W.abrir(A2); await W.vivir(6, A2); ok(mismo(A2.alm.ver('boards', 'k1'), tab(E2)) && mismo(sv.valor('boards', 'k1'), tab(E2)), 'JT82.2 … y el recordatorio copiado allí llega aquí', { a: A2.alm.ver('boards', 'k1') });
+});
+
+// ── varios-aparatos, lote 4: la sombra (D-1022 a D-1026) ──
+// Lo que sube con la sombra, rota o no, es byte a byte lo que sube sin ella: la misma escena en dos mundos.
+const textosDe = x => escrituras(x).map(l => l.texto), asentar = async W => { for (let i = 0; i < 40; i++) await vaciar(); };
+async function escena({ cambios, falla, antes } = {}) {
+  const W = mundo(), sv = W.srv, foto = (n, t = 'image/jpeg') => new Blob([new Uint8Array(n).fill(n % 251)], { type: t });
+  for (let i = 0; i < 30; i++) sv.sembrar('tareas', 't' + i, { id: 't' + i, txt: 'tarea ' + i, at: 1000 + i, subtareas: [{ id: 's1', txt: 'una' }] });
+  sv.sembrar('boards', 'b1|2026-12', { key: 'b1|2026-12', slots: [{ id: 'p1', name: 'Foto 1.1', photos: ['f1'], caption: { text: 'hola' } }, { id: 'p2', name: 'Foto 1.2', photos: [] }], savedAt: 5 });
+  sv.sembrar('bandejas', 'b1', { tray: ['f1', 'f2'], carpetas: [] });
+  const A = W.nodo(DA, { cambios: cambios || null }); A.alm.falla = falla || null; if (antes) antes(A, W);
+  await W.abrir(A); await W.vivir(2, A);
+  const cambia = (a, k, f) => { const v = structuredClone(A.alm.ver(a, k)); f(v); A.alm.escribirLocal(a, k, v); };
+  cambia('tareas', 't3', v => { v.txt = 'otra'; v.at = 2000; v.subtareas.push({ id: 's2', txt: 'dos' }); });
+  cambia('tareas', 't4', v => { v.at = 2001; }); A.alm.borrarLocal('tareas', 't5'); A.alm.escribirLocal('tareas', 'nueva', { id: 'nueva', txt: 'recién hecha', fotos: [{ id: 'x', blob: foto(40), mini: foto(9) }] });
+  cambia('boards', 'b1|2026-12', v => { v.slots.reverse(); v.slots[0].photos = ['f2']; v.slots[1].caption = { text: 'adiós' }; v.savedAt = 6; }); A.alm.escribirLocal('files', 'f2', { id: 'f2', name: 'dos.jpg', blob: foto(300), thumb: foto(20) });
+  await W.vivir(6, A);
+  cambia('tareas', 't3', v => { v.txt = 'otra más'; v.subtareas.shift(); }); cambia('bandejas', 'b1', v => { v.tray = ['f2']; v.carpetas = [{ id: 'c1', name: 'Una', files: ['f1'] }]; });
+  A.cli.fallos.push({ fn: 'mesa_escribir', modo: 'perder' }); await W.vivir(4, A);   // escribió y la respuesta se perdió: el mismo lote otra vez
+  cambia('tareas', 't6', v => { v.txt = 'sin red'; }); A.cli.red = true; await W.vivir(8, A); cambia('tareas', 't7', v => { v.hecha = 7; }); await W.vivir(4, A); A.cli.red = false; await W.vivir(90, A);
+  sv.sembrar('tareas', 't8', { id: 't8', txt: 'de otro', at: 9 }); cambia('tareas', 't8', v => { v.txt = 'de aquí'; }); await W.vivir(6, A);   // un choque: va a «quedó sin subir»
+  cambia('files', 'f2', v => { v.name = 'otro.jpg'; }); A.alm.borrarLocal('tareas', 'nueva'); await W.vivir(6, A);
+  A.alm.vaciarLocal('ubicaciones'); A.alm.escribirLocal('ubicaciones', 'u1', { id: 'u1', nombre: 'Un sitio' }); await W.vivir(8, A);
+  await asentar(W);
+  return { W, A, sv, textos: textosDe(A), arriba: JSON.stringify([...W.S.registros.values()].map(r => [r.almacen, r.clave, r.valor, r.version, r.orden])), aqui: JSON.stringify([...A.alm.todo()].map(([k, v]) => [k, JSON.stringify(v)]).sort()), cola: await A.alm.contarDiario(), aparte: (await A.alm.sinSubir()).map(x => x.a + '/' + x.k + ':' + x.motivo).sort().join() };
+}
+const igualEscena = (x, y) => JSON.stringify(x.textos) === JSON.stringify(y.textos) && x.arriba === y.arriba && x.aqui === y.aqui && x.cola === y.cola && x.aparte === y.aparte;
+const totales = async x => { const i = await x.n.sombra(); return i.total; };
+
+await grupo('JT263 las bases: lo último que bajó o que el servidor confirmó, tal como viaja (D-1022)', async () => {
+  const E = await escena({ cambios: CAMBIOS }), { A, sv } = E; let mal = [], n0 = 0;
+  for (const r of E.W.S.registros.values()) { const c = A.alm.versionDe(r.almacen, r.clave), b = A.alm.baseDe(r.almacen, r.clave); if (!c || c.v !== r.version) continue; n0++; if (!b || b.v !== r.version || b.b !== (r.valor === null) || !mismo(b.valor, r.valor) || b.e !== E.W.S.epoca) mal.push(r.almacen + '/' + r.clave); }
+  ok(n0 >= 33 && !mal.length, 'JT263.1 la base de cada registro es lo que hay arriba, con su versión y su época', { n0, mal });
+  ok(A.alm.baseDe('tareas', 't5').b === true && A.alm.baseDe('tareas', 't5').valor === null, 'JT263.2 un borrado, como lápida', A.alm.baseDe('tareas', 't5'));
+  const f = A.alm.baseDe('files', 'f2'); ok(f && f.valor.blob.__blob === 'pendiente' && f.valor.blob.sha256.length === 64 && f.valor.blob.tam === 300 && A.alm.espiaBases.blobs === 0 && A.alm.espiaBases.filas > 30, 'JT263.3 una foto, solo su referencia: nunca un Blob', { f, e: A.alm.espiaBases });
+  const viejo = A.alm.baseDe('tareas', 't8'); ok(viejo && viejo.v === 1 && !mismo(viejo.valor, sv.valor('tareas', 't8')), 'JT263.4 tras un choque, la de antes: aún no ha visto lo de arriba', viejo);
+  sv.sembrar('tareas', 't9', { id: 't9', txt: 'los dos lo mismo', at: 3 }); A.alm.escribirLocal('tareas', 't9', { at: 3, txt: 'los dos lo mismo', id: 't9' }); await E.W.vivir(6, A); await asentar(E.W); const d9 = escrituras(A).pop().resp.resultados[0], b9 = A.alm.baseDe('tareas', 't9');
+  ok(d9.estado === 'igual' && b9.v === 2 && mismo(b9.valor, sv.valor('tareas', 't9')), 'JT263.5 lo que arriba ya estaba igual, también de base', { d9, b9 });
+});
+
+await grupo('JT264 una base de otra versión o de otra época no se usa; con otra época se vacían', async () => {
+  const W = mundo(), sv = W.srv; for (let i = 0; i < 4; i++) sv.sembrar('tareas', 't' + i, { id: 't' + i, txt: 'a' + i });
+  const A = W.nodo(DA, { cambios: CAMBIOS }); await W.abrir(A); await asentar(W);
+  const b = A.alm.baseDe('tareas', 't0'); A.alm.ponerBaseYa('tareas', 't0', { ...b, v: 9 }); A.alm.ponerBaseYa('tareas', 't1', { ...A.alm.baseDe('tareas', 't1'), e: 'otra' });
+  for (let i = 0; i < 4; i++) A.alm.escribirLocal('tareas', 't' + i, { id: 't' + i, txt: 'b' + i }); await W.vivir(6, A); await asentar(W);
+  const t = await totales(A); ok(t.mirados === 4 && t.sinBase === 2 && t.comprobados === 2 && !t.desajustes, 'JT264.1 dos sin base y dos comprobados', t);
+  const antes = A.alm.espiaBases.vaciar; await W.correr(() => A.n.parar(), { max: 30 }); A.matar();
+  // se restaura una copia: otra época, y las versiones se repiten con otro valor
+  W.S.epoca = 'epoca-restaurada'; for (const r of W.S.registros.values()) Object.assign(r, { valor: { ...r.valor, txt: 'copia' } });
+  const B = W.nodo(DA, { alm: A.alm, cambios: CAMBIOS }); await W.abrir(B); await asentar(W);
+  ok(A.alm.espiaBases.vaciar > antes && [0, 1, 2, 3].every(i => { const x = A.alm.baseDe('tareas', 't' + i); return x && x.e === 'epoca-restaurada' && x.valor.txt === 'copia'; }), 'JT264.2 otra época: fuera las de antes, y las de ahora son lo restaurado', A.alm.baseDe('tareas', 't0'));
+  // y si vaciarlas fallara, una de otra época tampoco vale
+  const W2 = mundo(); W2.srv.sembrar('tareas', 'x', { id: 'x', txt: 'uno' }); const C1 = W2.nodo(DA, { cambios: CAMBIOS }); await W2.abrir(C1); await asentar(W2); await W2.correr(() => C1.n.parar(), { max: 30 }); C1.matar();
+  W2.S.epoca = 'otra-mas'; C1.alm.falla = { vaciar: true, poner: true }; W2.S.registros.forEach(r => { r.valor = { id: 'x', txt: 'copia' }; });
+  const C2 = W2.nodo(DA, { alm: C1.alm, cambios: CAMBIOS }); await W2.abrir(C2); await asentar(W2); const t0 = await totales(C2);
+  C1.alm.escribirLocal('tareas', 'x', { id: 'x', txt: 'dos' }); await W2.vivir(6, C2); await asentar(W2); const t1 = await totales(C2);
+  ok(C1.alm.baseDe('tareas', 'x').v === C1.alm.versionDe('tareas', 'x').v - 1 && t1.sinBase === t0.sinBase + 1 && W2.srv.valor('tareas', 'x').txt === 'dos', 'JT264.3 con la misma versión y otra época, «sin base»; y sube igual', { t0, t1, b: C1.alm.baseDe('tareas', 'x') });
+});
+
+await grupo('JT265 lo que cuenta la sombra (D-1024, D-1025)', async () => {
+  const E = await escena({ cambios: CAMBIOS }), { A } = E, i = await A.n.sombra(), T = i.almacenes, sin = await escena({});
+  ok(i.total.desajustes === 0 && i.total.errores === 0 && i.total.comprobados >= 9 && i.total.cambios >= 14, 'JT265.1 cada subida, comprobada y sin un desajuste', i.total);
+  ok(T.tareas.rutas['txt'] >= 3 && T.tareas.rutas['subtareas[]'] === 2 && T.tareas.rutas['(borrado)'] === 2 && T.tareas.rutas['(nuevo)'] === 1 && T.boards.rutas['slots (orden)'] === 1 && T.boards.rutas['slots[] (photos+libre+design)'] === 1 && T.boards.rutas['slots[].caption'] === 1 && T.bandejas.rutas['tray[]'] === 1, 'JT265.2 las rutas, con los nombres de los campos', { t: T.tareas.rutas, b: T.boards.rutas, j: T.bandejas.rutas });
+  ok(T.tareas.marcas === 1, 'JT265.3 uno solo movió su marca de hora', T.tareas);
+  ok(T.tareas.rechazados === 1, 'JT265.4 el choque al subir, contado', T.tareas);
+  ok(i.desde > 0 && i.dias === 1 && i.motor === CAMBIOS.version && i.bases >= 33 && i.perdidos === 0 && !Object.keys(i.fallos).length, 'JT265.5 desde cuándo, cuántos días, el motor y cuántas bases', i);
+  ok(igualEscena(E, sin) && sin.textos.length >= 8 && sin.A.n.sombra === null && sin.A.alm.espiaBases.leer === 0, 'JT265.6 lo que sube, byte a byte, lo de siempre; sin el motor no hay sombra', { con: E.textos.length, sin: sin.textos.length });
+  // entre recargas: otra página con el mismo almacén sigue la cuenta; otro día, un día más; otro motor, desde cero
+  await E.W.correr(() => A.n.parar(), { max: 30 }); A.matar(); const B = E.W.nodo(DA, { alm: A.alm, cambios: CAMBIOS }); await E.W.abrir(B); E.W.reloj.t += 864e5; await E.W.vivir(3, B);
+  A.alm.escribirLocal('tareas', 't9', { id: 't9', txt: 'mañana' }); await E.W.vivir(6, B); await asentar(E.W); const j = await B.n.sombra();
+  ok(j.total.mirados === i.total.mirados + 1 && j.dias === 2 && j.desde === i.desde, 'JT265.7 tras recargar y otro día, sigue sumando desde el primero', { i: i.total, j: j.total, d: j.dias });
+  const otro = { ...CAMBIOS, version: '9.9' }; await E.W.correr(() => B.n.parar(), { max: 30 }); B.matar(); const D = E.W.nodo(DA, { alm: A.alm, cambios: otro }); await E.W.abrir(D); await E.W.vivir(3, D); A.alm.escribirLocal('tareas', 't9', { id: 't9', txt: 'otro' }); await E.W.vivir(6, D); await asentar(E.W);
+  const k = await D.n.sombra(); ok(k.motor === '9.9' && k.total.mirados === 1 && k.dias === 1 && k.desde > j.desde, 'JT265.8 con otro motor, la cuenta empieza otra vez', k);
+  const W3 = mundo(), G = W3.nodo(DA, { cambios: CAMBIOS }); W3.S.topes.valor = 500000; await W3.abrir(G); await W3.vivir(1, G); G.alm.escribirLocal('boards', 'grande', { texto: 'q'.repeat(700000) }); G.alm.escribirLocal('boards', 'p1', { n: 1 }); G.alm.escribirLocal('boards', 'p2', { n: 2 }); await W3.vivir(20, G); await asentar(W3); const g = await G.n.sombra();
+  ok(escrituras(G).length >= 2 && g.total.mirados === 3 && g.bases === 2, 'JT265.9 un lote que se parte y va otra vez cuenta una vez', { n: escrituras(G).length, t: g.total, b: g.bases });
+});
+
+await grupo('JT266 la sombra rota a propósito: lo que sube no cambia', async () => {
+  const sin = await escena({}), C = CAMBIOS, nunca = () => new Promise(() => {});
+  const roto = {
+    'lanza al mirar': { ...C, diferencia() { throw new Error('boom'); } }, 'lanza al aplicar': { ...C, aplicar() { throw new Error('boom'); } }, 'lanza siempre': { version: '1', diferencia() { throw null; }, aplicar() { throw 5; }, fusionar() { throw undefined; } },
+    'no acaba nunca': { ...C, diferencia: nunca, aplicar: nunca, fusionar: nunca }, 'devuelve nada': { ...C, diferencia: () => undefined, aplicar: () => undefined, fusionar: () => null }, 'devuelve basura': { ...C, diferencia: () => [5, null, { r: 'x' }], aplicar: () => 'hola', fusionar: () => ({ choques: 3 }) },
+    'toca lo que recibe': { ...C, diferencia(b, v, a) { const l = C.diferencia(b, v, a); if (b) b.txt = 'ROTO'; if (v) { v.txt = 'ROTO'; delete v.id; } return l; }, aplicar(v, l) { if (v) v.txt = 'ROTO'; l.length = 0; return { valor: v, choques: [] }; } } };
+  for (const [que, c] of Object.entries(roto)) { const E = await escena({ cambios: c }); ok(igualEscena(E, sin), `JT266 el motor ${que}: sube lo mismo`, { con: E.textos.length, sin: sin.textos.length, a: E.aparte }); const t = await totales(E.A); ok(t.errores + t.desajustes > 0, `JT266 … y lo dice`, t); }
+  const malo = await escena({ cambios: { ...C, aplicar: (v, l) => { const r = C.aplicar(v, l); if (r.valor && r.valor.txt) r.valor.txt = 'otra cosa'; return r; } } }), i = await malo.A.n.sombra();
+  ok(i.total.desajustes > 0 && i.almacenes.tareas.malas.txt > 0 && Object.keys(i.almacenes.tareas.malas).every(k => k === 'txt'), 'JT266 un motor que se equivoca: el desajuste, con el campo donde se separa', i.almacenes.tareas.malas);
+});
+
+await grupo('JT267 las bases rotas: bajar y confirmar acaban igual', async () => {
+  const sin = await escena({});
+  for (const [que, falla] of Object.entries({ 'sin sitio al escribir': { poner: true }, 'no se dejan leer': { leer: true }, 'sin sitio para las cuentas': { cuentas: true }, 'todo falla': { poner: true, leer: true, vaciar: true, cuentas: true }, 'no contestan': { leer: 'colgar' }, 'no acaban de escribirse': { poner: 'colgar' }, 'tardan un minuto': { leer: 60000, poner: 60000 } })) {
+    const E = await escena({ cambios: CAMBIOS, falla }); ok(igualEscena(E, sin) && !E.A.errores.length, `JT267 las bases ${que}: todo sube, baja y se confirma igual`, { con: E.textos.length, sin: sin.textos.length });
+    if (que === 'sin sitio al escribir') { const i = await E.A.n.sombra(); ok(i.fallos.QuotaExceededError > 0 && i.total.sinBase > 0 && i.bases === 0 && !JSON.stringify(i).includes('cliente»'), 'JT267 … queda «sin base», con el nombre del fallo y nunca su texto', i); }
+  }
+  // atascada, no guarda trabajo sin fin
+  const W = mundo(), A = W.nodo(DA, { cambios: CAMBIOS }); A.alm.falla = { leer: 'colgar' }; await W.abrir(A); for (let i = 0; i < 60; i++) { A.alm.escribirLocal('tareas', 'k' + i, { id: 'k' + i }); await W.vivir(5, A); }
+  ok(A.alm.espiaBases.leer === 1 && !(await A.alm.contarDiario()) && [...W.S.registros.keys()].length === 60, 'JT267 atascada: 60 subidas y ni una espera', A.alm.espiaBases);
+  const V = mundo(), L = V.nodo(DA, { cambios: CAMBIOS }); L.alm.falla = { leer: 60000 }; await V.abrir(L); for (let i = 0; i < 60; i++) { L.alm.escribirLocal('tareas', 'k' + i, { id: 'k' + i }); await V.vivir(5, L); } L.alm.falla = null; await V.vivir(120, L); await asentar(V); const p = await L.n.sombra();
+  ok(p.perdidos > 50 && p.total.mirados > 3 && p.total.mirados < 60 && !p.total.desajustes && V.S.registros.size === 60, 'JT267 muy lenta: suelta trabajo, lo cuenta, y nada de desajustes por eso', { p: p.perdidos, t: p.total });
+});
+
+await grupo('JT268 la siembra: la base de lo que ya estaba, una vez y sin prisa (D-1023)', async () => {
+  const N0 = 950, hecho = async op => { const W = mundo(); for (let i = 0; i < N0; i++) W.srv.sembrar('tareas', 't' + String(i).padStart(4, '0'), { id: 't' + i, txt: 'n' + i }); const A0 = W.nodo(DA, { cambios: null }); await W.abrir(A0); await W.correr(() => A0.n.parar(), { max: 30 }); A0.matar(); ok(A0.alm.espiaBases.poner === 0, 'JT268 (una Mesa de antes, sin bases)'); return { W, alm: A0.alm, B: W.nodo(DA, { alm: A0.alm, cambios: CAMBIOS, ...op }) }; };
+  const bajadas = x => x.cli.llamadas.filter(l => l.fn === 'mesa_bajar' && l.args.limite === N.TOPES.siembra), T = N.TIEMPOS;
+  { const { W, alm, B } = await hecho(); await W.abrir(B); const cur = alm.metaYa().cursor, nCur = alm.espia.cursores.length, nAp = alm.espia.aplicar;
+    await W.vivir(T.siembra / 1000 - 3, B); ok(!bajadas(B).length, 'JT268.1 al abrir no: espera medio minuto', bajadas(B).length);
+    await W.vivir(40, B); await asentar(W); const i = await B.n.sombra();
+    ok(bajadas(B).length === 5 && i.siembra.fin && i.siembra.filas === N0 && i.siembra.puestas === N0 && i.bases === N0, 'JT268.2 entera, en cinco páginas', { b: bajadas(B).length, s: i.siembra });
+    ok(alm.metaYa().cursor === cur && alm.espia.cursores.length === nCur && alm.espia.aplicar === nAp && !alm.enDiario('tareas', 't0001'), 'JT268.3 sin mover el cursor, sin escribir registros y sin notas', { cur, a: alm.metaYa() });
+    await W.vivir(60, B); ok(bajadas(B).length === 5, 'JT268.4 una vez: no vuelve a bajarlo', bajadas(B).length);
+    await W.correr(() => B.n.parar(), { max: 30 }); B.matar(); const B2 = W.nodo(DA, { alm, cambios: CAMBIOS }); await W.abrir(B2); await W.vivir(60, B2); ok(!bajadas(B2).length, 'JT268.5 … tampoco al abrir otra vez', bajadas(B2).length); }
+  { const { W, alm, B } = await hecho(); await W.abrir(B); await W.vivir(T.siembra / 1000 + 3, B); await asentar(W); const a = (await B.n.sombra()).siembra; B.matar();   // se cierra a medias
+    const B2 = W.nodo(DA, { alm, cambios: CAMBIOS }); await W.abrir(B2); await W.vivir(60, B2); await asentar(W); const b = (await B2.n.sombra()).siembra;
+    ok(a && !a.fin && a.filas >= 200 && a.filas < N0 && b.fin && b.filas === N0 && bajadas(B2)[0].args.desde > 0 && bajadas(B2).length === 5 - a.filas / 200, 'JT268.6 se corta y sigue donde iba', { a, b, n: bajadas(B2).length }); }
+  { const { W, alm, B } = await hecho(); await W.abrir(B); W.srv.sembrar('tareas', 't0003', { id: 't3', txt: 'de otro' }); alm.escribirLocal('tareas', 't0004', { id: 't4', txt: 'de aquí' }); await W.vivir(60, B); await asentar(W);
+    ok(!alm.baseDe('tareas', 't0003') && alm.baseDe('tareas', 't0004').valor.txt === 'de aquí' && alm.baseDe('tareas', 't0004').v === 2, 'JT268.7 lo que arriba va por otra versión no se guarda, y lo subido mientras tanto no se pisa', { t3: alm.baseDe('tareas', 't0003'), t4: alm.baseDe('tareas', 't0004') }); }
+  { let mira = true; const { W, B } = await hecho({ mirando: () => mira }); await W.abrir(B); await W.vivir(60, B); const n1 = bajadas(B).length; mira = false; await W.vivir(60, B); ok(n1 === 0 && bajadas(B).length === 5, 'JT268.8 en una ventana que solo mira, nada (D-555)', { n1, n2: bajadas(B).length }); }
+  { const { W, B } = await hecho(); await W.abrir(B); const C2 = W.nodo(DB, { cambios: CAMBIOS }); await W.abrir(C2); await W.vivir(60, C2); ok((await fase(C2)) === 'pausada' && !bajadas(C2).length, 'JT268.9 sin el turno, nada', await fase(C2));
+    const M1 = mundo(), m = M1.nodo(DA, { movil: true, cambios: CAMBIOS }); ok(m.n.sombra === null, 'JT268.10 en el iPhone no hay sombra'); }
+  { const { W, alm, B } = await hecho(); alm.falla = { poner: true }; await W.abrir(B); await W.vivir(3000, B); const n1 = bajadas(B).length, i = await B.n.sombra(); ok(n1 === 3 && !(i.siembra && i.siembra.fin) && !i.bases, 'JT268.11 sin sitio: tres intentos y lo deja hasta otra vez', { n1, s: i.siembra });
+    alm.falla = null; B.matar(); const B2 = W.nodo(DA, { alm, cambios: CAMBIOS }); await W.abrir(B2); await W.vivir(60, B2); await asentar(W); ok((await B2.n.sombra()).bases === N0, 'JT268.12 … y al abrir otra vez, entera'); }
+});
+
+await grupo('JT269 lo que hoy choca: ¿lo juntaría solo?', async () => {
+  const foto = n => new Blob([new Uint8Array(n)], { type: 'image/jpeg' }), W = mundo(), sv = W.srv;
+  const A = W.nodo(DA, { cambios: CAMBIOS }); await W.abrir(A); await W.vivir(1, A);
+  A.alm.escribirLocal('tareas', 'a', { id: 'a', txt: 'uno', nota: 'x' }); A.alm.escribirLocal('tareas', 'b', { id: 'b', txt: 'uno' }); A.alm.escribirLocal('tareas', 'c', { id: 'c', txt: 'uno', fotos: [{ id: 'f', blob: foto(50), mini: foto(7) }] }); A.alm.escribirLocal('tareas', 'd', { id: 'd', txt: 'uno' }); A.alm.escribirLocal('tareas', 'e', { id: 'e', txt: 'uno' }); A.alm.escribirLocal('tareas', 'g', { id: 'g', txt: 'uno', fotos: [{ id: 'f', blob: foto(50), mini: foto(7) }] }); await W.vivir(6, A); await asentar(W);
+  A.matar();
+  // otro aparato cambia unas cosas y este, sin red, otras
+  const arriba = (k, f) => { const v = structuredClone(sv.valor('tareas', k)); sv.sembrar('tareas', k, f(v)); };
+  arriba('a', v => ({ ...v, nota: 'y' })); arriba('b', v => ({ ...v, txt: 'dos' })); arriba('c', v => ({ ...v, txt: 'dos' })); arriba('d', () => null); arriba('e', v => ({ ...v, txt: 'dos' })); arriba('g', v => ({ ...v, fotos: [{ ...v.fotos[0], blob: { ...v.fotos[0].blob, sha256: 'f'.repeat(64), tam: 51 } }] }));   // la «g»: otro aparato le cambió la foto
+  A.alm.escribirLocal('tareas', 'a', { id: 'a', txt: 'tres', nota: 'x' }); A.alm.escribirLocal('tareas', 'b', { id: 'b', txt: 'tres' }); A.alm.escribirLocal('tareas', 'c', { ...A.alm.ver('tareas', 'c'), nota: 'de aquí' }); A.alm.escribirLocal('tareas', 'd', { id: 'd', txt: 'tres' }); A.alm.escribirLocal('tareas', 'e', { id: 'e', txt: 'tres' }); A.alm.escribirLocal('tareas', 'g', { ...A.alm.ver('tareas', 'g'), nota: 'de aquí' }); A.alm.ponerBaseYa('tareas', 'e', { ...A.alm.baseDe('tareas', 'e'), v: 77 });
+  const B = W.nodo(DA, { alm: A.alm, cambios: CAMBIOS }); await W.abrir(B); await asentar(W); const t = (await B.n.sombra()).almacenes.tareas;
+  ok(t.choques === 6 && t.solos === 3 && t.choquesSinBase === 1 && !t.errores, 'JT269.1 seis hoy van aparte; tres se juntarían solos (también las de las fotos), dos preguntarían y una no se sabe', t);
+  ok((await A.alm.sinSubir()).length === 6 && mismo(A.alm.ver('tareas', 'a'), sv.valor('tareas', 'a')), 'JT269.2 … y la Mesa hace lo de siempre: las seis, a «quedó sin subir»', (await A.alm.sinSubir()).map(x => x.k));
+  ok(['a', 'b', 'c', 'e'].every(k => A.alm.baseDe('tareas', k).v === sv.reg('tareas', k).version && mismo(A.alm.baseDe('tareas', k).valor, sv.valor('tareas', k))), 'JT269.3 después, su base es lo de arriba');
+});
+
+await grupo('JT270 el informe no lleva un solo dato', async () => {
+  const W = mundo(), A = W.nodo(DA, { cambios: CAMBIOS }); await W.abrir(A); await W.vivir(1, A);
+  const SECRETO = ['zzcliente', 'Nombre Secreto', 'fmzzsecreto9', 'correo@zz.test', '1234,56', 'zzruta'];
+  const v = n => ({ id: 'fmzzsecreto9', zzcliente: { fecha: n, zzruta: [{ id: 'Nombre Secreto', txt: 'correo@zz.test' + n }] }, importe: '1234,56' + n, txt: 'Nombre Secreto ' + n, subtareas: n % 2 ? [{ id: 'Nombre Secreto', txt: 'x' + n }] : [] });
+  for (const a of ['tareas', 'boards', 'avisos', 'meses', 'bandejas', 'enviados', 'clients']) for (const n of [1, 2, 3]) { A.alm.escribirLocal(a, 'zzcliente', v(n)); await W.vivir(5, A); } A.alm.borrarLocal('tareas', 'zzcliente'); await W.vivir(6, A); await asentar(W);
+  const txt = JSON.stringify([await A.n.sombra(), A.alm.cuentasYa()]); ok(SECRETO.every(x => !txt.includes(x)) && txt.includes('·.fecha') && txt.includes('"importe"'), 'JT270.1 ni ids, ni claves que son datos, ni valores: «·»', txt.slice(0, 1500));
+  ok((await A.n.sombra()).total.desajustes === 0, 'JT270.2 … y ningún desajuste', (await A.n.sombra()).total);
+  // solo las marcas de hora que ya estaban y se mueven; una tarea hecha, no (D-1026)
+  const m = async (a, b) => { A.alm.escribirLocal('tareas', 'm', a); await W.vivir(5, A); await asentar(W); const x = (await A.n.sombra()).almacenes.tareas.marcas; A.alm.escribirLocal('tareas', 'm', b); await W.vivir(5, A); await asentar(W); return (await A.n.sombra()).almacenes.tareas.marcas - x; };
+  const r = [await m({ id: 'm', at: 1, savedAt: 1 }, { id: 'm', at: 2, savedAt: 3 }), await m({ id: 'm', at: 3, savedAt: 3 }, { id: 'm', at: 4, savedAt: 3, hecha: 5 }), await m({ id: 'm', at: 5, savedAt: 3, hecha: 5 }, { id: 'm', at: 6, savedAt: 3, hecha: 9 }), await m({ id: 'm', at: 7 }, { id: 'm', at: 8, cobradaAt: 4 })];
+  ok(r[0] === 1 && r[1] === 0 && r[2] === 0 && r[3] === 0, 'JT270.3 «solo marcas»: mover `at`, sí; `hecha`, o una que aparece, no', r);
+});
+
+await grupo('JT271 registros de los 17 almacenes: ni un desajuste, y sube lo mismo', async () => {
+  const V = JSON.parse(readFileSync(new URL('./cambios-vectores.json', import.meta.url), 'utf8')).almacenes, pasada = async cambios => {
+    const W = mundo(), A = W.nodo(DA, { cambios }); await W.abrir(A); await W.vivir(1, A); let n1 = 0;
+    for (const [a, x] of Object.entries(V)) for (const q of [0, 1]) { x.parejas.forEach((p, k) => { A.alm.escribirLocal(a, 'r' + k, p[q]); n1++; }); await W.vivir(5, A); }   // antes y después de un guardado de verdad
+    await asentar(W); return { A, W, n1, textos: textosDe(A) }; };
+  const con = await pasada(CAMBIOS), sin = await pasada(null), i = await con.A.n.sombra();
+  ok(con.n1 > 50 && i.total.desajustes === 0 && i.total.errores === 0 && Object.keys(i.almacenes).length === 17, 'JT271.1 los 17, sin un desajuste', { n: con.n1, t: i.total, a: Object.keys(i.almacenes).length });
+  ok(JSON.stringify(con.textos) === JSON.stringify(sin.textos), 'JT271.2 byte a byte lo mismo', con.textos.length);
 });
 
 console.log('NS0 al final');

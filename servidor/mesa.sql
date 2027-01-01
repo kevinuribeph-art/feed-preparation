@@ -378,8 +378,9 @@ $$;
 -- real el suceso `cambio` con el último número de orden y nada más: ni un dato, ni un nombre, ni de qué aparato viene. Es un mensaje,
 -- nunca una tabla publicada, y sale cuando la escritura se confirma (si se deshace, no suena). Solo ahorra la espera: lo nuevo se baja
 -- con `mesa_bajar`, y quien se lo pierda lo baja igual la próxima vez. Quién lo oye: las políticas `mesa_timbre_…`, al final.
---   · Nunca rompe ni frena una escritura: lo que falle se queda aquí, apuntado una vez al día (`timbre_fallo`), y no espera más de
---     medio segundo por cada cosa.
+--   · Un fallo suyo no rompe la escritura: se queda aquí, apuntado una vez al día (`timbre_fallo`), y no espera más de medio segundo
+--     por cada cosa (con la tabla cogida por otro, un par de segundos en total). Lo único que no puede parar es el tope de 8 segundos de
+--     toda la llamada: si la escritura ya iba por ahí, se deshace entera y la Mesa la repite, como con cualquier corte.
 --   · `realtime.send` se calla sus propios fallos, así que se mira si el mensaje está (por su número: la hora la pone Supabase, y
 --     según su versión es la de ahora o la de cuando empezó la escritura).
 --   · Supabase guarda los mensajes por días, y el hueco de cada día lo abre cuando alguien se conecta. Sin el de hoy no hay nadie
@@ -3164,7 +3165,9 @@ grant execute on function public.mesa_archivos_apuntar(jsonb), public.mesa_archi
 -- Un proyecto recién creado puede no tener aún esa tabla (la pone Supabase): la Mesa entra igual, sin timbre, y queda apuntado.
 do $$ begin
   if to_regclass('realtime.messages') is null or to_regprocedure('realtime.topic()') is null then
-    perform mesa.apuntar('timbre_fallo', null, jsonb_build_object('error', 'sin tiempo real al aplicar mesa.sql: aplícalo otra vez cuando esté'));
+    if not exists (select 1 from mesa.actividad a where a.tipo = 'timbre_fallo' and a.hora > now() - interval '1 day') then
+      perform mesa.apuntar('timbre_fallo', null, jsonb_build_object('error', 'sin tiempo real al aplicar mesa.sql: aplícalo otra vez cuando esté'));
+    end if;
     return;
   end if;
   drop policy if exists mesa_timbre_oir on realtime.messages;

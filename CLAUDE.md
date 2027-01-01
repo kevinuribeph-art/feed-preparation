@@ -65,7 +65,7 @@ Aquí, el mapa y las reglas.
   copia: ninguna función que se pueda llamar por la API lo toca (AO19). La Mesa aún no sube ahí; el contrato, en `contrato.md`.
 - **La puerta (D-1042, D-1043, esquema 15):** toda función `mesa_*` que se llama con una sesión empieza por `mesa.puerta`, lo primero, y ninguna mira por su cuenta quién es Kevin (PU1, PU2), salvo
   `mesa_yo` (`esquema.sql`); las de las tareas, con su llave, no pasan por ella. Cada registro dice en `usuario` qué cuenta lo escribió.
-- **El timbre (D-1052 a D-1054, esquema 16):** cuando una escritura avanza el orden, `mesa.timbre` manda `{orden}` al canal privado `mesa` del tiempo real; nunca rompe la escritura. Solo lo oye Kevin
+- **El timbre (D-1052 a D-1054, esquema 16):** cuando una escritura avanza el orden, `mesa.timbre` manda `{orden}` al canal privado `mesa` del tiempo real; si falla, la escritura sigue. Solo lo oye Kevin
   (políticas `mesa_timbre_…` de `realtime.messages`, que la copia de la base no lleva: las pone `web.mjs mesa`). La Mesa aún no escucha; el que oye, `tests/oyente.mjs`.
 - **El buzón (D-846 a D-848):** lo que se cambia en Finanzas lo aplica la Mesa que tiene el turno, con las operaciones del iPhone. Un campo nuevo que Finanzas pueda pedir entra en la lista
   `BUZON` de `mesa.js`, y su petición dice en `desde` la primera versión de la Mesa que lo entiende; nada de eso es un paso de ⌘Z ni abre una pregunta.

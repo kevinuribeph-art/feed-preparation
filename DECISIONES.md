@@ -832,10 +832,10 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1007 · 31/12 · Las listas, por id: cada elemento entra, sale y se mueve por su lado; dos que entran en el mismo sitio quedan por orden de id; lo movido no acaba en dos sitios; una carpeta dentro de una borrada vuelve a la raíz
 - D-1012 · 01/01/2027 · Las copias se apuntan en el servidor: `mesa.copias` guarda la última buena de cada origen (`mac`, `base`, `nube`), con su id y su tamaño
 - D-1013 · 01/01/2027 · La guardia manda un correo al día si un origen lleva más de 3 días sin copia buena; uno que nunca se apuntó no cuenta
-- D-1014 · 01/01/2027 · La base se copia con un usuario propio, `copia_nube`: lee todo, no escribe y solo puede apuntar su copia (`web.mjs copia-rol`)
+- D-1014 · 01/01/2027 · La base se copia con un usuario propio, `copia_nube`: lee todo, no escribe y solo puede apuntar su copia (`web.mjs copia-rol`) → D-1084
 - D-1015 · 01/01/2027 · La copia de la base (`copia-fuera.mjs base`): el volcado va derecho al repositorio cifrado, sin tocar el disco, y no es buena hasta releerlo entero
 - D-1016 · 01/01/2027 · Lo de la nube va a otro repositorio de la misma caja, con otra contraseña y una llave que solo añade
-- D-1017 · 01/01/2027 · Quien copia la base es una máquina de Fly.io en su propia aplicación (`fly-copia/`): una vez al día, sin puertos, y se apaga
+- D-1017 · 01/01/2027 · Quien copia la base es una máquina de Fly.io en su propia aplicación (`fly-copia/`): una vez al día, sin puertos, y se apaga → D-1087
 - D-1018 · 01/01/2027 · Devolver la base (`volver-base`): solo a un proyecto nuevo y vacío, en una sola transacción, y comparada fila a fila con la copia
 - D-1019 · 01/01/2027 · El usuario de la copia solo lee; lo que una extensión de Supabase abre a cualquiera (`cron`, `net`) se dice aparte y no frena
 - D-1022 · 01/01/2027 · La base de cada registro, lo último que bajó o que el servidor confirmó, en el almacén `bases` (IndexedDB 45): solo de este navegador, aparte, y solo vale con su versión y su época
@@ -865,6 +865,13 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1074 · 01/01/2027 · Ninguna de la mudanza espera para siempre: seis veces con otras llegando, o doce sola, y se cuenta como que no pudo; una sin nada por subir que aquí no consta se busca arriba y, si no está, va entera
 - D-1075 · 01/01/2027 · La línea dice «Originales: 812 de 1.468 · quedan unas 2 h»; «Parar» y «Seguir», en el panel «Nube»; al acabar, un solo aviso y su resumen 30 días en el panel
 - D-1076 · 01/01/2027 · `MESA.nube.comprobar()` da también `originales`: cada original de aquí, apuntado arriba y con su peso, con su propio «verde»; un «no» del servidor es un error, nunca un verde
+- D-1082 · 02/01/2027 · En la copia de fuera entran los archivos de `originales`, `mesa`, `facturas` y `finanzas`; no `fotos` ni `videos`. Lo que se borre en la nube se queda en la copia
+- D-1083 · 02/01/2027 · La máquina de la copia lee los archivos con la función `copia-archivos`, que solo firma lecturas y tiene su propia llave; la clave secreta no sale de Supabase (`web.mjs copia-archivos`)
+- D-1084 · 02/01/2027 · Esquema `mesa` 17: `mesa.copia_espejo`, lo único que escribe en el espejo; solo la llama el usuario de la copia, y comprueba que el archivo sigue ahí, que pesa eso y que es el que dice su nombre
+- D-1085 · 02/01/2027 · La copia de los archivos (`copia-fuera.mjs nube`), por tandas: cada archivo se trae de vuelta de la caja y se compara antes de apuntarlo; un corte pierde como mucho una tanda y la carpeta de paso se vacía siempre
+- D-1086 · 02/01/2027 · Un archivo que no es el que dice su nombre no se da por copiado y el día no cuenta como bueno; una pasada es buena si no falta nada de lo que había al empezar
+- D-1087 · 02/01/2027 · La máquina de la copia hace cada día la base y, salga como salga, los archivos (`dia`)
+- D-1088 · 02/01/2027 · La vuelta de los archivos: `restaurar --etiqueta=nube` junta todas las tandas y compara cada huella; `volver-archivos` los sube solo a un proyecto nuevo, nunca encima de otro
 
 ## Sustituidas
 

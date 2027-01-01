@@ -1438,6 +1438,29 @@ async function main() {
       }
     } finally { await sql('drop policy if exists mesa_originales_prueba_abierta on storage.objects'); }
 
+    // lo que apunta la máquina de la copia (esquema 17, D-1084), y la lista con la que sabe qué le falta (tools/copia-nube.mjs)
+    {
+      const { listaSql } = await import('../tools/copia-nube.mjs');
+      const lista = async al => (await sql(`select (${listaSql(al)}) as l`))[0].l, FPDF = `prueba-copia-${RUN}/f.pdf`;
+      for (const q of [[B, de('copia1'), foto('copia1')], ['facturas', FPDF, Buffer.from('%PDF-1.4 uno'), 'application/pdf']]) { r = await sube(...q); if (!r.ok) throw new Fallo(`el almacén de pruebas no guardó ${q[0]}: ${r.status} ${r.text}`); }
+      const mios = new Set([de('copia1'), FPDF]), falta = async () => (await lista()).faltan.filter(x => mios.has(x.ruta));
+      let l = await falta(); const x1 = l.find(x => x.ruta === de('copia1')), x2 = l.find(x => x.ruta === FPDF);
+      ok(l.length === 2 && x1.almacen === B && x1.tam === foto('copia1').length && x2.almacen === 'facturas' && x2.tam === 12 && !(await lista(['mesa'])).faltan.some(x => mios.has(x.ruta)), 'AO25 la lista trae lo que no está en el espejo, con su almacén, su peso y su hora', JSON.stringify(l));
+      const apu = async q => (await sql(`select mesa.copia_espejo('${JSON.stringify(q)}'::jsonb) as r`))[0].r, con = (x, s, o) => ({ ...x, sha256: s, ...o }), E1 = con(x1, sh('copia1')), E2 = con(x2, sha(Buffer.from('%PDF-1.4 uno')));
+      let z = await apu([con(x1, sh('otra')), con(x1, sh('copia1'), { tam: 5 }), con(x1, sh('copia1'), { visto: '2026-01-01T00:00:00+00:00' }), con(x1, sh('copia1'), { ruta: 'no-esta.jpg' }), con(x1, 'ABC'), con(x1, sh('copia1'), { almacen: 'fotos' }), con(x1, sh('copia1'), { visto: '2026-13-45T00:00:00+00:00' }), con(x1, sh('copia1'), { visto: 'ayer' }), 7, E2]);
+      ok(z.ok && z.apuntados === 1 && z.no.map(x => x.codigo).join() === 'huella,peso,cambio,no_esta,forma,forma,forma,forma,forma' && (await falta()).map(x => x.ruta).join() === de('copia1'), 'AO24 no se fía: otra huella, otro peso, otra hora, uno que no está o mal escrito no se apuntan, y no tiran al que va bien', JSON.stringify(z));
+      z = await apu([E1]); f = (await sql(`select tam, sha256, copiado > '${x1.visto}'::timestamptz as despues, copiado <= now() as ya from mesa.espejo where almacen = '${B}' and ruta = '${de('copia1')}'`))[0];
+      ok(z.apuntados === 1 && !z.no.length && f.sha256 === sh('copia1') && f.despues && f.ya && !(await falta()).length, 'AO24 el bueno queda en el espejo con su huella, y ya no sale en la lista', JSON.stringify([z, f]));
+      f = await ap([uno('copia1')]) && await V(sh('copia1')); ok(f.copiado && f.copia_mal === false, 'AO24 y la Mesa lee que está en la copia, comprobado', JSON.stringify(f));
+      await sql(`update storage.objects set updated_at = clock_timestamp() where bucket_id = 'facturas' and name = '${FPDF}'`); l = await falta();
+      ok(l.length === 1 && l[0].ruta === FPDF && l[0].visto > x2.visto && (await apu([E2])).no[0].codigo === 'cambio' && (await apu([con(l[0], E2.sha256)])).apuntados === 1 && !(await falta()).length, 'AO25 uno que cambió después vuelve a salir, y con la hora vieja no se apunta', JSON.stringify(l));
+      for (const [txt, q] of [['vacía', []], ['que no es lista', {}]]) { z = await apu(q); ok(z.ok === false && z.error.codigo === 'forma', `AO24 una lista ${txt}: «forma»`, JSON.stringify(z)); }
+      z = await apu(Array.from({ length: 501 }, () => E1)); ok(z.ok === false && z.error.codigo === 'tope', 'AO24 más de 500 de una vez: «tope»', JSON.stringify(z).slice(0, 200));
+      const q = (await sql(`select bool_or(has_function_privilege(r, 'mesa.copia_espejo(jsonb)', 'execute')) as alguien, (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'mesa.copia_espejo(jsonb)'::regprocedure) as cerrada from unnest(array['anon', 'authenticated', 'service_role']) r`))[0];
+      ok(q.alguien === false && q.cerrada === true, 'AO24 no la puede llamar nadie por la API, ni con la clave secreta', JSON.stringify(q));
+      r = await SK('DELETE', 'object/facturas', { tipo: 'application/json', body: { prefixes: [FPDF] } }); await sql(`delete from mesa.espejo where (almacen = 'facturas' and ruta = '${FPDF}') or (almacen = '${B}' and ruta = '${de('copia1')}')`);
+    }
+
     // la cola de la Mesa de verdad (nube.js y partes.js, tal cual) contra este servidor: por partes, con dos cortes y «cerrando» en medio (D-1062, D-1064)
     console.log('La Mesa sube un original (JT361)');
     {

@@ -78,7 +78,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   `personal.js` (sin ⌘Z) y «N de Finanzas» en `movil.js`; en los turnos y los avisos, nada nuevo.
   Solo por ahí, sin cola del iPhone (D-878 a D-882, desde la 5.36): `cobNuevo`, `cobCantidad`, `cobFechas`, `cobEliminar` y `cobDevolver`, junto a `cobVence` en `mesa.js`. El PDF de uno borrado así espera 30 días en `cfacturas`, con su nombre en la lápida (`pdf`, D-894 y D-895).
   Los originales y de quién es cada archivo (D-1032 a D-1036, esquema 14): el almacén `originales`, `mesa.archivos` con `mesa.archivos_clientes` y `mesa.espejo`;
-  `mesa_archivos_apuntar` y `mesa_archivos_ver`, Kevin con su sesión y sin turno. La Mesa sube ahí el original de cada foto que entra (D-1064) y lo apunta; el espejo lo escribirá solo la orden de la copia.
+  `mesa_archivos_apuntar` y `mesa_archivos_ver`, Kevin con su sesión y sin turno. La Mesa sube ahí el original de cada foto que entra (D-1064) y lo apunta; el espejo lo escribe solo la orden de la copia, con `mesa.copia_espejo` (esquema 17, D-1084), que solo puede llamar su usuario.
   En la Mesa: la cola, en `nube` con la clave `['o', almacén, clave]` → `{t, g?, sha?, donde?, dicho?}` (`g`: va entera; sin ella solo se apunta), escrita por `txEntra`/`idbEntra` (`mesa.js`) en la transacción de la foto; `NUBE.original` dice si una lo es y `NUBE.alEntrar` despierta la cola.
   `M.nube.originales()` → `{faltan, subiendo, quedan}`; en la batería, `_originales`, `_ticOriginales` y `_tiempo`.
   La mudanza de los de antes (D-1072 a D-1076): `M.nube.mudarOriginales()`, `mudanza()` (sus cuentas), `pararOriginales()`, `seguirOriginales()` y `comprobarOriginales()`;
@@ -141,7 +141,8 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   nunca `forget` ni `prune`. Cada origen con su etiqueta (`mac`, `base`, `nube`; D-992) y sus órdenes: `estado`, `iniciar --si`, `copiar [--si]`,
   `comprobar [--n=]`, `restaurar <destino> [--solo=] [--copia=] [--si]`, `programar [--hora=] [--si]`, `desprogramar` y `noche` (la que lanza launchd, D-993; lo
   apuntado, en `~/Library/Logs/copia-fuera/`: `estado.json`, con la última buena y el último intento de cada etiqueta, `arranque.json` y `copia.log`; en el repositorio, cada copia entera deja su marca
-  `buena-<etiqueta>` + `de-<id>`, D-994). Exporta
+  `buena-<etiqueta>` + `de-<id>`, D-994). Los archivos de la nube (D-1082 a D-1088): `nube <p> [--si]` y `volver-archivos <carpeta> [--si]`; `tools/copia-nube.mjs` lista con `listaSql` lo que no está en
+  `mesa.espejo`, pide los enlaces a la función `copia-archivos` (`servidor/funciones/copia-archivos.ts`) y va por tandas; la marca de cada tanda lleva `lista: [[ruta, tam, sha256], …]`. Exporta
   `configuracion`, `entorno`, `copias`, `respaldar` y `Fallo`. Volver a trabajar (restaurar Supabase, un Mac nuevo, un Supabase nuevo, desde la copia), con sus tiempos:
   `docs/volver-a-trabajar.md` (D-705: tras `mesa-epoca`, cada Mesa aparta lo suyo más nuevo antes de bajar, como al traerla).
 - La batería, de una orden (D-897): `tools/bateria.mjs` copia `mesa/`, `portal/` y `tests/` a una carpeta temporal, la sirve en

@@ -7,9 +7,10 @@
 //   node tests/copia-base.mjs --con-postgres  con las herramientas de verdad y dos Postgres 17 en 127.0.0.1 (los de la Action, .github/
 //                                             workflows/copia.yml): los esquemas de este repo, una copia, su lectura, la vuelta y la
 //                                             comparación. PG_ORIGEN y PG_VACIO, sus puertos; PG_CLAVE, la de su `postgres`.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -277,7 +278,7 @@ insert into public.clientes (id, nombre) select 'cliente-' || i, 'Cliente ' || i
 insert into mesa.registros (almacen, clave, valor, version, orden, app, dispositivo) select 'tareas', 'tk' || i, jsonb_build_object('t', repeat(E'línea \\\\. con\\ttab\\n', i % 50), 'n', i), 1, i, '5.53', 'aparato-de-prueba' from generate_series(1, 3000) i;
 insert into mesa.historial (almacen, clave, valor, version, orden, app, dispositivo, hora) select almacen, clave, valor, version, orden, app, dispositivo, hora from mesa.registros limit 500;
 insert into vault.secrets (name, secret) values ('llave', 'esto-no-sale-de-aqui');
-create role copia_nube with login bypassrls connection limit 5 password '${scram(K.pruebas)}'; alter role copia_nube set default_transaction_read_only = on; grant pg_read_all_data to copia_nube; grant execute on function mesa.copia_apuntar(text, timestamptz, jsonb) to copia_nube;`);
+create role copia_nube with login bypassrls connection limit 5 password '${scram(K.pruebas)}'; alter role copia_nube set default_transaction_read_only = on; grant pg_read_all_data to copia_nube; grant execute on function mesa.copia_apuntar(text, timestamptz, jsonb), mesa.copia_espejo(jsonb) to copia_nube;`);
   // En el vacío se entra como `postgres`, con su contraseña de siempre
   const env = { COPIA_PG_LOCAL_PRUEBAS: '127.0.0.1:' + process.env.PG_ORIGEN, COPIA_PG_LOCAL_ENSAYO: '127.0.0.1:' + process.env.PG_VACIO, SUPABASE_ENSAYO_CLAVE: process.env.PG_CLAVE, PGOPTIONS: '' };
   writeFileSync(CFG, JSON.stringify({ nube: { repositorio: REPO } }));
@@ -301,5 +302,21 @@ create role copia_nube with login bypassrls connection limit 5 password '${scram
   const lee = async e => { const q = new Lector(), v = await cadena([VOLCAR, ['pg_restore', '--no-owner', '-f', '-']], { env: e, ultimo: d => q.trozo(d) }); return v.every(z => z.code === 0) ? q.fin() : null; };
   const [a, b] = [await lee({ ...O, PGOPTIONS: '' }), await lee({ ...D, PGOPTIONS: '' })], c = comparar(a, b, ['1; 0 1 TABLE DATA mesa registros postgres', '2; 0 1 TABLE DATA auth mfa_factors postgres', '3; 0 1 TABLE DATA auth users postgres', '4; 0 1 TABLE mesa registros postgres']);
   ok(!c.igual && c.diferencias.length === 2 && c.comparado.tablas === 3, 'CP8 una fila cambiada y otra borrada a propósito: las ve', JSON.stringify(c));
+  // Los archivos de la nube (tools/copia-nube.mjs; lo demás, en tests/copia-nube.mjs), con el usuario de la copia y un almacén de mentira en este aparato
+  const H = b => createHash('sha256').update(b).digest('hex'), fotos = [1, 2, 3].map(() => randomBytes(5000)), F = new Map([...fotos.map(b => [`originales/${H(b)}.jpg`, b]), [`facturas/c/F-1.pdf`, randomBytes(900)]]); let pedidos = 0;
+  const srv = createServer(async (q, x) => {
+    const t = []; for await (const y of q) t.push(y);
+    const aqui = `http://127.0.0.1:${srv.address().port}`; if (q.method === 'GET') { pedidos++; const b = F.get(q.url.split('?')[0].replace('/storage/v1/object/sign/', '')); x.writeHead(b ? 200 : 404); return x.end(b); }
+    x.writeHead(q.headers['x-copia-llave'] === K.archivos ? 200 : 401); x.end(JSON.stringify({ ok: true, urls: JSON.parse(Buffer.concat(t)).archivos.map(y => `${aqui}/storage/v1/object/sign/${y.almacen}/${y.ruta}?token=x`) }));
+  });
+  await new Promise(f => srv.listen(0, '127.0.0.1', f));
+  const nube = () => new Promise(f => { const h = spawn(process.execPath, [SUELTO, 'nube', 'pruebas', '--si'], { env: { ...process.env, COPIA_CERTIFICADO: '', HOME: DIR, COPIA_ARCHIVO: CFG, ...claves, ...env, COPIA_ALMACEN_LOCAL: `http://127.0.0.1:${srv.address().port}`, COPIA_ESPERA_MS: '5' } }); let o = ''; for (const z of [h.stdout, h.stderr]) z.on('data', d => { o += d; }); h.on('close', code => { TODO.push(o); f({ code, out: o }); }); });
+  p(O, [...F].map(([k, b]) => `insert into storage.objects (bucket_id, name, metadata) values ('${k.split('/')[0]}', '${k.slice(k.indexOf('/') + 1)}', '{"size": ${b.length}}');`).join('\n') + ` insert into storage.objects (bucket_id, name, metadata) values ('fotos', 'web.jpg', '{"size": 9}');`);
+  r = await nube(); const esp = () => p(O, `select string_agg(almacen || '/' || ruta || ' ' || sha256, ',' order by almacen, ruta) from mesa.espejo`), debe = [...F].map(([k, b]) => `${k} ${H(b)}`).sort().join();
+  ok(r.code === 0 && esp() === debe && p(O, `select datos ->> 'archivos' from mesa.copias where origen = 'nube'`) === '4', 'CP10 los archivos de la nube: con el usuario que solo lee, listados, copiados, releídos y apuntados en la base de verdad', r.out + esp());
+  pedidos = 0; r = await nube(); ok(r.code === 0 && !pedidos, 'CP10 otra vez: no baja ninguno', r.out);
+  p(O, `update storage.objects set updated_at = clock_timestamp() where bucket_id = 'facturas'`); r = await nube(); ok(r.code === 0 && pedidos === 1, 'CP10 uno que cambió: solo ese', r.out); srv.close();
+  const sin = spawnSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '-c', `begin read write; insert into mesa.espejo (almacen, ruta, tam, sha256, copiado) values ('mesa', 'x', 1, '${'0'.repeat(64)}', now()); commit;`], { env: { ...O, PGUSER: 'copia_nube', PGPASSWORD: K.pruebas, PGOPTIONS: '' }, encoding: 'utf8' });
+  ok(sin.status !== 0 && /permission denied for (table|schema)/.test(sin.stderr), 'CP10 y ese usuario no puede escribir en el espejo por su cuenta', sin.stderr);
   ok(!Object.values(K).some(k => TODO.join('\n').includes(k)) && !TODO.join('\n').includes(process.env.PG_CLAVE), 'CP9 ninguna contraseña en lo impreso');
 }

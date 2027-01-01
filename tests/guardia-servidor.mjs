@@ -27,7 +27,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { proyecto, rest, cab, pedir, gestion, tapar, clave, releerEnv, usuarioPorCorreo, Fallo } from '../tools/web.mjs';
+import { proyecto, rest, cab, pedir, gestion, tapar, clave, releerEnv, usuarioPorCorreo, copiaRolSql, Fallo } from '../tools/web.mjs';
 
 const ARGS = process.argv.slice(2);
 if (ARGS.some(a => !['pruebas', '--sin-red'].includes(a))) { console.error('esta prueba solo corre contra el proyecto de pruebas (o --sin-red)'); process.exit(1); }
@@ -613,7 +613,9 @@ function pruebaOrdenes() {
     q = consultas(o).find(x => x.includes('with login')) || '';
     ok(o.codigo === 0 && /^[A-Za-z0-9_-]{43}$/.test(kr) && /password 'SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]{24}\$[A-Za-z0-9+/=]{44}:[A-Za-z0-9+/=]{44}'/.test(q) && !(o.reg || []).some(x => JSON.stringify(x).includes(kr)) && !o.out.includes(kr),
       'GS96 copia-rol pruebas: la contraseña se crea en .env, y ni sale a la base (va su huella) ni se enseña', o.out);
-    o = orden(['copia-rol', 'pruebas'], {}, { rol: { rol: { entra: true, sin_filas: true, manda: false }, no_lee: [], escribe: ['mesa.registros'], crea: [], llama: [], es_de: [], apunta: true } });
+    o = orden(['copia-rol', 'pruebas'], {}, { rol: { rol: { entra: true, sin_filas: true, manda: false }, no_lee: [], escribe: [], de_supabase: ['net.http_request_queue'], crea: [], llama: [], es_de: [], apunta: true } });
+    ok(o.codigo === 0 && /"de_mas": "nada"/.test(o.out) && /net\.http_request_queue/.test(o.out) && !consultas(o).some(x => /nologin/.test(x)), 'GS96 lo que Supabase abre a cualquiera no frena, pero lo dice (D-1019)', o.out);
+    o = orden(['copia-rol', 'pruebas'], {}, { rol: { rol: { entra: true, sin_filas: true, manda: false }, no_lee: [], escribe: ['mesa.registros'], de_supabase: ['net.http_request_queue'], crea: [], llama: [], es_de: [], apunta: true } });
     ok(o.codigo === 1 && /escribe en mesa\.registros/.test(o.out) && consultas(o).some(x => x === 'alter role copia_nube nologin') && leer().COPIA_BASE_PRUEBAS_CLAVE === kr, 'GS96 si puede escribir, falla y lo deja sin entrar; la contraseña es la misma', o.out);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -1097,6 +1099,12 @@ async function main() {
   } finally { await sql('revoke insert on mesa.caducidades from copia_nube'); }
   w = copiaRol();
   ok(w.ok && /"de_mas": "nada"/.test(w.out), 'GS95 arreglado, vuelve a entrar', w.out);
+  // Las extensiones que el real tiene y pruebas no: se crean, se mira y se deshace, todo en la misma orden
+  const con = async x => (await sql(`begin; ${x}; ${copiaRolSql()}; rollback;`))[0];
+  const e1 = await con('create extension pg_net; create extension pg_cron'), e2 = await con('create extension pg_net; grant insert on mesa.caducidades to public');
+  ok(e1.de_supabase.join() === 'cron.job_run_details,net._http_response,net.http_request_queue' && !e1.escribe.length && !e1.crea.length && !e1.llama.length, 'GS95 con pg_net y pg_cron, como en el real: sus tablas, aparte; lo demás, nada de más (D-1019)', JSON.stringify(e1));
+  ok(e2.escribe.join() === 'mesa.caducidades' && !e2.de_supabase.includes('mesa.caducidades'), 'GS95 una tabla nuestra abierta a cualquiera sí cuenta como de más', JSON.stringify(e2));
+  ok((await sql(`select count(*)::int as n from pg_extension where extname in ('pg_net', 'pg_cron')`))[0].n === 0, 'GS95 y no queda ninguna puesta');
 
   console.log('Los textos (hora de Madrid, duraciones, meses)');
   const tx = (await sql(`select mesa.guardia_cuando('2031-11-29T15:00:00Z', '2031-11-30T10:00:00Z') as otro, mesa.guardia_cuando('2031-11-29T15:00:00Z', '2031-11-29T22:59:00Z') as hoy,

@@ -837,6 +837,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1016 · 01/01/2027 · Lo de la nube va a otro repositorio de la misma caja, con otra contraseña y una llave que solo añade
 - D-1017 · 01/01/2027 · Quien copia la base es una máquina de Fly.io en su propia aplicación (`fly-copia/`): una vez al día, sin puertos, y se apaga
 - D-1018 · 01/01/2027 · Devolver la base (`volver-base`): solo a un proyecto nuevo y vacío, en una sola transacción, y comparada fila a fila con la copia
+- D-1019 · 01/01/2027 · El usuario de la copia solo lee; lo que una extensión de Supabase abre a cualquiera (`cron`, `net`) se dice aparte y no frena
 
 ## Sustituidas
 

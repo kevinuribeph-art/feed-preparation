@@ -868,10 +868,10 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1082 · 02/01/2027 · En la copia de fuera entran los archivos de `originales`, `mesa`, `facturas` y `finanzas`; no `fotos` ni `videos`. Lo que se borre en la nube se queda en la copia
 - D-1083 · 02/01/2027 · La máquina de la copia lee los archivos con la función `copia-archivos`, que solo firma lecturas y tiene su propia llave; la clave secreta no sale de Supabase (`web.mjs copia-archivos`)
 - D-1084 · 02/01/2027 · Esquema `mesa` 17: `mesa.copia_espejo`, lo único que escribe en el espejo; solo la llama el usuario de la copia, y comprueba que el archivo sigue ahí, que pesa eso y que es el que dice su nombre
-- D-1085 · 02/01/2027 · La copia de los archivos (`copia-fuera.mjs nube`), por tandas: cada archivo se trae de vuelta de la caja y se compara antes de apuntarlo; un corte pierde como mucho una tanda y la carpeta de paso se vacía siempre
+- D-1085 · 02/01/2027 · La copia de los archivos (`copia-fuera.mjs nube`), por tandas: cada archivo se trae de vuelta de la caja (`--no-cache`, también la base) y se compara antes de apuntarlo; un corte pierde como mucho una tanda y la carpeta de paso se vacía siempre
 - D-1086 · 02/01/2027 · Un archivo que no es el que dice su nombre no se da por copiado y el día no cuenta como bueno; una pasada es buena si no falta nada de lo que había al empezar
 - D-1087 · 02/01/2027 · La máquina de la copia hace cada día la base y, salga como salga, los archivos (`dia`)
-- D-1088 · 02/01/2027 · La vuelta de los archivos: `restaurar --etiqueta=nube` junta todas las tandas y compara cada huella; `volver-archivos` los sube solo a un proyecto nuevo, nunca encima de otro
+- D-1088 · 02/01/2027 · La vuelta de los archivos: `restaurar --etiqueta=nube` junta todas las tandas y compara cada huella, y una dañada no deja fuera a las demás; `volver-archivos` los sube solo a un proyecto nuevo, nunca encima de otro
 
 ## Sustituidas
 

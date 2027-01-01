@@ -127,10 +127,10 @@ export const conPg = (e, c) => ({ ...e, ocultar: [...(e.ocultar || []), ...c.ocu
 const soloError = t => String(t || '').split('\n').filter(x => /\b(error|fatal|panic):/i.test(x)).map(x => x.trim().replace(/: "[^]*$/, ': […]')).slice(-3).join(' · ');
 const fallo = (h, e, r) => r.filter(x => x.code !== 0).map(x => `${x.orden}: ${soloError(h.tapar(x.err, e)) || 'terminó con ' + x.code}`).join(' / ').slice(0, 400);
 
-// Una copia guardada, leída entera desde la caja: su huella, su tamaño y lo que trae.
+// Una copia guardada, leída entera desde la caja (--no-cache: lo que restic se guardó aquí al copiar no vale como prueba): su huella, su tamaño y lo que trae.
 export async function releer(h, e, id) {
   const s = createHash('sha256'), l = new Lector(); let bytes = 0;
-  const r = await cadena([[h.restic(), 'dump', ...e.ssh, '--no-lock', id, '/' + VOLCADO], ['pg_restore', '--no-owner', '-f', '-']], { env: e.env, pasa: d => { bytes += d.length; s.update(d); }, ultimo: d => l.trozo(d) });
+  const r = await cadena([[h.restic(), 'dump', ...e.ssh, '--no-lock', '--no-cache', id, '/' + VOLCADO], ['pg_restore', '--no-owner', '-f', '-']], { env: e.env, pasa: d => { bytes += d.length; s.update(d); }, ultimo: d => l.trozo(d) });
   if (r.some(x => x.code !== 0)) throw new h.Fallo('no se pudo releer lo guardado: ' + fallo(h, e, r));
   return { ...l.fin(), sha: s.digest('hex'), bytes };
 }

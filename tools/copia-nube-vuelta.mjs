@@ -3,7 +3,7 @@
 // Es lo único de las copias que sabe subir, y por eso va aparte: la máquina de la copia no lo lleva (tools/copia-maquina.mjs).
 //   · Solo al proyecto de SUPABASE_ENSAYO_REF, con su clave secreta (SUPABASE_ENSAYO_SECRETA): nunca al real ni al de pruebas.
 //   · Nunca encima de nada: uno que ya está se queda como está, y así la misma orden sigue donde se cortó.
-//   · En `originales` y en `mesa` el nombre es la huella: uno que no cuadra no sube.
+//   · En `originales` y en `mesa` el nombre es la huella: uno que no cuadra no sube. Lo que `restaurar` dejó dicho que no llegó bien, tampoco.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,10 +21,13 @@ export async function volverArchivos(h, dir, si) {
   if (!/^sb_secret_[A-Za-z0-9_-]{10,}$/.test(secreta)) throw new h.Fallo('falta SUPABASE_ENSAYO_SECRETA en .env: la clave secreta (sb_secret_…) del proyecto nuevo');
   if (local && !/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(local)) throw new h.Fallo('un almacén local, solo en 127.0.0.1');
   if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new h.Fallo('esa carpeta no está');
-  if (existsSync(join(dir, '.copia-fuera-a-medias.json'))) throw new h.Fallo('esa carpeta está a medias: acaba antes `restaurar --etiqueta=nube`, que comprueba cada archivo');
-  const l = ALMACENES.filter(a => existsSync(join(dir, a))).flatMap(a => archivos(dir, a)), otras = readdirSync(dir).filter(x => x !== '.DS_Store' && !ALMACENES.includes(x));
+  const MARCA = '.copia-fuera-a-medias.json'; let m = { mal: [], ilegibles: [] };
+  if (existsSync(join(dir, MARCA))) try { m = JSON.parse(readFileSync(join(dir, MARCA), 'utf8')); } catch { m = null; }
+  if (!m || !Array.isArray(m.mal) || !Array.isArray(m.ilegibles)) throw new h.Fallo('esa carpeta está a medias: acaba antes `restaurar --etiqueta=nube`, que comprueba cada archivo');
+  const no = new Set(m.mal), falta = m.mal.length || m.ilegibles.length ? { no_llegaron_de_la_copia: m.mal.length, ...(m.ilegibles.length ? { tandas_sin_lista: m.ilegibles.length } : {}) } : {};
+  const l = ALMACENES.filter(a => existsSync(join(dir, a))).flatMap(a => archivos(dir, a)).filter(x => !no.has(x)), otras = readdirSync(dir).filter(x => ![MARCA, '.DS_Store'].includes(x) && !ALMACENES.includes(x));
   if (!l.length) throw new h.Fallo('en esa carpeta no hay archivos de la nube (originales, mesa, facturas o finanzas)');
-  const res = { proyecto: ref, archivos: l.length, ocupan: h.gb(l.reduce((s, x) => s + statSync(join(dir, x)).size, 0)), ...(otras.length ? { no_suben: otras.slice(0, 10) } : {}) };
+  const res = { proyecto: ref, archivos: l.length, ocupan: h.gb(l.reduce((s, x) => s + statSync(join(dir, x)).size, 0)), ...(otras.length ? { no_suben: otras.slice(0, 10) } : {}), ...falta };
   if (!si) return { subiria: res, siguiente: 'repite con --si para subirlos (con el OK de Kevin)' };
   const hecho = { subidos: 0, ya_estaban: 0 }, mal = [], cola = [...l], url = local || `https://${ref}.supabase.co`;
   await Promise.all(Array.from({ length: 4 }, async () => {
@@ -46,5 +49,5 @@ export async function volverArchivos(h, dir, si) {
       if (cola.length && !(cola.length % 100)) console.error(`quedan ${cola.length}`);
     }
   }));
-  return { ...res, ...hecho, ...(mal.length ? { aviso: `${mal.length} no han subido: la misma orden sigue con ellos`, cuales: mal.slice(0, 10) } : {}), bien: !mal.length };
+  return { ...res, ...hecho, ...(mal.length ? { aviso: `${mal.length} no han subido: la misma orden sigue con ellos`, cuales: mal.slice(0, 10) } : {}), bien: !mal.length && !Object.keys(falta).length };
 }

@@ -188,7 +188,17 @@ async function ti1() {
 }
 await ti1();
 // ---- fin del lote 7 (sin red) ----
-const final = () => { console.log(fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`); process.exit(fallos ? 1 : 0); };
+// El almacén de pruebas da a veces un 500 suelto («InternalError», 1 de cada 30 el 01/01/2027) a lo que un momento después hace bien: eso se
+// repite, tres veces como mucho, y al final se dice cuántos. Solo un 5xx del almacén; cualquier otra respuesta es la que se prueba.
+const DE_RED = globalThis.fetch; let repetidos = 0;
+globalThis.fetch = async (url, op = {}) => {
+  for (let v = 0; ; v++) {
+    const r = await DE_RED(url, op);
+    if (r.status < 500 || v >= 3 || op.method === 'PATCH' || !/\.supabase\.co\/storage\/v1\//.test(String(url))) return r;
+    await r.body?.cancel().catch(() => {}); repetidos++; await new Promise(f => setTimeout(f, 700 * (v + 1)));
+  }
+};
+const final = () => { if (repetidos) console.log(`\nel almacén de pruebas dio ${repetidos} fallos suyos (5xx) y se repitió la petición`); console.log(fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`); process.exit(fallos ? 1 : 0); };
 if (ARGS.includes('--sin-red')) final();
 // ---- fin del lote M1 ----
 
@@ -1278,7 +1288,8 @@ async function main() {
     const sube = (b, ruta, bytes, tipo = 'image/jpeg', o = {}) => SK('POST', `object/${b}/${ruta}`, { tipo, body: new Uint8Array(bytes), ...o });
     const lista = async () => { const q = await SK('POST', `object/list/${B}`, { tipo: 'application/json', body: { prefix: '', limit: 1000 } }); return q.ok && Array.isArray(q.json) ? q.json.map(y => y.name) : null; };
     // por partes (TUS), como los subirá la Mesa: cada parte de 6 MB menos la última. Da lo que contesta al empezar y a cada parte
-    const porPartes = async (b, ruta, bytes, tipo = 'image/jpeg') => {
+    const porPartes = async (b, ruta, bytes, tipo = 'image/jpeg') => { let va; for (let v = 0; v < 3; v++) { va = await unaVez(b, ruta, bytes, tipo); if (va.at(-1) < 500) break; repetidos++; } return va; };   // una parte no se repite sola: se empieza otra vez
+    const unaVez = async (b, ruta, bytes, tipo) => {
       const b64 = x => Buffer.from(x).toString('base64'), h = { ...cab(P.publica, kk), 'Tus-Resumable': '1.0.0' }, va = [];
       const c = await fetch(`${P.url}/storage/v1/upload/resumable`, { method: 'POST', headers: { ...h, 'Upload-Length': String(bytes.length), 'x-upsert': 'false', 'Upload-Metadata': `bucketName ${b64(b)},objectName ${b64(ruta)},contentType ${b64(tipo)}` } });
       await c.text(); va.push(c.status); const donde = c.headers.get('location');

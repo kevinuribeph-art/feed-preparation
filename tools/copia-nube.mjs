@@ -7,10 +7,11 @@
 //     tools/copia-nube-vuelta.mjs, que la máquina no lleva.
 //   · Va por tandas, porque el disco de la máquina es pequeño: cada tanda es una copia de restic con la etiqueta `nube` y, dentro, las
 //     rutas de la nube tal cual (`/originales/<huella>.jpg`). Una tanda solo cuenta si, traída de vuelta de la caja, cada archivo tiene la
-//     huella con la que se bajó; entonces deja su marca (`buena-nube`), con la lista entera de lo que lleva, y se apunta en el espejo.
+//     huella con la que se bajó; entonces deja su marca (`buena-nube`), con la lista entera de lo que lleva, que también se relee, y se
+//     apunta en el espejo. Releer es con --no-cache: sin él, restic contesta con lo que se guardó aquí al copiar, y no con lo de la caja.
 //   · Así la copia se entiende sola, sin la base: la vuelta junta todas las tandas y comprueba cada archivo contra esas listas.
 //   · En `originales` y en `mesa` el nombre es la huella de los bytes: uno que no cuadra no se copia, se dice, y el día no cuenta como
-//     bueno hasta que se mire (la guardia avisa a los 3 días, D-1013).
+//     bueno hasta que se mire (la guardia avisa a los 3 días de la última buena, D-1013; antes de la primera no hay de qué avisar).
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, statfsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,6 +38,8 @@ const delNombre = (almacen, ruta) => (DE_HUELLA.includes(almacen) ? (ruta.split(
 // Cómo se nombra un archivo en lo que se imprime: el almacén y el principio de su huella. Donde el nombre no es una huella puede decir de quién es
 // (una factura): entonces, el principio de la huella de su ruta (`#…`), que basta para encontrarlo en la base
 const corta = (almacen, ruta) => { const h = delNombre(almacen, ruta); return h ? `${almacen}/${h.slice(0, 12)}…` : `${almacen}/#${createHash('sha256').update(ruta).digest('hex').slice(0, 12)}`; };
+// Lo que dice restic, sin la ruta de ningún archivo: de la primera en adelante, fuera (la carpeta puede ser un cliente)
+const sinRuta = t => String(t).replace(/\/?\b(originales|mesa|facturas|finanzas)\/[\s\S]*$/, '$1/…');
 const huella = f => new Promise((ok, mal) => { const h = createHash('sha256'); let n = 0; createReadStream(f).on('data', d => { n += d.length; h.update(d); }).on('end', () => ok({ sha: h.digest('hex'), n })).on('error', mal); });
 const archivos = (dir, de = '') => readdirSync(join(dir, de), { withFileTypes: true }).flatMap(x => (x.isDirectory() ? archivos(dir, join(de, x.name)) : [join(de, x.name)]));
 
@@ -68,15 +71,15 @@ const pedirEnlaces = async (p, l) => {
 async function bajar(p, url, x, destino) {
   if (typeof url !== 'string' || !url.startsWith(`${p.url}/storage/v1/object/sign/${x.almacen}/`)) return { motivo: url === null ? 'ya no está' : 'enlace raro', no_esta: url === null };
   const r = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(CORTE), headers: { 'Accept-Encoding': 'identity' } });
-  if (!r.ok || !r.body) { await r.body?.cancel().catch(() => {}); return { motivo: `el almacén contestó ${r.status}` }; }
+  if (!r.ok || !r.body) { await r.body?.cancel().catch(() => {}); return { motivo: `el almacén contestó ${r.status}`, suyo: r.status >= 400 && r.status < 500 && ![401, 403, 408, 429].includes(r.status) }; }   // `suyo`: es de este archivo, el almacén va
   const h = createHash('sha256'); let n = 0;
   mkdirSync(dirname(destino), { recursive: true, mode: 0o700 });
   await pipeline(Readable.fromWeb(r.body), async function* (trozos) { for await (const t of trozos) { n += t.length; if (n > x.tam) throw new Error('llega de más'); h.update(t); yield t; } }, createWriteStream(destino, { mode: 0o600 }));
   return n === x.tam ? { sha: h.digest('hex') } : { motivo: 'llegó cortado' };
 }
 
-// Baja una tanda a `dir`, cuatro a la vez. Cada archivo lo intenta tres veces; uno que no baja no para a los demás. `corta`: ninguno de un
-// grupo entero bajó, así que no es cosa de un archivo; lo que ya había bajado se guarda igual.
+// Baja una tanda a `dir`, cuatro a la vez. Cada archivo lo intenta tres veces; uno que no baja no para a los demás, y los que un intento no llegó
+// a pedir van los primeros en el siguiente (si no, unos pocos malos al principio tapaban a los de detrás). `corta`: ninguno de un grupo entero bajó, así que no es cosa de un archivo; lo que ya había bajado se guarda igual.
 async function bajarTanda(h, p, tanda, dir) {
   const bien = [], mal = [];
   for (let i = 0; i < tanda.length; i += FIRMA) {
@@ -86,23 +89,23 @@ async function bajarTanda(h, p, tanda, dir) {
       if (v) await dormir(ESPERA() * 4 ** (v - 1));
       const e = await pedirEnlaces(p, quedan).catch(() => ({ mal: 'sin conexión' }));
       if (e.mal) { if (e.codigo === 'llave' || e.codigo === 'config') throw new h.Fallo(`la función de la copia no acepta la llave (${e.codigo}): node tools/web.mjs copia-archivos`); quedan.forEach(x => { x.motivo = `no dio los enlaces (${e.mal})`; }); continue; }
-      const cola = quedan.map((x, n) => ({ x, url: e.urls[n] })), otra = [];
+      const cola = quedan.map((x, n) => ({ x, url: e.urls[n] })), otra = [], sin = [];
       seguidos = 0;
       await Promise.all(Array.from({ length: JUNTOS }, async () => {
         for (let t; (t = cola.shift());) {
-          if (seguidos >= SEGUIDOS) { otra.push(t.x); continue; }
+          if (seguidos >= SEGUIDOS) { sin.push(t.x); continue; }
           const f = join(dir, t.x.almacen, t.x.ruta), r = await bajar(p, t.url, t.x, f).catch(() => ({ motivo: 'se cortó' })), dice = delNombre(t.x.almacen, t.x.ruta);
           if (r.sha && (dice === null || dice === r.sha)) { seguidos = 0; bien.push({ ...t.x, sha: r.sha }); continue; }
           rmSync(f, { force: true });
           if (r.no_esta) { seguidos = 0; continue; }   // se borró entre la lista y ahora: la lista del final dirá si sigue
-          if (r.sha) { seguidos = 0; t.x.motivo = 'NO ES el archivo que dice su nombre'; t.x.huella = true; } else { seguidos++; t.x.motivo = r.motivo; }
+          if (r.sha) { seguidos = 0; t.x.motivo = 'NO ES el archivo que dice su nombre'; t.x.huella = true; } else { seguidos = r.suyo ? 0 : seguidos + 1; t.x.motivo = r.motivo; t.x.suyo = !!r.suyo; }
           otra.push(t.x);
         }
       }));
-      quedan = otra;
+      quedan = [...sin, ...otra];
     }
     mal.push(...quedan);
-    if (bien.length === antes && quedan.length >= SEGUIDOS && !quedan.some(x => x.huella)) return { bien, mal, corta: `el almacén no contesta (${(quedan.find(x => x.motivo) || {}).motivo}): lo que falta, en la próxima` };
+    if (bien.length === antes && quedan.length >= SEGUIDOS && !quedan.some(x => x.huella || x.suyo)) return { bien, mal, corta: `el almacén no contesta (${(quedan.find(x => x.motivo) || {}).motivo}): lo que falta, en la próxima` };
   }
   return { bien, mal };
 }
@@ -134,14 +137,15 @@ export async function copiarNube(h, e0, cual, etiqueta) {
       if (r.bien.length) {
         const s = h.correr(e, ['backup', '--json', '--force', '--tag', etiqueta, '--host', 'nube', '--group-by', 'host,tags', '--', ...readdirSync(baja)], { cwd: baja });
         const id = String((s.resumen || {}).snapshot_id || '');
-        if (s.code !== 0 || !/^[0-9a-f]{64}$/.test(id) || s.resumen.total_files_processed !== r.bien.length) throw new h.Fallo('la tanda no entró entera en la copia: ' + (h.motivo(s) || 'restic no dijo cuánto guardó'));
+        if (s.code !== 0 || !/^[0-9a-f]{64}$/.test(id) || s.resumen.total_files_processed !== r.bien.length) throw new h.Fallo('la tanda no entró entera en la copia: ' + (sinRuta(h.motivo(s)) || 'restic no dijo cuánto guardó'));
         rmSync(baja, { recursive: true, force: true });
         // De la caja otra vez aquí, archivo a archivo: la huella tiene que ser la que se calculó al bajarlo
-        const v = h.correr(e, ['restore', id, '--no-lock', '--target', vuelta]);
-        if (v.code !== 0) throw new h.Fallo('no se pudo releer lo guardado: ' + h.motivo(v));
+        const v = h.correr(e, ['restore', id, '--no-lock', '--no-cache', '--target', vuelta]);
+        if (v.code !== 0) throw new h.Fallo('no se pudo releer lo guardado: ' + sinRuta(h.motivo(v)));
         for (const x of r.bien) { const y = await huella(join(vuelta, x.almacen, x.ruta)).catch(() => ({})); if (y.sha !== x.sha || y.n !== x.tam) throw new h.Fallo(`lo guardado no es lo que se bajó (${corta(x.almacen, x.ruta)}): la tanda no cuenta`); }
-        const bytes = r.bien.reduce((n, x) => n + x.tam, 0);
-        if (!h.marcar(e, etiqueta, id, { bytes, lista: r.bien.map(x => [`${x.almacen}/${x.ruta}`, x.tam, x.sha]) })) throw new h.Fallo('la tanda está en la caja, pero no pude dejar su marca: no cuenta');
+        const bytes = r.bien.reduce((n, x) => n + x.tam, 0), lista = r.bien.map(x => [`${x.almacen}/${x.ruta}`, x.tam, x.sha]);
+        if (!h.marcar(e, etiqueta, id, { bytes, lista })) throw new h.Fallo('la tanda está en la caja, pero no pude dejar su marca: no cuenta');
+        if (JSON.stringify(listaDe(h, e, etiqueta, id, ['--tag', `buena-${etiqueta},de-${id}`, 'latest'])) !== JSON.stringify(lista)) throw new h.Fallo('la tanda está en la caja, pero su marca no se lee bien: no cuenta');
         for (let n = 0; n < r.bien.length; n += ESPEJO) {
           const a = JSON.parse(psql(h, e, `begin read write;\nselect mesa.copia_espejo(${comilla(JSON.stringify(r.bien.slice(n, n + ESPEJO).map(({ almacen, ruta, tam, sha, visto }) => ({ almacen, ruta, tam, sha256: sha, visto }))))}::jsonb);\ncommit;`) || 'null');
           if (!a || a.ok !== true) throw new h.Fallo('el servidor no apuntó la tanda: se copiará otra vez');
@@ -172,29 +176,39 @@ export async function copiarNube(h, e0, cual, etiqueta) {
   return a && a.ok ? { ...res, apuntada: 'sí', bien: true } : { ...res, apuntada: 'NO: ' + (a || !y ? 'la base no la aceptó' : y.message), bien: false, salida: 3 };
 }
 
-// Todo lo que hay en la copia, de las listas de sus tandas buenas: de cada archivo, la más nueva. Sin la base.
+// La lista de una tanda, leída de su marca en la caja. null: no se lee, o no es la suya
+function listaDe(h, e, etiqueta, id, marca) {
+  let m = null; try { m = JSON.parse(h.correr(e, ['dump', '--no-lock', '--no-cache', ...marca, `/buena-${etiqueta}.json`]).out); } catch { m = null; }
+  return m && m.id === id && Array.isArray(m.lista) && m.lista.length && m.lista.every(x => Array.isArray(x) && rutaBuena(x[0]) && Number.isInteger(x[1]) && /^[0-9a-f]{64}$/.test(x[2])) ? m.lista : null;
+}
+// ¿Contesta la caja? Para no tomar una caja caída por una tanda dañada
+const contesta = (h, e) => h.correr(e, ['cat', 'config', '--no-lock']).code === 0;
+
+// Todo lo que hay en la copia, de las listas de sus tandas buenas: de cada archivo, la más nueva. Sin la base. Una tanda cuya lista no se lee
+// se dice (`ilegibles`) y no deja fuera a las demás.
 function todo(h, e, etiqueta, { copia = '', solo = '' } = {}) {
   const l = h.copias(e, etiqueta), buenas = l.filter(x => x.buena && (!copia || x.id.startsWith(copia)));
   if (!buenas.length) throw new h.Fallo(copia ? 'no hay una tanda buena con ese identificador (los da `estado --todas`)' : `ninguna copia buena con la etiqueta «${etiqueta}»`);
   if (copia && buenas.length !== 1) throw new h.Fallo('ese identificador es de varias tandas: di más letras');
-  const hay = new Map();
+  const hay = new Map(), ilegibles = [];
   for (const c of buenas) {   // de la más nueva a la más vieja
-    let m = null; try { m = JSON.parse(h.correr(e, ['dump', '--no-lock', c.marca, `/buena-${etiqueta}.json`]).out); } catch { m = null; }
-    if (!m || m.id !== c.id || !Array.isArray(m.lista) || !m.lista.length || m.lista.some(x => !Array.isArray(x) || !rutaBuena(x[0]) || !Number.isInteger(x[1]) || !/^[0-9a-f]{64}$/.test(x[2]))) throw new h.Fallo(`no pude leer la lista de la tanda ${h.corto(c)}`);
-    for (const [ruta, tam, sha] of m.lista) if (!hay.has(ruta) && (!solo || ruta === solo || ruta.startsWith(solo + '/'))) hay.set(ruta, { ruta, tam, sha, copia: c });
+    const l = listaDe(h, e, etiqueta, c.id, [c.marca]);
+    if (!l) { if (!contesta(h, e)) throw new h.Fallo('la caja no contesta: prueba otra vez'); ilegibles.push(h.corto(c)); continue; }
+    for (const [ruta, tam, sha] of l) if (!hay.has(ruta) && (!solo || ruta === solo || ruta.startsWith(solo + '/'))) hay.set(ruta, { ruta, tam, sha, copia: c });
   }
-  return { hay: [...hay.values()], tandas: buenas.length };
+  if (ilegibles.length === buenas.length) throw new h.Fallo(`no pude leer la lista de ${ilegibles.length === 1 ? 'la tanda ' + ilegibles[0] : 'ninguna tanda'}`);
+  return { hay: [...hay.values()], tandas: buenas.length, ilegibles };
 }
 
 // Unos al azar, de cualquier tanda: bajan de la caja sin tocar el disco y se comparan con su huella.
 export async function comprobarNube(h, e, etiqueta, n) {
-  const { hay, tandas } = todo(h, e, etiqueta), quedan = [...hay], vistos = [];
+  const { hay, tandas, ilegibles } = todo(h, e, etiqueta), quedan = [...hay], vistos = [];
   while (vistos.length < n && quedan.length) {
     const [x] = quedan.splice(Math.floor(Math.random() * quedan.length), 1), [almacen, ...r] = x.ruta.split('/');
     const b = await h.shaDump(e, x.copia.id, '/' + x.ruta).catch(() => ({ sha: null, n: 0 })), dice = delNombre(almacen, r.join('/'));
     vistos.push({ archivo: corta(almacen, r.join('/')), bytes: x.tam, igual: b.sha === x.sha && b.n === x.tam && (dice === null || dice === b.sha) });
   }
-  return { en_la_copia: `${hay.length} archivos (${h.gb(hay.reduce((s, x) => s + x.tam, 0))}) en ${tandas} tandas`, comprobados: vistos.length, iguales: vistos.filter(x => x.igual).length, archivos: vistos, bien: vistos.length > 0 && vistos.every(x => x.igual) };
+  return { en_la_copia: `${hay.length} archivos (${h.gb(hay.reduce((s, x) => s + x.tam, 0))}) en ${tandas} tandas`, comprobados: vistos.length, iguales: vistos.filter(x => x.igual).length, archivos: vistos, ...(ilegibles.length ? { aviso: `no se lee la lista de ${ilegibles.length} tandas`, ilegibles } : {}), bien: !ilegibles.length && vistos.length > 0 && vistos.every(x => x.igual) };
 }
 
 // Todos de vuelta, a una carpeta nueva o vacía: junta todas las tandas y comprueba la huella de cada archivo. Si se corta, la misma orden sigue.
@@ -205,6 +219,7 @@ export async function restaurarNube(h, e, { destino, etiqueta, solo, copia, si, 
   const suya = { etiqueta, solo, copia, nube: true };
   if (hay && readdirSync(destino).length) {
     let m = null; try { m = JSON.parse(readFileSync(join(destino, MARCA), 'utf8')); } catch { m = null; }
+    if (m) { delete m.mal; delete m.ilegibles; }
     if (JSON.stringify(m) !== JSON.stringify(suya)) throw new h.Fallo('el destino ya tiene algo dentro: no escribo encima. Di una carpeta nueva o vacía');
   }
   const t = todo(h, e, etiqueta, { copia, solo }), bytes = t.hay.reduce((s, x) => s + x.tam, 0);
@@ -221,13 +236,18 @@ export async function restaurarNube(h, e, { destino, etiqueta, solo, copia, si, 
   writeFileSync(join(destino, MARCA), JSON.stringify(suya), { mode: 0o600 });
   // De la más vieja a la más nueva: de un archivo que está en dos, se queda la última
   const de = [...new Set(t.hay.map(x => x.copia))].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  const danadas = [];
   for (const c of de) {
     const r = h.correr(e, ['restore', c.id, '--json', '--target', destino, ...(solo ? ['--include', '/' + solo.replace(/[\\*?[]/g, '\\$&')] : [])]);
-    if (r.code !== 0) throw new h.Fallo(`restic restore terminó con ${r.code}; lo que haya bajado está en el destino y la misma orden sigue donde iba: ` + h.motivo(r));
+    if (r.code === 0) continue;
+    // Una tanda dañada no deja fuera a las demás: se sigue, y al final las huellas dicen qué falta. Si lo que no contesta es la caja, aquí se para
+    if (!contesta(h, e)) throw new h.Fallo(`la caja no contesta; lo que haya bajado está en el destino y la misma orden sigue donde iba: ` + h.motivo(r));
+    danadas.push(h.corto(c));
   }
   const mal = [];
   for (const x of t.hay) { const y = await huella(join(destino, x.ruta)).catch(() => ({})); if (y.sha !== x.sha || y.n !== x.tam) mal.push(x.ruta); }
   const suyos = new Set(t.hay.map(x => x.ruta)), sobran = archivos(destino).filter(x => x !== MARCA && !suyos.has(x)).length;
-  if (!mal.length) rmSync(join(destino, MARCA), { force: true });
-  return { traido: res, en: destino, comprobados: t.hay.length, iguales: t.hay.length - mal.length, ...(sobran > 0 ? { de_mas: sobran } : {}), ...(mal.length ? { aviso: `${mal.length} archivos no han llegado o no son los que se copiaron`, cuales: mal.slice(0, 10) } : {}), bien: !mal.length };
+  // Con todo mirado y algo que no llegó, la carpeta lo lleva escrito: `volver-archivos` sube lo demás y no sube eso
+  if (!mal.length && !t.ilegibles.length) rmSync(join(destino, MARCA), { force: true }); else writeFileSync(join(destino, MARCA), JSON.stringify({ ...suya, mal, ilegibles: t.ilegibles }), { mode: 0o600 });
+  return { traido: res, en: destino, comprobados: t.hay.length, iguales: t.hay.length - mal.length, ...(sobran > 0 ? { de_mas: sobran } : {}), ...(mal.length ? { aviso: `${mal.length} archivos no han llegado o no son los que se copiaron`, cuales: mal.slice(0, 10) } : {}), ...(danadas.length ? { tandas_con_fallos: danadas } : {}), ...(t.ilegibles.length ? { sin_lista: `de ${t.ilegibles.length} tandas no se lee qué llevan: lo suyo no ha vuelto`, ilegibles: t.ilegibles } : {}), bien: !mal.length && !t.ilegibles.length };
 }

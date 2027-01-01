@@ -147,6 +147,7 @@ if (t.includes('copia_apuntar')) process.stdout.write(E.NO_APUNTA ? '{"ok": fals
 
   const mal = (x, re, txt, cual = 'pruebas', deja = 0) => { const antes = medida(), q = va(['base', cual, '--si'], x), d = medida(); ok(q.code === 1 && re.test(q.out) && d.marcas === antes.marcas && d.total === antes.total + deja && !apuntadas().length, txt, q.out + JSON.stringify([antes, d])); };
   mal({ CAE: '1' }, /no hay copia: el volcado de la base falló: .*pg_dump: error: connection to server/, 'CB14 si el volcado falla: ni copia, ni marca, ni apuntada');
+  ok(l.some(x => x.que === 'restic' && x.args[0] === 'dump' && x.args.includes('--no-cache')), 'CB15 relee de la caja, no de lo que restic se guardó aquí');
   mal({ CORTA: '1' }, /no se pudo releer lo guardado/, 'CB15 guardado cortado: al releer lo ve; sin marca y sin apuntar', 'pruebas', 1);
   for (const q of ['auth.users', 'public.duenos', 'mesa.registros', 'mesa.historial']) mal({ VUELCA: volcado('sin.dump', Object.fromEntries(Object.entries(TABLAS).filter(([t]) => t !== q))) }, new RegExp('no trae ' + q.replace('.', '\\.')), `CB15 sin ${q}, que tiene que estar: no es buena`, 'pruebas', 1);
   mal({ VUELCA: volcado('cortada.dump', TABLAS, undefined, false) }, /el volcado está cortado/, 'CB15 un volcado que no llega a su final: no es buena', 'pruebas', 1);

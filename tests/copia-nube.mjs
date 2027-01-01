@@ -33,10 +33,18 @@ que=$1; destino=; ant=
 for a in "$@"; do [ "$ant" = --target ] && destino=$a; ant=$a; done
 case "$ROMPE:$que:$*" in
   marca:backup:*--stdin*) echo 'sin sitio' >&2; exit 1 ;;
+  arbol:backup:*--stdin*|datos:backup:*--stdin*) ;;
+  arbol:backup:*|datos:backup:*) '${RESTIC}' "$@"; c=$?
+    find "$RESTIC_REPOSITORY/data" -type f -newer '${join(DIR, 'antes')}' | while read -r f; do
+      if [ -n "$(find '${join(DIR, 'cache')}' -name "$(basename "$f")")" ]; then q=arbol; else q=datos; fi
+      [ "$ROMPE" = $q ] && chmod u+w "$f" && dd if=/dev/zero of="$f" bs=1 count=64 conv=notrunc 2>/dev/null && echo $q >> '${join(DIR, 'rotos')}'
+    done; exit $c ;;
+  lista:backup:*--stdin*) '${RESTIC}' "$@"; c=$?; f=$(ls -t "$RESTIC_REPOSITORY/snapshots"/* | head -1); chmod u+w "$f"; : > "$f"; exit $c ;;
   tres:backup:*--stdin*) ;;
   tres:backup:*) '${RESTIC}' "$@"; exit 3 ;;
   relee:restore:*) '${RESTIC}' "$@"; c=$?; f=$(find "$destino" -type f | head -1); printf X >> "$f"; exit $c ;;
-  corta:restore:*) '${RESTIC}' "$@" > /dev/null; echo x >> '${join(DIR, 'cortes')}'; [ "$(wc -l < '${join(DIR, 'cortes')}')" -ge 2 ] && exit 1; exit 0 ;;
+  corta:restore:*) echo x >> '${join(DIR, 'cortes')}'; [ "$(wc -l < '${join(DIR, 'cortes')}')" -ge 2 ] && exit 1; exec '${RESTIC}' "$@" ;;
+  corta:cat:*) exit 1 ;;
   dump:dump:*/buena-*) ;;
   dump:dump:*) '${RESTIC}' "$@"; printf X; exit 0 ;;
 esac
@@ -67,7 +75,7 @@ const firma = async (url, init) => {
   firmas.push({ url, init });
   const b = url.match(/\/object\/sign\/([^/]+)$/)[1], { paths } = JSON.parse(init.body);
   if (MAL.get('firmar') === 'cae') return new Response('{"message":"' + K.secreta + '"}', { status: 500 });
-  return Response.json(paths.map(p => (BYTES.has(`${b}/${p}`) ? { path: p, error: null, signedURL: `/object/sign/${b}/${p}?token=uno` } : { path: p, error: 'Either the object does not exist or you do not have access to it', signedURL: null })));
+  return Response.json(paths.map(p => (BYTES.has(`${b}/${p}`) ? { path: p, error: null, signedURL: `/object/sign/${b}/${p}?token=uno.dos_tres-4` } : { path: p, error: 'Either the object does not exist or you do not have access to it', signedURL: null })));
 };
 const colgadas = [], subidos = new Map();
 const srv = createServer(async (q, r) => {
@@ -210,6 +218,48 @@ await caso('JT388', async () => {   // Lo que pasa dentro de la caja
   r = await nube(); ok(r.code === 0 && !bajados().length, 'y no se vuelve a bajar nada');
   const antes = REPO; REPO = join(DIR, 'caja-vacia'); directo('init'); writeFileSync(CFG, JSON.stringify({ nube: { repositorio: REPO } })); pon('originales');
   r = await nube(); ok(r.code === 1 && /en la caja hay 0 archivos y el servidor cree que hay 6/.test(r.out) && !pedidos.length, 'una caja vacía o cambiada: lo ve y no sigue como si nada', r.out); REPO = antes;
+});
+
+await caso('JT393', async () => {   // La caja, rota de verdad entre guardar y releer: lo que restic guarda en este aparato no vale como prueba
+  const marca = () => writeFileSync(join(DIR, 'antes'), ''), rotos = () => (existsSync(join(DIR, 'rotos')) ? readFileSync(join(DIR, 'rotos'), 'utf8') : ''), espera = () => new Promise(f => setTimeout(f, 1100));
+  for (let i = 0; i < 6; i++) pon('originales'); pon('facturas', 'cliente uno/F-1.pdf', randomBytes(3000));
+  marca(); await espera(); let r = await nube({ ROMPE: 'arbol' });
+  ok(/arbol/.test(rotos()) && r.code === 1 && !Object.keys(estado().espejo).length && !estado().apuntadas.length, 'las carpetas de la tanda, rotas en la caja y enteras aquí: no cuenta', [rotos(), r.out]);
+  cambia(e => { e.objetos = {}; }); for (let i = 0; i < 3; i++) pon('originales'); pon('facturas', 'cliente uno/F-2.pdf', randomBytes(3000)); marca(); await espera(); r = await nube({ ROMPE: 'datos' });
+  ok(/datos/.test(rotos()) && r.code === 1 && /no se pudo releer/.test(r.out) && !Object.keys(estado().espejo).length, 'los archivos, rotos en la caja: no cuenta', [rotos(), r.out]);
+  ok(!/cliente uno/.test(r.out), 'y lo que dice restic no enseña la carpeta de un cliente', r.out);
+});
+
+await caso('JT394', async () => {   // Una marca que no se lee no cuenta, y no deja fuera a las demás
+  const a = Array.from({ length: 3 }, () => pon('originales')); await nube(); const b = pon('originales');
+  let r = await nube({ ROMPE: 'lista' }); ok(r.code === 1 && !estado().espejo[b], 'la marca se escribió y en la caja no se lee: la tanda no cuenta', r.out);
+  for (const f of readdirSync(join(REPO, 'snapshots'))) if (!statSync(join(REPO, 'snapshots', f)).size) rmSync(join(REPO, 'snapshots', f), { force: true });
+  r = await nube(); ok(r.code === 0 && estado().espejo[b] && a.every(x => estado().espejo[x]), 'quitado el resto, la siguiente la hace', r.out);
+});
+
+await caso('JT395', async () => {   // Una tanda dañada en la caja: las demás vuelven, y se sube lo que sí llegó
+  const t = []; for (let d = 0; d < 3; d++) { for (let i = 0; i < 4; i++) t.push(pon('originales', '', randomBytes(3000))); await nube(); }
+  const packs = hay(join(REPO, 'data')).map(f => join(REPO, 'data', f)).filter(f => statSync(f).size > 9000).sort((x, y) => statSync(x).mtimeMs - statSync(y).mtimeMs);
+  chmodSync(packs[0], 0o600); const b = readFileSync(packs[0]); b.fill(0, 0, 64); writeFileSync(packs[0], b);
+  const V = join(DIR, 'v395'); let r = await lanza(['restaurar', V, '--etiqueta=nube-pruebas', '--si']); const bien = t.filter(x => existsSync(join(V, x)) && sha(readFileSync(join(V, x))) === sha(BYTES.get(x)));
+  ok(packs.length === 3 && r.code === 1 && r.j.bien === false && r.j.tandas_con_fallos.length === 1 && bien.length >= 8 && bien.length < 12 && t.slice(4).every(x => bien.includes(x)) && r.j.iguales === bien.length, 'las dos tandas sanas vuelven enteras, y dice qué falta', [bien.length, r.out]);
+  pedidos.length = 0; r = await lanza(['volver-archivos', V, '--si']); ok(r.code === 1 && r.j.subidos === bien.length && r.j.no_llegaron_de_la_copia === 12 - bien.length && bien.every(x => subidos.get(x) === sha(BYTES.get(x))), 'sube lo que llegó bien, y solo eso, y dice cuántos no llegaron', r.out);
+  r = await lanza(['restaurar', V, '--etiqueta=nube-pruebas', '--si']); ok(r.code === 1 && r.j.iguales === bien.length, 'la misma orden se puede repetir', r.out);
+  // La lista de la última tanda, cambiada por otra cosa: las demás siguen, y se dice
+  const m = JSON.parse(directo('snapshots', '--json', '--tag', 'buena-nube-pruebas').stdout).sort((x, y) => Date.parse(x.time) - Date.parse(y.time)).pop(), W = join(DIR, 'w395');
+  rmSync(join(REPO, 'snapshots', m.id), { force: true }); spawnSync(RESTIC, ['backup', '--stdin', '--stdin-filename', 'buena-nube-pruebas.json', ...m.tags.flatMap(x => ['--tag', x])], { env: { ...process.env, RESTIC_REPOSITORY: REPO, RESTIC_PASSWORD: K.nube }, input: 'otra cosa' });
+  r = await lanza(['comprobar', '--etiqueta=nube-pruebas', '--n=20']); ok(r.code === 1 && r.j.bien === false && r.j.comprobados === 8 && r.j.ilegibles.length === 1, 'sin la lista de una tanda, comprobar mira las otras y no lo da por bueno', r.out);
+  r = await lanza(['restaurar', W, '--etiqueta=nube-pruebas', '--si']); ok(r.code === 1 && r.j.bien === false && r.j.ilegibles.length === 1 && t.slice(4, 8).every(x => existsSync(join(W, x))), 'y restaurar trae las otras y dice que de esa no', r.out);
+});
+
+await caso('JT396', async () => {   // Archivos que no bajan nunca no tapan a los de detrás
+  for (const [que, c] of [['que ya no tienen sus bytes (404)', 404], ['que dan un fallo del almacén (500)', 500]]) {
+    cambia(e => { e.objetos = {}; e.espejo = {}; }); BYTES.clear(); MAL.clear(); REPO = join(DIR, 'caja-JT396-' + c); directo('init'); writeFileSync(CFG, JSON.stringify({ nube: { repositorio: REPO } }));
+    for (let i = 0; i < 20; i++) MAL.set(pon('originales'), c); const sanos = Array.from({ length: 60 }, () => pon('originales'));
+    const r = await nube(); ok(r.code === 1 && sanos.every(x => estado().espejo[x]) && r.j && r.j.faltan === 20, `20 ${que}, los primeros de la lista: los 60 de detrás entran`, r.out);
+  }
+  const f = [pon('facturas', 'c/F 1?.pdf', randomBytes(500)), pon('facturas', 'c/50%25.pdf', randomBytes(500)), pon('facturas', 'c/a#b ñ.pdf', randomBytes(500))]; MAL.clear();
+  const r = await nube(); ok(r.code === 0 && f.every(x => estado().espejo[x] && estado().espejo[x].sha === sha(BYTES.get(x))), 'un nombre con «?», «%», «#» o «ñ» también baja', r.out);
 });
 
 await caso('JT389', async () => {   // Lo que se mueve mientras tanto

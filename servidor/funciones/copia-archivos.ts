@@ -68,9 +68,10 @@ export async function firmar(cfg: Cfg, l: Archivo[], pedir: Pedir = fetch): Prom
     if (!r.ok) { await r.body?.cancel().catch(() => {}); return mal('almacen', 502, 'el almacén no firmó'); }
     const d = await r.json().catch(() => null);
     if (!Array.isArray(d)) return mal('almacen', 502, 'el almacén no firmó');
+    // Del almacén, solo el permiso (`token`): la dirección se escribe aquí con la ruta pedida, para que un «?» en un nombre no la parta
     const de = new Map<string, string>();
-    for (const x of d) if (objeto(x) && typeof x.path === 'string' && typeof x.signedURL === 'string' && !x.error && x.signedURL.startsWith(`/object/sign/${almacen}/`)) de.set(x.path, x.signedURL);
-    for (const x of suyos) { const u = de.get(x.ruta); if (u) urls[x.i] = `${cfg.url}/storage/v1${u}`; }
+    for (const x of d) if (objeto(x) && typeof x.path === 'string' && typeof x.signedURL === 'string' && !x.error && x.signedURL.startsWith(`/object/sign/${almacen}/`)) { const t = x.signedURL.match(/[?&]token=([\w.-]+)$/); if (t) de.set(x.path, t[1]); }
+    for (const x of suyos) { const t = de.get(x.ruta); if (t) urls[x.i] = `${cfg.url}/storage/v1/object/sign/${almacen}/${x.ruta.split('/').map(encodeURIComponent).join('/')}?token=${t}`; }
   }
   return json({ ok: true, urls });
 }

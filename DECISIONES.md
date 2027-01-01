@@ -839,11 +839,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1018 · 01/01/2027 · Devolver la base (`volver-base`): solo a un proyecto nuevo y vacío, en una sola transacción, y comparada fila a fila con la copia
 - D-1019 · 01/01/2027 · El usuario de la copia solo lee; lo que una extensión de Supabase abre a cualquiera (`cron`, `net`) se dice aparte y no frena
 - D-1022 · 01/01/2027 · La base de cada registro, lo último que bajó o que el servidor confirmó, en el almacén `bases` (IndexedDB 45): solo de este navegador, aparte, y solo vale con su versión y su época
-- D-1023 · 01/01/2027 · La siembra: una vez, por detrás y por páginas, la base de lo que este navegador ya tenía; sin tocar registros, cursor ni diario, y solo en la ventana con el turno
+- D-1023 · 01/01/2027 · La siembra: una vez, por detrás y por páginas, la base de lo que este navegador ya tenía; sin tocar registros, cursor ni diario, y solo en la ventana con el turno; si falta alguna, se repara sola al abrir otro día
 - D-1024 · 01/01/2027 · La sombra: el Mac sube lo de siempre y por detrás calcula y comprueba qué cambios mandaría; rota o lenta, nunca para ni cambia una subida
 - D-1025 · 01/01/2027 · `MESA.nube.sombra()` da solo cuentas: nunca un dato, un id ni el texto de un fallo; un campo fuera de su lista sale «·»
 - D-1026 · 01/01/2027 · Una marca de hora que solo se mueve no dice nada: se cuenta aparte y no irá sola
-- D-1027 · 01/01/2027 · La sombra está limpia con 7 días de uso, 500 registros comprobados y ni un desajuste ni un error: sin eso, la Mesa no manda cambios
+- D-1027 · 01/01/2027 · La sombra está limpia con 7 días de uso, 500 registros comprobados (de los que cambian por campos) y ni un desajuste ni un error: sin eso, la Mesa no manda cambios
 
 ## Sustituidas
 

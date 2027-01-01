@@ -1190,7 +1190,7 @@
     sesiones: [...sv.db.sesiones.filter(x => x.cliente_id === cli).map(x => ({ ...x })), ...mas], publicaciones: [], pagos: []
   });
   prueba('XG3', 'El portal dice de una sesión lo mismo que su «Vista cliente» (D-429), lado a lado con los mismos datos: el tipo («Sesión de vídeo», nunca dos veces si es su nombre) y la hora de fin, en la fila de un esporádico, en su hoja y en la lista de un cliente de solo contenido («Sesión de vídeo · 09:00 – 14:00», cada parte sin partir); el año si no es este; una reunión sin nombre y un fin antes de su inicio, igual; lo enviado antes (sin tipo y el fin a las 23:59) se lee como hasta la 4.72', async () => {
-    await tablero([pub(1)]); await sinTareas();   // with the real clock: its web (with the real today) and its «Vista cliente» read the same year
+    await tablero([pub(1)]); await sinTareas(); M._test.reloj(null);   // with the real clock: its web (with the real today) and its «Vista cliente» read the same year. Since 2027, said here: the battery's own clock is in 2026
     const S = () => M.sesiones._test, D1 = n => fxDia(n), M3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const dc = d => `${+d.slice(8, 10)} ${M3[+d.slice(5, 7) - 1]}${d.slice(0, 4) !== M._in.hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : ''}`, duro = x => x.replace(/ /g, '\u00a0');
     try {
@@ -1242,7 +1242,7 @@
       });
       await epFin();
       // a client of «Solo contenido»: its list of what comes, the same rows
-      await tableroContenido();
+      await tableroContenido(); M._test.reloj(null);   // epFin puts the battery's clock back
       const sc = [await S().crear({ txt: 'Vídeo SC XG3', clase: 'video', fecha: D1(10), hora: '09:00', fin: { fecha: D1(10), hora: '14:00' }, clientes: [CLIENTE], visible: true }),
         await S().crear({ txt: 'Foto SC XG3', clase: 'foto', fecha: D1(11), hora: '10:00', fin: { fecha: D1(12), hora: '18:00' }, clientes: [CLIENTE], visible: true }),
         await S().crear({ txt: 'Libre SC XG3', clase: 'libre', fecha: D1(13), fin: { fecha: D1(14) }, clientes: [CLIENTE], visible: true }),
@@ -1279,7 +1279,7 @@
           igual(diasP, [dc(D1(400))], 'el día de la del año que viene, con su año, como su «Vista cliente»');
         });
       });
-    } finally { await vistaCliente(false); await epFin(); }
+    } finally { M._test.reloj(RELOJ_PRUEBAS); await vistaCliente(false); await epFin(); }
   });
 
   // «Cómo fue» con los seguidores (D-430): las cuatro fichas, como las lee el cliente

@@ -72,7 +72,7 @@
       await vaSube(n); igual(await M._in.diario.contar(), 0, 'queda algo sin subir');
       const b = (await vaBases()).sort((x, y) => x.v - y.v), f = b.find(x => x.valor.blob), u = b.find(x => x.valor.nombre); igual([b.length, u.v, u.valor.nombre, f.valor.blob.__blob, f.valor.blob.tam, /^[0-9a-f]{64}$/.test(f.valor.blob.sha256), f.valor.mini.tam], [2, 2, 'Cambiada JT273', 'pendiente', 700, true, 70], 'las bases');
       const hay = x => x instanceof W.Blob || x instanceof Blob || (!!x && typeof x === 'object' && Object.values(x).some(hay)); ok(!b.some(hay), 'una base guarda un archivo');
-      const i = await M.nube.sombra(); igual([i.total.mirados, i.total.comprobados, i.total.desajustes, i.total.errores, i.total.sinBase, i.bases, i.dias, i.motor], [2, 2, 0, 0, 0, 2, 1, W.NubeCambios.version], 'las cuentas: ' + json(i)); igual(i.almacenes.ubicaciones.rutas, { nombre: 1, at: 1 }, 'las rutas'); ok(/^\d{4}-\d\d-\d\dT/.test(i.desde), 'desde cuándo: ' + i.desde); ok(!/JT273|va1|jpeg/.test(json(i)), 'lleva un dato: ' + json(i));
+      const i = await M.nube.sombra(); igual([i.total.mirados, i.total.comprobados, i.total.altas, i.total.desajustes, i.total.errores, i.total.sinBase, i.perdidos, i.esperan, i.bases, i.dias, i.motor], [2, 1, 1, 0, 0, 0, 0, 0, 2, 1, W.NubeCambios.version], 'las cuentas: ' + json(i)); igual(i.almacenes.ubicaciones.rutas, { nombre: 1, at: 1 }, 'las rutas'); ok(/^\d{4}-\d\d-\d\dT/.test(i.desde), 'desde cuándo: ' + i.desde); ok(!/JT273|va1|jpeg/.test(json(i)), 'lleva un dato: ' + json(i));
       // lo mismo sin el motor: lo que recibe el servidor es idéntico
       const con = sv.S.textos.slice(), C0 = W.NubeCambios; await vaLimpiar(); M._in.NUBE.activa = true; const s2 = vaSrv(); s2.pon('ubicaciones', 'ub-va1', { id: 'ub-va1', nombre: 'Bajada JT273', at: '2026-11-01T09:00:00.000Z' });
       try { W.NubeCambios = undefined; const n2 = M.nube._con(s2, VA_AL); igual((await n2.abrir()).modo, 'turno', 'abrir sin el motor'); ok(!n2.sombra, 'hay sombra sin motor');
@@ -106,6 +106,14 @@
         const e1 = await M._in.nubeAlmacen.meta(); igual([e1.cursor, await M._in.diario.contar(), (await M._in.idbGet('ubicaciones', 'ub-vs7')).nombre], [e0.cursor, 0, 'S7'], 'toca algo más');
       });
     } finally { D.now = ya; await M._in.diario.sinDiario('ubicaciones', 'readwrite', s => { for (let i = 0; i < N0; i++) s.delete('ub-vs' + i); }); }
+  });
+  prueba('JT276', 'La nube de verdad de la Mesa arranca con el motor de cambios: la sombra no va solo en las pruebas (D-1024)', async () => {
+    await tablero([pub(1)]); const cr = W.NubeNucleo.crear; let con = null;
+    await conWeb(async () => {
+      wbSesion(); await espera(60); await nbLimpiar(); M._in.NUBE.activa = true;
+      try { W.NubeNucleo.crear = o => { con = o; throw new Error('hasta aquí JT276'); }; await M.nube._abrir().catch(() => {}); } finally { W.NubeNucleo.crear = cr; await nbLimpiar(); }
+    });
+    ok(con && con.cambios === W.NubeCambios && con.movil === false && typeof con.almacen.leerBases === 'function' && typeof con.ceder === 'function', 'la nube de la Mesa no recibe el motor: ' + json(con && Object.keys(con)));
   });
   // ---- /varios-aparatos · lote 4 ----
 

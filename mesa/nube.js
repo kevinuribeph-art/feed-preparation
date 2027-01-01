@@ -12,7 +12,7 @@
   const VERSION = '1.24';   // 1.24: the shadow: what each upload would be as changes, worked out and checked behind, `MESA.nube.sombra()` (D-1022 to D-1027). 1.23: its titles for the line over Avisos, `avisosTit` (D-935). 1.22: the mailbox of Finanzas, taken with the turn (D-847, D-848). 1.21: its reloads are said first, so Finanzas doesn't ask (D-821). 1.19: the server that doesn't answer with the network fine, said so (D-683). 1.18: another epoch sets aside what's newer here before going down, like «traer» (D-705). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
-  const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20, sombra: 20, siembra: 200 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
+  const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20, sombra: 20, siembra: 200, enorme: 1500 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
   const TIEMPOS = Object.freeze({ latido: 5000, calma: 3000, pideViva: 60, espera: 20000, primera: 4000, primeraSuya: 15000, actividad: 60000, pedirCada: 3000, fotos: 30000, buzon: 5000, buzonDetras: 20000, buzonPausa: 60000, buzonSin: 600000, siembra: 30000, siembraPausa: 2000, siembraFallo: 600000,   // siembra…: las bases de lo que ya estaba (D-1023) · buzon…: cada cuánto se mira lo que pide Finanzas (D-847)
     reintento: Object.freeze([5000, 10000, 20000, 40000, 60000]) });
   const AVISA = ['ajeno', 'ajeno_tope', 'dispositivo_nuevo', 'borrado_masivo', 'portal_aparato_nuevo', 'portal_no_miembro', 'portal_codigos', 'portal_fallo', 'avisos_aparato', 'laliga', 'laliga_fin', 'guardia_ciega', 'guardia_vuelve', 'guardia_parada', 'guardia_correo', 'videos_fallo'];   // portal_*: el portal (D-278); avisos_aparato: un aparato nuevo recibe los avisos (D-476); laliga…, guardia_…: la guardia de LaLiga del servidor (D-483)
@@ -157,34 +157,34 @@
   function crearSombra({ A, C, R, llamar, puede, epoca, soltar }) {
     const clon = x => (x == null ? null : JSON.parse(JSON.stringify(x))), tiene = (o, k) => Object.prototype.hasOwnProperty.call(o, k) && o[k] !== undefined;
     const vale = (b, v, e) => !!b && b.v === v && (b.e == null ? null : b.e) === (e == null ? null : e);
-    let cola = Promise.resolve(), van = 0, perdidos = 0;
+    let cola = Promise.resolve(), van = 0, esperan = 0, perdidos = 0, huecos = false;
     // su cola: lo de antes acaba primero (leer la base vieja, mirar, escribir la nueva). Con tope: si se atasca, suelta trabajo y lo cuenta
-    function enCola(f) {
-      if (van >= TOPES.sombra) { perdidos++; return Promise.resolve(false); }
-      van++;
+    function enCola(f, mira = 0) {   // mira: cuántos registros miraría, para decir cuántos se quedan sin mirar
+      if (van >= TOPES.sombra) { perdidos += mira; return Promise.resolve(false); }
+      van++; esperan += mira;
       const p = cola.then(f).then(() => true, async e => { await fallo(e); return false; });
-      cola = p.then(() => { van--; });
+      cola = p.then(() => { van--; esperan -= mira; });
       return p;
     }
     const fallo = e => sumar({ fallos: { [e && /^[A-Za-z]{1,40}$/.test(String(e.name || '')) ? e.name : 'Error']: 1 } });   // su nombre; nunca su texto, que puede llevar un dato
     // ---- las cuentas ----
-    const cuenta = () => ({ mirados: 0, iguales: 0, marcas: 0, cambios: 0, desajustes: 0, sinBase: 0, errores: 0, choques: 0, solos: 0, choquesSinBase: 0, rechazados: 0, ms: 0, max: 0, rutas: {}, malas: {} });
+    const cuenta = () => ({ mirados: 0, altas: 0, borrados: 0, iguales: 0, marcas: 0, enormes: 0, cambios: 0, desajustes: 0, sinBase: 0, errores: 0, choques: 0, solos: 0, choquesSinBase: 0, rechazados: 0, ms: 0, max: 0, rutas: {}, malas: {} });
     const deAhora = s => (s && s.motor === C.version ? s : { motor: C.version, desde: R.ahora(), dias: 0, dia: null, por: {}, perdidos: 0, fallos: {}, siembra: (s && s.siembra) || null });   // otro motor: se cuenta otra vez
     const rutasMas = (o, d) => { for (const k of Object.keys(d)) { const q = tiene(o, k) || Object.keys(o).length < 150 ? k : '(otras)'; o[q] = (o[q] || 0) + d[k]; } return o; };
     async function sumar({ por = {}, fallos = {}, subida }) {
-      const p = perdidos; perdidos = 0;
+      const p = perdidos, h = huecos; perdidos = 0; huecos = false;
       try {
         await A.sumarSombra(s0 => {
           const s = deAhora(s0), hoy = Math.floor(R.ahora() / 864e5);
           if (subida && s.dia !== hoy) { s.dia = hoy; s.dias++; }
-          s.perdidos += p; rutasMas(s.fallos, fallos);
+          s.perdidos += p; if (h && s.siembra) s.siembra.huecos = true; rutasMas(s.fallos, fallos);
           for (const a of Object.keys(por)) {
             const t = s.por[a] || (s.por[a] = cuenta()), d = por[a];
             for (const k of Object.keys(d)) { if (k === 'rutas' || k === 'malas') rutasMas(t[k], d[k]); else if (k === 'max') t.max = Math.max(t.max || 0, d.max); else t[k] = (t[k] || 0) + d[k]; }
           }
           return s;
         });
-      } catch (e) { perdidos += p; }   // sin sitio para apuntarlo: se sigue sin contar
+      } catch (e) { perdidos += p; huecos = huecos || h; }   // sin sitio para apuntarlo: se sigue sin contar
     }
     // el nombre de un cambio, sin ids ni valores: «slots[].caption», «slots[] (photos+libre+design)»
     const campo = k => (CAMPOS.has(String(k)) ? k : '·');
@@ -205,19 +205,22 @@
     }
     // ---- lo que sube ----
     async function mirarLote(l, e) {
-      const B = await A.leerBases(l.map(x => [x.almacen, x.clave])), por = {};
+      const B = await A.leerBases(l.map(x => [x.almacen, x.clave])); let por = {}, desde = R.ahora();
       for (let i = 0; i < l.length; i++) {
-        if (i) await soltar();   // uno a uno: nunca un rato largo seguido
+        // suelta el hilo cada 15 ms de trabajo, no cada registro: en una pestaña de fondo el navegador tarda un segundo o más en devolverlo
+        if (i && R.ahora() - desde >= 15) { await soltar(); desde = R.ahora(); }
+        if (i && i % 50 === 0) { await sumar({ por, subida: true }); por = {}; }   // a tandas: cerrar la Mesa a medias no se lleva lo ya visto
         const { almacen: a, base: v0, valor } = l[i], b = (B[i] || {}).base, t = por[a] || (por[a] = cuenta()), t0 = R.ahora();
         t.mirados++;
-        if (v0 > 0 && !vale(b, v0, e)) { t.sinBase++; continue; }
+        if (v0 > 0 && !vale(b, v0, e)) { t.sinBase++; if (sembrada) huecos = true; continue; }   // con la siembra acabada tenía que estar: otra vez (D-1023)
         try {
           const antes = v0 > 0 && !b.b ? b.valor : null, v = clon(valor), l2 = clon(C.diferencia(clon(antes), clon(v), a));   // como viajarían: en JSON
           if (!Array.isArray(l2)) throw new TypeError('sin lista');
+          if (l2.length > TOPES.enorme) { t.enormes++; continue; }   // miles de cambios de golpe: aplicarlos pararía la Mesa un rato. Se dice y no se comprueba
           const r = C.aplicar(clon(antes), l2), d = !r || (r.choques || []).length ? [] : separa(r.valor === undefined ? null : r.valor, v, []);
-          t.cambios += l2.length; if (!l2.length) t.iguales++; else if (soloMarcas(l2)) t.marcas++;
+          t.cambios += l2.length; if (!l2.length) t.iguales++; else if (antes === null) t.altas++; else if (v === null) t.borrados++; else if (soloMarcas(l2)) t.marcas++;
           for (const c of l2) { const k = nombre(c); t.rutas[k] = (t.rutas[k] || 0) + 1; }
-          if (d) { const k = camino(d) || '(entero)'; t.desajustes++; t.malas[k] = (t.malas[k] || 0) + 1; }
+          if (d) { const k = camino(d) || '(entero)'; t.desajustes++; t.malas[k] = (t.malas[k] || 0) + 1; await sumar({ por, subida: true }); por = {}; }
         } catch (x) { t.errores++; }
         const ms = R.ahora() - t0; t.ms += ms; t.max = Math.max(t.max, ms);
       }
@@ -252,14 +255,16 @@
     // ---- la siembra: una vez, por detrás, la base de todo lo que este navegador ya tenía ----
     // Baja todo por páginas, sin prisa, y guarda la base de cada registro cuya versión es la conocida. No escribe nada más ni mueve el
     // cursor de la bajada. Se corta y sigue donde iba; solo en la ventana con el turno (D-555)
-    let sembrando = false, sembrada = false, proxima = null, seguidos = 0;
+    // No hace falta si la primera bajada de este navegador fue entera y cada base quedó puesta. Si después falta alguna que tenía que estar
+    // (`huecos`), se siembra otra vez al abrir, como mucho una vez al día
+    let sembrando = false, sembrada = false, proxima = null, seguidos = 0, primera = null;
     async function sembrar() {
       if (sembrada || sembrando || seguidos >= 3) return;   // tres fallos seguidos: hasta que se abra otra vez
       if (proxima === null) { proxima = R.ahora() + TIEMPOS.siembra; return; }
       if (R.ahora() < proxima || !puede(true)) return;
       sembrando = true; let bien = false;
       try {
-        const e = epoca(), s0 = ((await A.sombra()) || {}).siembra, s = s0 && s0.e === e ? s0 : { e, desde: 0, filas: 0, puestas: 0, fin: null };
+        const e = epoca(), s0 = ((await A.sombra()) || {}).siembra, s = s0 && s0.e === e && !(s0.fin && s0.huecos && R.ahora() - s0.fin >= 864e5) ? s0 : { e, desde: 0, filas: 0, puestas: 0, fin: null };
         if (s.fin) { sembrada = bien = true; return; }
         const r = await llamar('mesa_bajar', { desde: s.desde, limite: TOPES.siembra });
         if (!r || r.ok !== true) { if (r && r.error && r.error.codigo === 'cursor') await A.sumarSombra(x => x && { ...x, siembra: null }); return; }
@@ -269,26 +274,36 @@
           const B = await A.leerBases(F.map(f => [f.almacen, f.clave]));
           const l = F.filter((f, i) => { const c = (B[i] || {}).conocida; return !!c && c.v === f.version && !vale(B[i].base, f.version, e); }).map(deFila);
           await A.ponerBases(conEpoca(l, e));
-          await A.sumarSombra(x => ({ ...deAhora(x), siembra: { e, desde: r.hasta, filas: s.filas + F.length, puestas: s.puestas + l.length, fin: r.mas ? null : R.ahora() } }));
+          await A.sumarSombra(x => { const q = (x || {}).siembra; return { ...deAhora(x), siembra: { e, desde: r.hasta, filas: s.filas + F.length, puestas: s.puestas + l.length, fin: r.mas ? null : R.ahora(), ...(q && q.e === e && !q.fin && q.huecos ? { huecos: true } : {}) } }; });   // un hueco de mientras, sin perderlo
         });
       } catch (x) { /* sin red, o sin sitio: otra vez más tarde */ } finally { sembrando = false; seguidos = bien ? 0 : seguidos + 1; proxima = R.ahora() + (bien ? TIEMPOS.siembraPausa : TIEMPOS.siembraFallo); }
     }
     return {
-      mirar(lote, e) { const l = lote.filter(x => !x.visto); l.forEach(x => { x.visto = true; }); if (l.length) enCola(() => mirarLote(l.map(x => x.c), e)); },   // una vez, aunque se parta o se mande otra vez
-      guardar(l, e) { if (l.length) enCola(() => A.ponerBases(conEpoca(l, e))); },
+      mirar(lote, e) { const l = lote.filter(x => !x.visto); l.forEach(x => { x.visto = true; }); if (l.length) enCola(() => mirarLote(l.map(x => x.c), e), l.length); },   // una vez, aunque se parta o se mande otra vez
+      guardar(l, e) { return !l.length ? Promise.resolve(true) : enCola(() => A.ponerBases(conEpoca(l, e))).then(bien => { if (!bien) huecos = true; return bien; }); },
       confirmado(lote, resultados, e) {
         const l = []; (resultados || []).forEach((x, i) => { const c = (lote[i] || {}).c; if (x && c && (x.estado === 'ok' || x.estado === 'igual') && x.version >= 1) l.push({ a: c.almacen, k: c.clave, v: x.version, b: c.valor === null, valor: c.valor }); });
         this.guardar(l, e);
       },
-      bajado(filas, e, chocan) { if (chocan.length) enCola(() => mirarChoques(chocan, e)); this.guardar(filas.map(deFila), e); },
+      bajado(filas, e, chocan, desde, hasta, mas) {
+        if (chocan.length) enCola(() => mirarChoques(chocan, e));
+        const g = this.guardar(filas.map(deFila), e);
+        // la primera bajada de este navegador, desde 0 y entera, ya las deja todas
+        if (desde === 0) primera = { e, hasta: 0, filas: 0, bien: Promise.resolve(true) };
+        if (!primera || primera.e !== e || primera.hasta !== desde) { primera = null; return; }
+        primera.hasta = hasta; primera.filas += filas.length; primera.bien = Promise.all([primera.bien, g]).then(x => x[0] && x[1]);
+        if (mas) return;
+        const p = primera; primera = null;
+        p.bien.then(bien => { if (bien) enCola(() => A.sumarSombra(s => ({ ...deAhora(s), siembra: { e, desde: p.hasta, filas: p.filas, puestas: p.filas, fin: R.ahora() } }))); });
+      },
       rechazados(l) { const por = {}; l.forEach(x => { (por[x.a] || (por[x.a] = { rechazados: 0 })).rechazados++; }); if (l.length) enCola(() => sumar({ por })); },
-      olvidar() { sembrada = false; proxima = null; seguidos = 0; enCola(() => A.vaciarBases()); enCola(() => A.sumarSombra(s => s && { ...s, siembra: null })); },
+      olvidar() { sembrada = false; proxima = null; seguidos = 0; primera = null; enCola(() => A.vaciarBases()); enCola(() => A.sumarSombra(s => s && { ...s, siembra: null })); },
       sembrar,
       async informe() {
-        const s = await A.sombra(), total = cuenta(); if (!s) return { motor: C.version, desde: null, dias: 0, total, almacenes: {}, siembra: null, perdidos: 0, fallos: {}, bases: await A.contarBases() };
+        const s = await A.sombra(), total = cuenta(); if (!s) return { motor: C.version, desde: null, dias: 0, total, almacenes: {}, siembra: null, perdidos, esperan, fallos: {}, bases: await A.contarBases() };
         for (const t of Object.values(s.por)) for (const k of Object.keys(t)) { if (k === 'max') total.max = Math.max(total.max, t.max); else if (k !== 'rutas' && k !== 'malas') total[k] += t[k]; }
-        delete total.rutas; delete total.malas; total.comprobados = total.mirados - total.sinBase - total.errores - total.iguales;   // los que de verdad dijeron algo y se pudieron comprobar
-        const q = s.siembra; return { motor: s.motor, desde: s.desde, dias: s.dias, total, almacenes: s.por, siembra: q && { filas: q.filas, puestas: q.puestas, fin: q.fin }, perdidos: s.perdidos, fallos: s.fallos, bases: await A.contarBases() };
+        delete total.rutas; delete total.malas; total.comprobados = total.mirados - total.sinBase - total.errores - total.iguales - total.altas - total.borrados - total.marcas - total.enormes;   // los que cambiaron por campos: un alta o un borrado van enteros y no prueban nada
+        const q = s.siembra; return { motor: s.motor, desde: s.desde, dias: s.dias, total, almacenes: s.por, siembra: q && { filas: q.filas, puestas: q.puestas, fin: q.fin, huecos: !!q.huecos || huecos }, perdidos: s.perdidos + perdidos, esperan, fallos: s.fallos, bases: await A.contarBases() };
       },
       quieta: () => cola   // para las pruebas: cuando acaba lo que tiene en la cola
     };
@@ -556,7 +571,7 @@
         if (st.epoca && r.epoca && r.epoca !== st.epoca && !otraEpoca) { await (traer ? olvidar() : epocaNueva()); if (t0 != null) t0 = R.ahora(); desde = 0; otraEpoca = true; continue; }   // mesa-100 · lote 4 (D-705)
         const fin = !r.mas && (r.hasta >= (ordenMin || 0) || !(r.filas || []).length);
         if (!fin) sig = pedirPag(r.hasta, 500);   // la siguiente se pide mientras esta se escribe (el cursor solo avanza al escribirla)
-        nuevos += await aplicarPagina(r.filas || [], r.hasta, r.epoca, traer);
+        nuevos += await aplicarPagina(r.filas || [], r.hasta, r.epoca, traer, desde, !fin);
         hechos += (r.filas || []).length; avance();
         st.cursor = r.hasta; st.epoca = r.epoca || st.epoca; desde = r.hasta; primera = false;
         if (fin) break;
@@ -568,7 +583,7 @@
       return nuevos;
     }
     // Lo bajado gana siempre; lo de aquí que no estaba arriba (con su nota en el diario y otra versión arriba) queda aparte.
-    async function aplicarPagina(filas, hasta, epoca, traer) {
+    async function aplicarPagina(filas, hasta, epoca, traer, desde, mas) {
       if (A.conoce && filas.some(f => !A.conoce(f.almacen))) throw { vieja: true };   // un almacén que esta Mesa no conoce: la escribió una más nueva
       const L = filas.length ? await A.leerVarios(filas.map(f => [f.almacen, f.clave])) : [];
       const escribir = [], saltar = [], aparte = [], refs = [], chocan = [];
@@ -589,7 +604,7 @@
         escribir.push({ ...ver, valor: f.borrado ? null : unir(local, f.valor) });
       });
       await A.aplicar({ escribir, saltar, aparte, cursor: hasta, epoca, refs });
-      som('bajado', filas, epoca, chocan);
+      som('bajado', filas, epoca, chocan, desde, hasta, mas);
       return escribir.length + aparte.length;
     }
     // Tras bajar todo en un aparato que no es el primero: lo que quedó en el diario es de antes. Lo que arriba está igual se

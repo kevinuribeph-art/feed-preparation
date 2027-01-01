@@ -289,7 +289,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-256 · 18/11 · Nada se borra por no haber llegado: un registro bajado sin su foto (referencia «pendiente») cuenta…
 - D-257 · 18/11 · La versión mínima entre ordenadores: la mínima vive en el servidor y se sube con `node… → D-935
 - D-258 · 18/11 · Los avisos de actividad: con la nube encendida, lo que apunta `mesa.actividad` sale primero en… → D-299
-- D-259 · 19/11 · Las fotos de la nube: Subir: con la nube encendida, al entrar una foto en la Mesa su copia de… → D-262
+- D-259 · 19/11 · Las fotos de la nube: Subir: con la nube encendida, al entrar una foto en la Mesa su copia de… → D-262, D-1064
 - D-260 · 19/11 · La Mesa en `mesa.uribevisuals.studio`: la Mesa se publica también en Cloudflare Pages, como el… → D-276, D-277
 - D-261 · 19/11 · Zernio también desde el servidor: para cuando la Mesa no está en el Mac que guarda la clave, una…
 - D-262 · 19/11 · La entrada de la Mesa: Correo y contraseña al abrir la Mesa en una ventana o pestaña nueva (también…
@@ -854,6 +854,12 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1052 · 01/01/2027 · El timbre (esquema `mesa` 16): cuando una escritura avanza el orden, la base manda al canal privado `mesa` `{orden}` y nada más, nunca una tabla publicada; si falla, la escritura sigue y se apunta una vez al día
 - D-1053 · 01/01/2027 · El timbre lo oye solo Kevin, con su código (tres políticas en `realtime.messages`, dos restrictivas), y nadie lo toca desde fuera; los demás canales no cambian
 - D-1054 · 01/01/2027 · `tests/oyente.mjs`: entra, oye y vuelve a entrar si se corta; al volver se baja desde donde se quedó; solo lo usan las pruebas, la Mesa aún no escucha
+- D-1062 · 01/01/2027 · Una sola pieza para subir por partes, `mesa/partes.js`, para los vídeos y los originales: el almacén y la red le llegan como datos; qué hacer con cada corte lo decide quien la llama
+- D-1063 · 01/01/2027 · La cola de los originales, en el almacén `nube` (`['o', almacén, clave]`): cada foto que entra deja su entrada en la misma transacción; si la cola falla, la foto se guarda igual. Una escritura nueva de una foto que entra, con `idbEntra`
+- D-1064 · 01/01/2027 · El original de cada foto que entra sube también entero, por partes y por detrás, a `originales`; la foto y su registro no lo esperan, y solo cuenta como subido con el «ok» de `mesa_archivos_apuntar`; el Mac conserva el suyo
+- D-1065 · 01/01/2027 · Los originales los sube solo la ventana que tiene la Mesa, nunca el iPhone; al perderla se cortan y siguen al volver; ceder la Mesa no los espera
+- D-1066 · 01/01/2027 · Solo los originales de las fotos que entran desde la 5.55; la mudanza de las de antes (`mudarOriginales`), escrita y apagada
+- D-1067 · 01/01/2027 · La línea de estado dice «Subiendo N originales», detrás de las fotos y de los cambios; el que no puede subir se dice una sola vez y el panel «Nube» dice por qué
 
 ## Sustituidas
 

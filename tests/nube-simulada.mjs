@@ -2460,6 +2460,44 @@ await grupo('JT352 60 fotos con cortes al azar: llegan todas y ninguna se queda 
   ok(M.cola.size === 0 && hs.every(h => S.filas.has(h) && sha(S.objetos.get(`originales/${h}.jpg`)) === h) && !M.dicho.length, 'JT352.1 las 60, con sus bytes, apuntadas', [M.cola.size, S.filas.size, M.dicho]);
 });
 
+await grupo('JT349b una que falla siempre no para a las demás, ni gasta red sin fin, ni se calla', async () => {
+  const R = relojFalso(), post = S => S.http.filter(x => /^POST/.test(x)).length, nuevo = () => { const S = nubeDeArchivos(); return [S, macDeFotos(S, R)]; }, buenas = async (M, n, de = 300) => { const hs = []; for (let i = 0; i < n; i++) { const b = fotoN(1500, de + i); hs.push(await shaB(b)); M.entra('b' + i, { blob: b, g: true }); } return hs; };
+  const de = (h, f) => { const m = f && f.headers && f.headers['Upload-Metadata']; return !!m && Buffer.from(m.split('objectName ')[1].split(',')[0], 'base64').toString().startsWith(h); }, no = (st, t = 'x') => new Response(JSON.stringify({ message: t }), { status: st });
+  const mala = fotoN(3000, 290), hm = await shaB(mala);
+  // mientras mira, otra ventana de este navegador mete una foto: al volver la Mesa aquí, sube
+  { const [S, M] = nuevo(); await M.vivir(2); M.turno = false; await M.vivir(2); const b = fotoN(2000, 291), h = await shaB(b); M.fotos.set('otra', { blob: b, g: true }); M.cola.set('otra', { t: R.t, g: 1 }); await M.vivir(31); ok(M.O.faltan() === 1, 'JT349.10 la que mira cuenta también las que metió otra ventana', M.O.info());
+    const [S2, M2] = nuevo(); await M2.vivir(2); M2.turno = false; await M2.vivir(2); M2.fotos.set('otra', { blob: b, g: true }); M2.cola.set('otra', { t: R.t, g: 1 }); M2.turno = true; await M2.vivir(3); ok(!M2.cola.size && S2.filas.has(h), 'JT349.11 lo que metió otra ventana sube al volver la Mesa', [M2.cola.size, S2.http]); void S; }
+  // un 500 solo con una: en su subida guardada, al crearla y al apuntarla
+  for (const [q, donde] of [['en su subida', 'PATCH'], ['al crearla', 'POST'], ['al apuntarla', 'rpc']]) {
+    const [S, M] = nuevo(), f0 = S.fetch, r0 = S.servidor.rpc; let su = null; M.entra('mala', { blob: mala, g: true }); R.t += 1; const hs = await buenas(M, 5);
+    S.fetch = async (u, o) => { if (o.method === 'POST' && de(hm, o)) { if (donde === 'POST') { S.http.push('POST '); return no(500); } const r = await f0(u, o); if (!su) su = r.headers.get('Location'); return r; } if (donde === 'PATCH' && u === su && o.method !== 'POST') { S.http.push(o.method + ' '); return no(500); } return f0(u, o); };
+    S.servidor.rpc = async (f, a) => { if (donde === 'rpc' && a.archivos[0].sha256 === hm) throw Object.assign(new Error('x'), { status: 500 }); return r0(f, a); };
+    await M.vivir(40); ok(hs.every(h => S.filas.has(h)), `JT349.12 un 500 ${q} no para a las cinco de detrás`, [...M.cola.keys()]);
+    if (donde === 'PATCH') { await M.vivir(200); ok(S.filas.has(hm) && !M.cola.size, 'JT349.13 y a la tercera empieza otra subida, y llega', M.O.info()); }
+  }
+  { const [S, M] = nuevo(); let n = 0; S.servidor.rpc = async () => { n++; throw Object.assign(new Error('x'), { status: 503 }); }; await buenas(M, 20); await M.vivir(600); ok(n > 3 && n < 40 && !M.dicho.length, 'JT349.14 caído para todas: pocas preguntas y ni un aviso', n); }
+  { const [S, M] = nuevo(), r0 = S.servidor.rpc; M.entra('mala', { blob: mala, g: true }); const hs = await buenas(M, 2); S.servidor.rpc = async (f, a) => (a.archivos[0].sha256 === hm ? { ok: false, error: { codigo: 'forma' } } : r0(f, a)); await M.vivir(20); ok(hs.every(h => S.filas.has(h)), 'JT349.15 un «forma» de la llamada entera es de esa foto', [...M.cola.keys()]); }
+  { const [S, M] = nuevo(), f0 = S.fetch, g = fotoN(20000, 295); let n = 0; S.fetch = async (u, o) => (o.method === 'PATCH' && ++n % 4 === 0 ? no(502) : f0(u, o)); M.entra('f1', { blob: g, g: true }); await M.vivir(600); ok(S.filas.has(await shaB(g)) && post(S) === 1 && !M.dicho.length, 'JT349.26 un 502 suelto cada pocos trozos: sigue por donde iba, sin empezar de cero', [post(S), n, M.dicho]); }
+  // las que se repetirían sin fin: caduca siempre a mitad; llega entera y no está; no se ponen de acuerdo en por dónde va
+  for (const [q, pone] of [['caduca siempre a mitad', S => { const f0 = S.fetch; S.fetch = async (u, o) => { const s = S.subidas.get(u); if (s && s.offset > 0 && S.objetos.size < 9 && s.ruta.includes(hm)) { S.http.push('CADUCA'); return no(404); } return f0(u, o); }; }],
+    ['llega entera y no está', S => { const f0 = S.fetch; S.fetch = async (u, o) => { const r = await f0(u, o); S.objetos.delete(`originales/${hm}.jpg`); return r; }; }],
+    ['siempre va por otro sitio', S => { const f0 = S.fetch; S.fetch = async (u, o) => { const s = S.subidas.get(u); if (s && o.method === 'PATCH' && s.ruta.includes(hm)) { S.http.push('PATCH '); return no(409); } return f0(u, o); }; }]]) {
+    const [S, M] = nuevo(); pone(S); M.entra('mala', { blob: mala, g: true }); const hs = await buenas(M, 2); await M.vivir(1); ok(post(S) - 2 <= 3 && S.http.length < 30, `JT349.16 ${q}: no se repite sin esperar`, [post(S), S.http.length]); await M.vivir(3600);
+    ok(post(S) - 2 === (/entera/.test(q) ? 3 : 6) && S.http.length < 60 && M.dicho.join() === 'mala llega' && M.O.faltan() === 0 && hs.every(h => S.filas.has(h)), `JT349.17 ${q}: se deja, se dice una vez y las demás llegan`, [post(S), S.http.length, M.dicho, [...M.cola.keys()]]);
+  }
+  // los noes: al crearla, a la sexta; con la subida empezada, desde el principio; ocupada, sigue con las demás
+  { const [S, M] = nuevo(), f0 = S.fetch; let n = 0; S.fetch = async (u, o) => { if (o.method === 'POST' && de(hm, o)) { n++; return no(400, 'mime type not supported'); } return f0(u, o); }; M.entra('mala', { blob: mala, g: true }); await M.vivir(20); ok(!M.dicho.length, 'JT349.18 un 400 al crearla no se dice a la primera', M.dicho); await M.vivir(900); ok(n === 6 && M.dicho.join() === 'mala forma', 'JT349.19 y a la sexta, sí', [n, M.dicho]); }
+  { const [S, M] = nuevo(), f0 = S.fetch; let n = 0; S.fetch = async (u, o) => (o.method === 'PATCH' && ++n === 2 ? no(400) : f0(u, o)); M.entra('mala', { blob: mala, g: true }); await M.vivir(20); ok(S.filas.has(hm) && !M.dicho.length && post(S) === 2, 'JT349.20 un 400 con la subida empezada: otra desde el principio', [post(S), M.dicho]); }
+  { const [S, M] = nuevo(), f0 = S.fetch; S.fetch = async (u, o) => { const s = S.subidas.get(u); return s && s.ruta.includes(hm) && o.method === 'PATCH' ? no(423) : f0(u, o); }; M.entra('mala', { blob: mala, g: true }); const hs = await buenas(M, 3); await M.vivir(6); ok(hs.every(h => S.filas.has(h)) && M.cola.size === 1 && !M.dicho.length, 'JT349.21 una ocupada (423) deja pasar a las demás', [...M.cola.keys()]); }
+  // una que no se puede leer del disco, al mirarla o al sacar un trozo
+  for (const [q, f] of [['al mirarla', { g: true, get blob() { throw new Error('NotReadableError'); } }], ['a mitad', { g: true, blob: { size: 3000, type: 'image/jpeg', arrayBuffer: () => mala.arrayBuffer(), slice: () => ({ arrayBuffer: async () => { throw new Error('NotReadableError'); } }) } }]]) {
+    const [S, M] = nuevo(); M.entra('mala', f); const hs = await buenas(M, 2); await M.vivir(6); ok(hs.every(h => S.filas.has(h)) && !M.dicho.length, `JT349.22 una que no se puede leer ${q} no para a las demás`, [...M.cola.keys()]); await M.vivir(900); ok(M.dicho.join() === 'mala lee' && M.O.faltan() === 0, `JT349.23 y acaba diciéndose (${q})`, M.dicho);
+  }
+  // borrada o cambiada a mitad: no sigue subiendo
+  { const [S, M] = nuevo(), f0 = S.fetch, g = fotoN(50000, 292); let n = 0; S.fetch = async (u, o) => { if (o.method === 'PATCH' && ++n === 10) M.fotos.delete('f1'); return f0(u, o); }; M.entra('f1', { blob: g, g: true }); await M.vivir(3); ok(n < 15 && !M.cola.size && !S.objetos.size && !S.filas.size && S.http.some(x => /^DELETE/.test(x)), 'JT349.24 borrada a mitad: deja de subir y quita lo empezado', [n, M.cola.size, S.http.slice(-2)]); }
+  { const [S, M] = nuevo(), f0 = S.fetch, g = fotoN(50000, 293), g2 = fotoN(9000, 294); let n = 0; S.fetch = async (u, o) => { if (o.method === 'PATCH' && ++n === 10) M.fotos.set('f1', { blob: g2, g: true }); return f0(u, o); }; M.entra('f1', { blob: g, g: true }); await M.vivir(20); ok(S.objetos.size === 1 && S.filas.has(await shaB(g2)) && !M.cola.size, 'JT349.25 cambiada a mitad: sube la nueva', [n, S.objetos.size, M.cola.size]); }
+});
+
 console.log('NS0 al final');
 ok(usoDate === 0 && usoTemporizador === 0, 'NS0.5 el núcleo no usa Date, setTimeout ni setInterval (todo con el reloj que recibe)', { usoDate, usoTemporizador });
 terminado = true;

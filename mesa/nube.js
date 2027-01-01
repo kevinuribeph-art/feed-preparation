@@ -1464,18 +1464,20 @@
   //   original(e) → null (ya no está, o no es un original) | { espera: true } (su registro va primero)
   //     | { blob, sha256, tam, tipo, almacen: 'originales'|'mesa', ruta|null, clientes },
   //   puede(): esta ventana tiene la Mesa · libre(): no hay nada más urgente subiendo · cambia(): algo que enseñar · dice(e, codigo) }
-  const ORIGINAL = Object.freeze({ tope: 200 * 1048576, espera: 15000, reintento: Object.freeze([5000, 10000, 20000, 40000, 60000, 300000]) });
+  const ORIGINAL = Object.freeze({ tope: 200 * 1048576, espera: 15000, mira: 30000, veces: 6, reintento: Object.freeze([5000, 10000, 20000, 40000, 60000, 300000]) });
   function originales(o) {
-    const A = o.almacen, R = o.reloj, MEM = new Map();   // por entrada, hasta recargar: { n: veces, desde: no antes de, parada: por qué }
-    let lista = [], leida = false, sucia = true, va = null, u = null, corte = false, proximo = 0, malas = 0;
+    // MEM, por entrada y hasta recargar: n, veces que se dejó para luego; desde, no antes de; parada, por qué se queda aquí; y lo que
+    // lleva contado para no repetir sin fin: subidas creadas, enteras que no llegaron, noes al crear, fallos del servidor y lecturas que no
+    const A = o.almacen, R = o.reloj, MEM = new Map();
+    let lista = [], leida = false, leido = 0, sucia = true, va = null, u = null, corte = false, proximo = 0, malas = 0, seguidas = 0, sinMesa = false;
     const cl = e => e.a + '\u0001' + e.k + '\u0001' + e.t;
-    const mem = e => { const c = cl(e); if (!MEM.has(c)) MEM.set(c, { n: 0, desde: 0, parada: '' }); return MEM.get(c); };
+    const mem = e => { const c = cl(e); if (!MEM.has(c)) MEM.set(c, { n: 0, desde: 0, parada: '', creadas: 0, enteras: 0, noes: 0, fallos: 0, lee: 0 }); return MEM.get(c); };
     const pausa = n => ORIGINAL.reintento[Math.min(n, ORIGINAL.reintento.length) - 1];
     const sigue = () => !corte && o.puede() && o.libre();
     const toca = () => { if (o.cambia) o.cambia(); };
     async function leer() {
       sucia = false;
-      try { lista = (await A.originales()).sort((x, y) => x.t - y.t); leida = true; } catch (e) { sucia = true; throw e; }
+      try { lista = (await A.originales()).sort((x, y) => x.t - y.t); leida = true; leido = R.ahora(); } catch (e) { sucia = true; throw e; }
       const vivas = new Set(lista.map(cl)); for (const c of MEM.keys()) if (!vivas.has(c)) MEM.delete(c);
       toca();
     }
@@ -1483,6 +1485,9 @@
     // otra vez más tarde, sin avisar: esta, o todas (sin red, sin sesión: la siguiente fallaría igual)
     const luego = e => { const m = mem(e); m.n++; m.desde = R.ahora() + pausa(m.n); return false; };
     const todas = () => { malas++; proximo = R.ahora() + pausa(malas); return false; };
+    // el servidor falla con esta (un 5xx): se aparta un rato y pasan las demás; con tres seguidas es él, y esperan todas
+    const falla = e => { luego(e); if (++seguidas < 3) return false; seguidas = 0; return todas(); };
+    const ilegible = e => (++mem(e).lee >= ORIGINAL.veces ? queda(e, 'lee') : luego(e));
     // se queda aquí: se dice una vez, y se vuelve a mirar al recargar
     async function queda(e, codigo) {
       mem(e).parada = codigo; toca();
@@ -1491,46 +1496,54 @@
     }
     // que está arriba y pesa lo mismo lo dice el servidor al apuntarlo: nunca se da por subido sin su «ok» (contesta los noes con un 200)
     async function apuntar(x) {
-      let r; try { r = await o.servidor.rpc('mesa_archivos_apuntar', { archivos: [{ sha256: x.sha256, tam: x.tam, almacen: x.almacen, ruta: x.ruta, clientes: x.clientes || [] }] }); } catch (e) { return 'luego'; }
-      if (!r || r.ok !== true || !Array.isArray(r.archivos)) return 'luego';
+      let r; try { r = await o.servidor.rpc('mesa_archivos_apuntar', { archivos: [{ sha256: x.sha256, tam: x.tam, almacen: x.almacen, ruta: x.ruta, clientes: x.clientes || [] }] }); } catch (e) { return e && e.status >= 500 ? 'falla' : 'luego'; }
+      if (!r || r.ok !== true || !Array.isArray(r.archivos)) return r && r.error && ['permiso', 'sesion', 'verificacion'].includes(r.error.codigo) ? 'luego' : 'falla';   // la sesión es de todas; lo demás, de esta
       const f = r.archivos.find(y => y && y.sha256 === x.sha256);
-      if (f && f.ok === true) { malas = 0; return 'ok'; }
-      return f && ['no_esta', 'peso', 'forma'].includes(f.codigo) ? f.codigo : 'luego';
+      if (f && f.ok === true) { malas = 0; seguidas = 0; return 'ok'; }
+      return f && ['no_esta', 'peso', 'forma'].includes(f.codigo) ? f.codigo : 'falla';
     }
     async function trasApuntar(e, r) {
       if (r === 'ok') { await fuera(e); return true; }
-      return r === 'peso' || r === 'forma' ? queda(e, r) : r === 'luego' ? todas() : luego(e);
+      return r === 'peso' || r === 'forma' ? queda(e, r) : r === 'luego' ? todas() : r === 'falla' ? falla(e) : luego(e);
     }
     async function subir(e, x) {   // true: los bytes están arriba
       const P = o.partes && o.partes(); if (!P) return luego(e);
       u = { ruta: x.ruta, tipo: x.tipo, peso: x.tam, blob: x.blob, enviado: 0, donde: e.donde && e.sha === x.sha256 ? e.donde : null };
-      let dudoso = !!u.donde, vueltas = 0;
+      const m = mem(e); let dudoso = !!u.donde, vueltas = 0, trozos = 0;
       const olvida = async () => { u.donde = null; dudoso = false; delete e.donde; await A.ponerOriginal(e, { donde: null, sha: null }); };
       try {
         for (;;) {
           if (!sigue()) return false;
           try {
-            if (!u.donde) { u.enviado = 0; u.donde = await P.crear(u); e.donde = u.donde; e.sha = x.sha256; await A.ponerOriginal(e, { donde: u.donde, sha: x.sha256 }); }
+            if (!u.donde) { if (m.creadas >= ORIGINAL.veces) return queda(e, 'llega'); u.enviado = 0; u.donde = await P.crear(u); m.creadas++; e.donde = u.donde; e.sha = x.sha256; await A.ponerOriginal(e, { donde: u.donde, sha: x.sha256 }); }
             else if (dudoso) { u.enviado = await P.mirar(u); dudoso = false; }
             if (u.enviado >= u.peso) return true;
-            const buf = await P.trozo(u);
+            if (++trozos % 4 === 0) {                        // borrada o cambiada a mitad: no se sigue subiendo
+              let y = x; try { y = await o.original(e); } catch (err) { /* se verá al leer el trozo */ }
+              if (!y || (y.sha256 && y.sha256 !== x.sha256)) { P.quitar({ donde: u.donde }); await olvida(); if (y) return luego(e); await fuera(e); return false; }
+            }
+            let buf; try { buf = await P.trozo(u); } catch (err) { return ilegible(e); }
             if (!sigue()) return false;
-            u.enviado = await P.mandar(u, buf); vueltas = 0; malas = 0; mem(e).n = 0; toca();
+            u.enviado = await P.mandar(u, buf); malas = 0; seguidas = 0; m.fallos = 0; toca();   // ni `vueltas` ni `creadas`: una que falla siempre más adelante no puede repetirse sin fin
           } catch (err) {
             if (corte || !o.puede()) return false;          // se cortó a propósito: sigue por donde iba al volver
             if (err && err.existe) return true;             // ya estaba, o acabó y su respuesta no llegó: lo dirá el servidor al apuntarla
             if (err && err.grande) return queda(e, 'tope');
             if (err && err.sesion) return todas();
             if (err && err.caducada) { await olvida(); if (++vueltas > 2) return luego(e); continue; }
-            if (err && err.dudoso) { dudoso = true; if (++vueltas > 2) return luego(e); continue; }
-            if (err && (err.estado === 400 || err.estado === 415)) return mem(e).n >= 5 ? queda(e, 'forma') : luego(e);   // no la admite, dicho seis veces
-            return err && (err.red || err.fatal) ? todas() : luego(e);     // sin red o sin dónde guardarla; o algo suyo (no se pudo leer, el servidor la tiene ocupada…)
+            if (err && err.dudoso) { dudoso = true; if (++vueltas > 2) { await olvida(); return luego(e); } continue; }   // no se ponen de acuerdo en por dónde va: desde el principio
+            if (err && (err.estado === 400 || err.estado === 415)) {
+              if (u.donde) { await olvida(); return luego(e); }              // empezada: esa subida no vale, desde el principio
+              return ++m.noes >= ORIGINAL.veces ? queda(e, 'forma') : luego(e);   // al crearla: no la admite, dicho seis veces
+            }
+            if (err && err.estado >= 500) { if (u.donde && ++m.fallos >= 3) { m.fallos = 0; await olvida(); } return falla(e); }
+            return err && (err.red || err.fatal) ? todas() : luego(e);     // sin red o sin dónde guardarla; o algo suyo (el servidor la tiene ocupada…)
           }
         }
       } finally { u = null; toca(); }
     }
     async function una(e) {
-      let x; try { x = await o.original(e); } catch (err) { return luego(e); }
+      let x; try { x = await o.original(e); } catch (err) { return ilegible(e); }
       if (!sigue()) return false;
       if (!x) { await fuera(e); return true; }
       if (x.espera) { const m = mem(e); m.desde = R.ahora() + Math.min(300000, ORIGINAL.espera * ++m.n); return false; }
@@ -1540,7 +1553,10 @@
       if (r !== 'no_esta' || x.almacen !== 'originales') return trasApuntar(e, r);
       if (!(await subir(e, x))) return false;
       const r2 = await apuntar(x);
-      if (r2 === 'no_esta' && e.donde) { delete e.donde; await A.ponerOriginal(e, { donde: null, sha: null }); }   // decía que estaba entera y no está: desde el principio
+      if (r2 === 'no_esta') {                                // decía que estaba entera y no está: desde el principio, y como mucho tres veces
+        if (e.donde) { delete e.donde; await A.ponerOriginal(e, { donde: null, sha: null }); }
+        if (++mem(e).enteras >= 3) return queda(e, 'llega');
+      }
       return trasApuntar(e, r2);
     }
     async function vuelta() {
@@ -1556,7 +1572,8 @@
     return {
       // cada segundo, con el pulso de la nube
       tic: () => {
-        if (!o.puede()) { if (va) { corte = true; if (u && o.partes()) o.partes().cortar(u); } else if (sucia) return leer().catch(() => {}); return Promise.resolve(); }
+        if (!o.puede()) { sinMesa = true; if (va) { corte = true; if (u && o.partes()) o.partes().cortar(u); } else if (sucia || R.ahora() - leido >= ORIGINAL.mira) return leer().catch(() => {}); return Promise.resolve(); }
+        if (sinMesa) { sinMesa = false; sucia = true; }       // mientras no la tuvo, otra ventana pudo meter fotos o subirlas
         if (va) return va;
         if (!sucia && (!lista.length || R.ahora() < proximo)) return Promise.resolve();
         corte = false;
@@ -1876,11 +1893,14 @@
   X().NUBE.original = (a, k, v) => (X().NUBE.activa && !MOVIL_G ? entradaOriginal(a, k, v) : null);
   X().NUBE.alEntrar = () => { if (OR) OR.entra(); };
   const clientesDe = (k, v) => { const c = v.de || (/^(?:perfil|kit)-(.+)-[0-9a-z]+$/.exec(String(k)) || [])[1]; return typeof c === 'string' && c && c.length <= 80 ? [c] : []; };
+  const CON_FOTO = new Set();   // las que tienen su foto arriba: solo de esas se dice
   async function originalDe({ a, k }) {
     await registro();
     const v = await X().idbGet(a, k); if (!entradaOriginal(a, k, v)) return null;   // borrada, o ya no es un original
     const b = v.blob, sha = await huellaLocal(a, k, 'el valor.blob', b), s = SUBIDOS.get(sha);
-    if (!s && !necesitaCopia(a, k, 'el valor.blob', b, v)) return { espera: true };   // sube tal cual con su registro: luego se apunta
+    if (s) CON_FOTO.add(k); else CON_FOTO.delete(k);
+    // su foto va primero: la que sube tal cual, para apuntarla; la grande, mientras su copia esté por subir (si no se pudo hacer, su original sube igual)
+    if (!s && (!necesitaCopia(a, k, 'el valor.blob', b, v) || (!FALLOS.has(sha + '|c') && await X().nubeAlmacen.enDiario(a, k)))) return { espera: true };
     const tal = !!s && !s.trabajo, ext = EXT[b.type];
     return { blob: b, sha256: sha, tam: b.size, tipo: b.type, almacen: tal ? 'mesa' : 'originales', ruta: tal ? s.ruta : EXT_ORIGINAL.includes(ext) ? `${sha}.${ext}` : null, clientes: clientesDe(k, v) };
   }
@@ -1889,14 +1909,14 @@
     proyecto: () => (ALM_TEST ? ALM_TEST.proyecto || null : sb() && X().proyectoWeb ? X().proyectoWeb() : null), trozo: () => (ALM_TEST && ALM_TEST.trozo) || 0,
     red: (url, op) => (ALM_TEST ? (ALM_TEST.red ? ALM_TEST.red(url, op) : Promise.reject(new Error('sin red: una prueba'))) : G.fetch(url, op)) })) : null);   // la batería, nunca la red
   const nOrig = n => `${n.toLocaleString('es-ES')} ${n === 1 ? 'original' : 'originales'}`;
-  const QUEDA = { tope: 'pesa más de lo que admite la nube', forma: 'su tipo de archivo no lo admite la nube', peso: 'en la nube hay otro con su nombre y otro peso' };
+  const QUEDA = { tope: 'pesa más de lo que admite la nube', forma: 'su tipo de archivo no lo admite la nube', peso: 'en la nube hay otro con su nombre y otro peso', llega: 'la nube no termina de guardarlo', lee: 'no se puede leer su archivo' };
   const nuevaCola = () => (MOVIL_G ? null : G.NubeNucleo.originales({
     almacen: X().nubeAlmacen, reloj: { ahora: () => Date.now() }, servidor: { rpc: (fn, args) => (N_RPC || sb()).rpc(fn, args) }, partes: partesO, original: originalDe,
     // solo la ventana que tiene la Mesa y con la nube en marcha (D-555); ceder la Mesa no espera a un original: se corta y sigue al volver
     puede: () => !!N && X().NUBE.activa && N.conTurno() && !X().locked && !X().mira && !X().NUBE.pausa && (ESTADO.fase === 'guardado' || ESTADO.fase === 'subiendo'),
     libre: () => !COLA.size && !TODO,   // las fotos del trabajo, delante
     cambia: () => pintar(),
-    dice: (e, codigo) => { const x = M.files && M.files[e.k]; X().toast(`El original de ${x && x.name ? `«${x.name}»` : 'una foto'} se queda solo en este Mac: ${QUEDA[codigo]}. La foto está en la nube.`, { ms: 9000 }); }
+    dice: (e, codigo) => { const x = M.files && M.files[e.k]; X().toast(`El original de ${x && x.name ? `«${x.name}»` : 'una foto'} se queda solo en este Mac: ${QUEDA[codigo]}.${CON_FOTO.has(e.k) ? ' La foto está en la nube.' : ''}`, { ms: 9000 }); }
   }));
   let N_RPC = null, FASE_O = '';
   function ticOriginales() {
@@ -2207,7 +2227,7 @@
     if (!OR) return '';
     const no = OR.faltan(), l = OR.info().quedan, por = [...new Set(l.map(x => QUEDA[x.codigo] || x.codigo))].join('; '), otro = X().mira && enOtro(e);
     return (no && !(X().mira && !otro) ? `<p class="nubep">Cada foto que entra sube también entera: ${no === 1 ? 'falta' : 'faltan'} ${nOrig(no)}. ${otro ? 'Siguen cuando la Mesa vuelva a este Mac.' : 'Si cierras la Mesa, siguen al volver.'}</p>` : '')
-      + (l.length ? `<p class="nubep">${nOrig(l.length)} ${l.length === 1 ? 'se queda' : 'se quedan'} solo en este Mac: ${esc(por)}. ${l.length === 1 ? 'La foto está' : 'Las fotos están'} en la nube.</p>` : '');
+      + (l.length ? `<p class="nubep">${nOrig(l.length)} ${l.length === 1 ? 'se queda' : 'se quedan'} solo en este Mac: ${esc(por)}.${l.every(x => CON_FOTO.has(x.k)) ? (l.length === 1 ? ' La foto está en la nube.' : ' Las fotos están en la nube.') : ''}</p>` : '');
   }
   async function panel(repintar) {
     const n = N && N.conTurno && N.conTurno(), l = await X().nubeAlmacen.sinSubir().catch(() => []);
@@ -2492,7 +2512,7 @@
     _estado: e => { ESTADO = { cola: 0, sinSubir: 0, ...e }; estilar(); pintar(); },
     _releerAvisos: async () => { AVS = await X().nubeAlmacen.avisos().catch(() => []); estilar(); return AVS.length; },
     _con: (servidor, almacenamiento) => { N = null; ALM_TEST = almacenamiento || null; const c = { rpc: servidor.rpc }; N = G.NubeNucleo.crear({ servidor: c, almacen: X().nubeAlmacen, reloj: { ahora: () => Date.now(), esperar: ms => new Promise(r => setTimeout(r, ms)) }, dispositivo: DISP0(), app: M.version, archivo: archivoHook, movil: MOVIL_G, mirando: () => !!X().mira, cambios: MOVIL_G ? null : G.NubeCambios, efectos: (MOVIL_G ? efectosMovil : x => x)({ ...efBuzon, pausar, ...(MOVIL_G ? {} : { editor: edAqui }), recargar: () => alVolver(() => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } N._recargas = (N._recargas || 0) + 1; }), estado: e => { ESTADO = e; pintar(); }, sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } }) }); X().NUBE.alApuntar = () => N.cambio(); N_RPC = c; PARTES_O = null; FASE_O = ''; OR = nuevaCola(); return N; },
-    _soltar: () => { clearInterval(pulso); clearInterval(mirarT); clearInterval(mirarMacT); mirarMacT = 0; FOTOS_ARCH.clear(); unaFoto = Promise.resolve(); N = null; OR = null; N_RPC = null; PARTES_O = null; MUDANZA = false; ALM_TEST = null; X().NUBE.alApuntar = null; ESTADO = { fase: 'apagada' }; COLA.clear(); FALLOS.clear(); HU.clear(); SUBIDOS.clear(); REG = null; pintar(); },
+    _soltar: () => { clearInterval(pulso); clearInterval(mirarT); clearInterval(mirarMacT); mirarMacT = 0; FOTOS_ARCH.clear(); unaFoto = Promise.resolve(); N = null; OR = null; N_RPC = null; PARTES_O = null; MUDANZA = false; ALM_TEST = null; X().NUBE.alApuntar = null; ESTADO = { fase: 'apagada' }; COLA.clear(); FALLOS.clear(); HU.clear(); SUBIDOS.clear(); CON_FOTO.clear(); REG = null; pintar(); },
     _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(pulso); clearInterval(mirarMacT); mirarMacT = 0; }
   };
   if (X().NUBE.activa) { sb().alCambiar(u => { const n = sb().nivel && sb().nivel(); if (u && N && (ESTADO.fase === 'sin_sesion' || (ESTADO.fase === 'sin_codigo' && n && n.aal === 'aal2'))) N.reintentar(); }); if (!MOVIL_G) trasArmazon(() => pintar()); }

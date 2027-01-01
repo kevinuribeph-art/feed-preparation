@@ -265,6 +265,23 @@
       const [x] = await M.addFiles([await voGrande('vo-borrada.jpg')]); await M._in.diario.sinDiario('files', 'readwrite', s => s.delete(x)); S.http.length = 0; await voTic(2); igual([await voCola(), S.http], [[], []], 'una foto borrada sigue en la cola');
     });
   });
+  prueba('JT362', 'La foto va siempre delante de su original (D-1064); lo que mete otra ventana sube al volver la Mesa a esta (D-1065); y «La foto está en la nube» solo se dice si lo está (D-1067)', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await voMesa(nv, async n => {
+      await M.addFiles([await voGrande('vo-r1.jpg')]); await voTic(4); igual([S.http, S.orig.size, S.mesa.size, M.nube.originales().faltan], [[], 0, 0, 1], 'el original sale antes que su foto');
+      await voSube(n); igual(S.orig.size, 0, 'la foto esperó a su original'); await hasta(async () => { await voTic(); return S.orig.size === 1; }, 8000, 'su original, detrás');
+      // otra ventana, mientras esta mira: la foto y su entrada, directas en la base de datos
+      await vvOtra(); await voTic(2); const B = await voGrande('vo-r2.jpg'), rec = { name: 'r2.jpg', size: B.size, type: 'image/jpeg', w: 2800, h: 1900, blob: new W.Blob([B], { type: 'image/jpeg' }), thumb: new W.Blob([B], { type: 'image/jpeg' }), de: CLIENTE };
+      try {
+        await M._in.diario.sinDiario('files', 'readwrite', s => s.put(rec, 'vo-otra')); await M._in.diario.sinDiario('nube', 'readwrite', s => s.put({ t: Date.now(), g: 1 }, ['o', 'files', 'vo-otra']));
+        await vvUsar(); voFase('guardado'); await hasta(async () => { await voTic(); return S.orig.size === 2; }, 8000, 'lo que metió la otra ventana'); igual([await voCola(), M.nube.originales().faltan], [[], 0], 'sigue en la cola');
+      } finally { await M._in.diario.sinDiario('files', 'readwrite', s => s.delete('vo-otra')); }
+      // una foto que el almacén no admite: su original sube igual, y si tampoco puede, no se dice que la foto está
+      const fo = await voGrande('vo-r3.jpg'), sha = await M._in.NUBE.huellaDe(fo), subir = nv.al.subir; S.orig.set(sha + '.jpg', 7); nv.al.subir = async () => { throw Object.assign(new Error('no'), { status: 415 }); };
+      try { qa('.toasts .toast').forEach(x => x.remove()); await M.addFiles([fo]); await hasta(async () => { await n.subir({ todo: true }); await voTic(); return M.nube.originales().quedan.length; }, 15000, 'que se quede aquí'); } finally { nv.al.subir = subir; }
+      const av = qa('.toasts .toast').map(x => x.textContent).filter(x => /original/.test(x)); ok(av.length === 1 && /se queda solo en este Mac/.test(av[0]) && !/La foto está en la nube/.test(av[0]), 'el aviso: ' + json(av)); await M.nube._panel(); ok(!/en la nube\.\s*$/.test(q('.detail[data-dlg="nube"] .nubep:last-of-type').textContent) && !/La foto está en la nube/.test(q('.detail[data-dlg="nube"] .card').textContent), 'el panel dice que la foto está'); M._in.closeDetail();
+    });
+  });
   // ---- /varios-aparatos · lote 8 ----
 
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

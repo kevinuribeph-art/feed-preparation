@@ -6,7 +6,7 @@
 // turno en dos fases (pedir, latido, soltar, reclamar y forzar, también a la vez), versiones y choques, la versión mínima, los
 // topes, el borrado blando, el historial y su poda, las páginas y la época, el orden con lotes a la vez, el registro de
 // actividad, que aplicar mesa.sql y esquema.sql otra vez no pierde nada (y que uno más viejo no entra), el catálogo, y que
-// nadie más que Kevin usa las funciones, el esquema `mesa` ni los almacenes `mesa` y `originales` (AO1 a AO22, D-1032 a D-1036). Al final, también si algo falla o con Ctrl-C,
+// nadie más que Kevin usa las funciones, el esquema `mesa` ni los almacenes `mesa` y `originales` (AO1 a AO22, D-1032 a D-1036), y que la cola de la Mesa sube un original de verdad (JT361, D-1064). Al final, también si algo falla o con Ctrl-C,
 // borra sus filas, archivos, usuarios y su fila de dueño, y deja el turno (sin bajar nunca su número), la mínima y la época
 // como estaban.
 //   node tests/mesa-servidor.mjs [--sin-red]
@@ -19,6 +19,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { proyecto, rest, cab, pedir, gestion, tapar, clave, usuarioPorCorreo, Fallo } from '../tools/web.mjs';
 import { conCodigo, verificar } from './codigo-app.mjs';   // Kevin entra con el código de su app (D-262)
@@ -1436,6 +1437,26 @@ async function main() {
         r = await f2('DELETE', `object/${B}`, { tipo: 'application/json', body: { prefixes: [O1] } }); ok(((await lista()) || []).includes(O1), 'AO23 ni borra', `${r.status} ${r.text}`);
       }
     } finally { await sql('drop policy if exists mesa_originales_prueba_abierta on storage.objects'); }
+
+    // la cola de la Mesa de verdad (nube.js y partes.js, tal cual) contra este servidor: por partes, con dos cortes y «cerrando» en medio (D-1062, D-1064)
+    console.log('La Mesa sube un original (JT361)');
+    {
+      const ctx = { console, crypto: globalThis.crypto, TextEncoder, TextDecoder, Promise, JSON, Math, Object, Array, String, Number, Error, TypeError, URL, Response, AbortController, AbortSignal, Date, Blob, File, setTimeout, clearTimeout, setInterval, clearInterval, isFinite, unescape, encodeURIComponent, btoa };
+      ctx.window = ctx; vm.createContext(ctx); for (const f of ['cambios.js', 'nube.js', 'partes.js']) vm.runInContext(readFileSync(new URL('../mesa/' + f, import.meta.url), 'utf8'), ctx, { filename: f });
+      const bytes = Buffer.concat([foto('mesa'), randomBytes(13 * 1048576)]), s0 = sha(bytes), ruta = `${s0}.jpg`, cola = new Map([['f1', { a: 'files', k: 'f1', t: 1, g: 1 }]]), http = []; let n = 0, ahora = 0;
+      const copia = e => ({ ...e }), A = { originales: async () => [...cola.values()].map(copia), ponerOriginal: async (e, x) => { const v = cola.get(e.k); if (!v || v.t !== e.t) return; for (const [k, y] of Object.entries(x)) { if (y == null) delete v[k]; else v[k] = y; } }, quitarOriginal: async e => { const v = cola.get(e.k); if (v && v.t === e.t) cola.delete(e.k); } };
+      const red = async (url, op) => { http.push(op.method); if (op.method === 'PATCH') { n++; if (n === 2) throw new TypeError('Failed to fetch'); const x = await fetch(url, op); if (n === 3) { await x.text(); throw new TypeError('Failed to fetch'); } return x; } return fetch(url, op); };   // la segunda parte no sale; de la tercera se pierde la respuesta
+      const partes = ctx.MesaPartes.crear({ almacen: B, que: 'los originales', token: async () => kk, proyecto: () => ({ url: P.url, publica: P.publica }), red });
+      const abre = () => ctx.NubeNucleo.originales({ almacen: A, reloj: { ahora: () => ahora }, servidor: { rpc: async (fn, x) => (await K(fn, x)).json }, partes: () => partes, puede: () => true, libre: () => true, cambia: () => {}, dice: () => {},
+        original: async () => ({ blob: new Blob([bytes], { type: 'image/jpeg' }), sha256: s0, tam: bytes.length, tipo: 'image/jpeg', almacen: B, ruta, clientes: [C1] }) });
+      let O = abre(); const vez = async () => { ahora += 3600000; O.tic(); await O.quieta(); };
+      await vez(); ok(cola.size === 1 && /^https:/.test(cola.get('f1').donde || '') && http.join() === 'POST,PATCH,PATCH', 'JT361 con la red cortada a mitad, la cola guarda por dónde sigue', http.join());
+      O = abre(); await vez(); ok(cola.size === 1 && http.slice(3).join() === 'HEAD,PATCH', 'JT361 al abrir otra vez pregunta por dónde iba; la respuesta de esa parte se pierde', http.join());
+      for (let i = 0; i < 3 && cola.size; i++) await vez(); ok(!cola.size && http.filter(x => x === 'POST').length === 1, 'JT361 y acaba sin empezar de nuevo', http.join());
+      r = await fetch(`${P.url}/storage/v1/object/authenticated/${B}/${ruta}`, { headers: cab(P.publica, kk) }); ok(r.ok && sha(Buffer.from(await r.arrayBuffer())) === s0, 'JT361 arriba está entero: la misma huella', String(r.status));
+      const fl = await filaA(s0); ok(fl && +fl.tam === bytes.length && fl.almacen === B && fl.ruta === ruta && JSON.stringify(fl.de) === JSON.stringify([C1]), 'JT361 y apuntado, con su cliente', JSON.stringify(fl));
+      http.length = 0; cola.set('f2', { a: 'files', k: 'f2', t: 2, g: 1 }); O = abre(); await vez(); ok(!cola.size && !http.length, 'JT361 la misma foto otra vez: ni un byte', http.join());
+    }
 
     await limpiarOriginales();
     const queda = { archivos: (await cuantos()) - n0, objetos: (await objetos()) - obj0, espejo: (await espejos()) - esp0, almacen: (await sql(`select 1 from storage.buckets where id = '${PEQ}'`)).length };

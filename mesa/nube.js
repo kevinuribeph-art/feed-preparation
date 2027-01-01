@@ -2128,7 +2128,7 @@
       case 'guardado': return [e.cola || nf || no ? 'sube' : 'ok', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : e.cola ? `${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} por subir` : no ? `Subiendo ${nOrig(no)}` : 'En la nube', q];   // nunca «guardado» sin estarlo (y no dos «Guardado» en la cabecera)
       case 'subiendo': return ['sube', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : no && !e.cola ? `Subiendo ${nOrig(no)}` : 'Subiendo…', q];   // el mismo texto en las dos fases: no parpadea
       case 'bajando': case 'abriendo': return ['sube', 'Bajando…', ''];
-      case 'sin_conexion': return ['off', `${X().caida('cola')} · ${[e.cola || !no ? `${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'}` : '', no ? nOrig(no) : ''].filter(Boolean).join(' y ')} en cola`, q];   // la red o el servidor (D-683)
+      case 'sin_conexion': return ['off', `${X().caida('cola')} · ${e.cola || !no ? `${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'}` : nOrig(no)} en cola`, q];   // la red o el servidor (D-683)
       case 'pausada': return X().mira && !MOVIL_G ? (e.sinSubir ? ['aviso', `${e.sinSubir} sin subir`, ''] : e.mirarMal ? ['aviso', 'No baja lo nuevo', ''] : no && enOtro(e) ? ['pausa', no === 1 ? 'Falta 1 original' : `Faltan ${nOrig(no)}`, ''] : ['ok', 'Mirando', '']) : ['pausa', `Pausada: abierta en ${nombreDe(e.tiene && e.tiene.dispositivo)}`, q];   // looking: the face says who has it (lot 5)
       case 'esperando': return ['sube', `Esperando a ${nombreDe(e.tiene && e.tiene.dispositivo)}…`, ''];
       case 'recargar': return ['aviso', 'Recarga para bajar lo último', q];

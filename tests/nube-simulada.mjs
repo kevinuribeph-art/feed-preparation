@@ -7,6 +7,7 @@
 // con su almacén. NS0 la costura · NS1 turno en dos fases · NS2 latido y forzar · NS3 versiones y páginas · NS4 bajar al
 // abrir · NS5 sin red y cola · NS6 reescanear · NS7 reconciliar · NS8 topes y rechazos · NS9 serializar · NS10 avisos.
 // Para probar un borrador en otra ruta: NUBE_JS=/ruta/a/nube.js node tests/nube-simulada.mjs
+// (y PARTES_JS, el de partes.js). Solo unos grupos: SOLO='JT34|JT35' node tests/nube-simulada.mjs · Los originales (D-1062 a D-1068), JT343 a JT352
 //
 // Supuestos (donde el contrato calla; se prueba de la forma más laxa que siga atrapando el fallo):
 // - Todo lo del núcleo se espera con `await` (puede devolver Promise o valor); `estado()` puede ser síncrona.
@@ -66,7 +67,7 @@ if (!N || typeof N.crear !== 'function') { console.log('nube.js no deja window.N
 let fallos = 0, n = 0, terminado = false;
 const corto = x => { let s; try { s = typeof x === 'string' ? x : JSON.stringify(x, (k, v) => esBlobN(v) ? `<Blob ${v.size} ${v.type}>` : v); } catch { s = String(x); } return String(s).slice(0, 500); };
 const ok = (c, t, extra) => { n++; if (c) console.log('  ok    ' + t); else { fallos++; console.log('  FALLO ' + t + (extra === undefined ? '' : ' · ' + corto(extra))); } return !!c; };
-async function grupo(nombre, fn) { console.log(nombre); try { await fn(); } catch (e) { ok(false, nombre + ': se cortó con una excepción', (e && (e.stack || e.message)) || e); } }
+async function grupo(nombre, fn) { if (process.env.SOLO && !new RegExp(process.env.SOLO).test(nombre)) return; console.log(nombre); try { await fn(); } catch (e) { ok(false, nombre + ': se cortó con una excepción', (e && (e.stack || e.message)) || e); } }
 process.on('beforeExit', () => { if (!terminado) { console.log(`  FALLO la prueba se quedó esperando una promesa que no acaba (${fallos} fallos de ${n} hasta aquí)`); process.exitCode = 1; } });
 setTimeout(() => { console.log(`  FALLO la prueba tardó más de 3 minutos (${fallos} fallos de ${n} hasta aquí)`); process.exit(1); }, 180000).unref();
 
@@ -2294,6 +2295,169 @@ await grupo('JT271 registros de los 17 almacenes: ni un desajuste, y sube lo mis
   const con = await pasada(CAMBIOS), sin = await pasada(null), i = await con.A.n.sombra();
   ok(con.n1 > 50 && i.total.desajustes === 0 && i.total.errores === 0 && Object.keys(i.almacenes).length === 17, 'JT271.1 los 17, sin un desajuste', { n: con.n1, t: i.total, a: Object.keys(i.almacenes).length });
   ok(JSON.stringify(con.textos) === JSON.stringify(sin.textos), 'JT271.2 byte a byte lo mismo', con.textos.length);
+});
+
+// ── los originales (varios-aparatos, lote 8: D-1062 a D-1068): partes.js y la cola de `NubeNucleo.originales`, con un almacén por
+// partes (TUS), un servidor que apunta y una cola de mentira. Lo de la Mesa (por dónde entra una foto), en la batería ──
+const ctxP = { Promise, JSON, Math, Object, Array, String, Number, Error, TypeError, URL, Response, AbortController, Date, setTimeout, clearTimeout, isFinite, unescape, encodeURIComponent, btoa }; ctxP.window = ctxP; vm.createContext(ctxP);
+try { vm.runInContext(readFileSync(process.env.PARTES_JS ? pathToFileURL(process.env.PARTES_JS) : new URL('../mesa/partes.js', import.meta.url), 'utf8'), ctxP, { filename: 'partes.js' }); } catch (e) { ok(false, 'partes.js no carga en Node', (e && e.stack) || e); }
+const PARTES = ctxP.MesaPartes || {};
+const fotoN = (n, k = 1, tipo = 'image/jpeg') => { const b = Buffer.alloc(n); for (let i = 0; i < n; i++) b[i] = (i * 31 + k * 7 + (i >> 8)) & 255; return new Blob([b], { type: tipo }); };
+const shaB = async b => sha(Buffer.from(await b.arrayBuffer()));
+function nubeDeArchivos() {
+  const S = { objetos: new Map(), subidas: new Map(), filas: new Map(), red: true, tope: 200 * 1048576, caducan: false, ocupada: 0, http: [], rpc: [], rechaza: '', corta: null, n: 0 };
+  const res = (status, o = {}) => new Response(o.cuerpo === undefined ? null : JSON.stringify(o.cuerpo), { status, headers: o.h || {} });
+  S.fetch = async (url, op) => {
+    const h = op.headers, m = op.method; S.http.push(m + ' ' + (h['Upload-Offset'] || '')); if (!url.startsWith('https://nube.prueba/')) S.fuera = url;
+    if (S.corta && S.corta(m, op)) throw new TypeError('Failed to fetch');
+    if (!S.red) throw new TypeError('Failed to fetch');
+    if (op.signal && op.signal.aborted) throw Object.assign(new Error('abortada'), { name: 'AbortError' });
+    if (!/^Bearer /.test(h.Authorization || '')) return res(401);
+    if (m === 'POST') {
+      const meta = Object.fromEntries(h['Upload-Metadata'].split(',').map(x => x.split(' ')).map(([k, v]) => [k, Buffer.from(v, 'base64').toString()])), ruta = meta.bucketName + '/' + meta.objectName;
+      if (+h['Upload-Length'] > S.tope) return res(413, { cuerpo: { message: 'Maximum size exceeded' } });
+      if (h['x-upsert'] !== 'false' || S.objetos.has(ruta)) return res(409, { cuerpo: { message: 'The resource already exists' } });
+      const u = 'https://nube.prueba/storage/v1/upload/resumable/' + (++S.n); S.subidas.set(u, { ruta, largo: +h['Upload-Length'], bytes: [], offset: 0, tipo: meta.contentType }); return res(201, { h: { Location: u } });
+    }
+    const s = S.subidas.get(url); if (!s || S.caducan) return res(404, { cuerpo: { message: 'not found' } });
+    if (m === 'HEAD') return res(200, { h: { 'Upload-Offset': String(s.offset) } });
+    if (m === 'PATCH') {
+      if (S.ocupada > 0) { S.ocupada--; return res(423, { cuerpo: { message: 'locked' } }); }
+      if (+h['Upload-Offset'] !== s.offset) return res(409, { cuerpo: { message: 'offset' } });
+      const b = Buffer.from(op.body); s.bytes.push(b); s.offset += b.length; if (s.offset >= s.largo) S.objetos.set(s.ruta, Buffer.concat(s.bytes));
+      if (S.trasPatch && S.trasPatch(s)) throw new TypeError('Failed to fetch');   // llegó, pero su respuesta no
+      return res(204, { h: { 'Upload-Offset': String(s.offset) } });
+    }
+    return res(405);
+  };
+  S.servidor = { rpc: async (fn, { archivos }) => {
+    S.rpc.push(archivos.map(x => x.almacen + '/' + x.ruta).join()); if (!S.red) throw Object.assign(new Error('sin conexión'), { status: 0 });
+    if (S.rechaza) return { ok: false, error: { codigo: S.rechaza } };
+    const out = archivos.map(x => { const o = S.objetos.get(x.almacen + '/' + x.ruta); if (!o) return { sha256: x.sha256, ok: false, codigo: 'no_esta' }; if (o.length !== x.tam) return { sha256: x.sha256, ok: false, codigo: 'peso', arriba: o.length }; S.filas.set(x.sha256, { ...x }); return { sha256: x.sha256, ok: true }; });
+    return { ok: true, archivos: out, apuntados: out.filter(x => x.ok).length, fallan: out.filter(x => !x.ok).length };
+  } };
+  return S;
+}
+// Un Mac de mentira: sus fotos, su cola (sobrevive a recargar) y lo que se dice. f: { blob, g (sube como copia), clientes, subido }
+function macDeFotos(S, R, { trozo = 1000 } = {}) {
+  const M = { fotos: new Map(), cola: new Map(), dicho: [], turno: true, libre: true, malaCola: false, cambios: 0, O: null };
+  M.entra = (k, f) => { M.fotos.set(k, f); M.cola.set(k, { t: R.t + M.cola.size / 1000, ...(f.g ? { g: 1 } : {}) }); if (M.O) M.O.entra(); };
+  const A = { originales: async () => [...M.cola].map(([k, v]) => ({ ...v, a: 'files', k })),
+    ponerOriginal: async (e, p) => { const v = M.cola.get(e.k); if (!v || v.t !== e.t) return; const n = { ...v, ...p }; for (const q of Object.keys(n)) if (n[q] == null) delete n[q]; M.cola.set(e.k, n); },
+    quitarOriginal: async e => { const v = M.cola.get(e.k); if (v && v.t === e.t) M.cola.delete(e.k); } };
+  M.abrir = () => {
+    const P = PARTES.crear({ almacen: 'originales', token: async () => 'llave', proyecto: () => ({ url: 'https://nube.prueba', publica: 'pub' }), red: (u, o) => S.fetch(u, o), trozo: () => trozo });
+    M.O = N.originales({ almacen: A, servidor: S.servidor, partes: () => P, reloj: { ahora: () => R.t }, puede: () => M.turno, libre: () => M.libre, cambia: () => { M.cambios++; }, dice: (e, c) => M.dicho.push(e.k + ' ' + c),
+      original: async ({ k }) => { const f = M.fotos.get(k); if (!f || !f.blob) return null; const h = await shaB(f.blob), ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[f.blob.type]; if (!f.g && !f.subido) return { espera: true };
+        return { blob: f.blob, sha256: h, tam: f.tam || f.blob.size, tipo: f.blob.type, almacen: f.g ? 'originales' : 'mesa', ruta: f.g ? (ext ? h + '.' + ext : null) : f.subido, clientes: f.clientes || [] }; } });
+    return M.O;
+  };
+  M.vivir = async (s, cada) => { for (let i = 0; i < s; i++) { M.O.tic(); if (cada) await cada(i); await M.O.quieta(); await vaciar(); R.t += 1000; } };
+  M.abrir(); return M;
+}
+
+await grupo('JT343 partes.js: crear, mirar, mandar y de qué es cada corte', async () => {
+  const S = nubeDeArchivos(), P = PARTES.crear({ almacen: 'originales', que: 'los originales', token: async () => 'llave', proyecto: () => ({ url: 'https://nube.prueba', publica: 'pub' }), red: (u, o) => S.fetch(u, o) }), b = fotoN(2500), u = { ruta: 'x.jpg', tipo: 'image/jpeg', peso: 2500, blob: b, enviado: 0, donde: null };
+  const corte = async f => { try { await f(); return 'ninguno'; } catch (e) { return ['existe', 'grande', 'caducada', 'sesion', 'dudoso', 'red', 'vuelta'].filter(k => e[k]).join() + (e.fatal ? '!' : ''); } };
+  u.donde = await P.crear(u); u.enviado = await P.mandar(u, await b.slice(0, 1000).arrayBuffer());
+  ok(u.enviado === 1000 && await P.mirar(u) === 1000 && u.req === null, 'JT343.1 crea, manda un trozo y dice por dónde va', u.enviado);
+  const t = await P.trozo(u); ok(Object.prototype.toString.call(t) === '[object ArrayBuffer]' && t.byteLength === 1500, 'JT343.2 el trozo son bytes en memoria, nunca un trozo del archivo (D-279)', t && t.byteLength);
+  u.enviado = await P.mandar(u, t); ok(u.enviado === 2500 && sha(S.objetos.get('originales/x.jpg')) === await shaB(b), 'JT343.3 los bytes que llegan son los suyos');
+  const r = [await corte(() => P.crear(u)), await corte(() => P.mirar({ donde: 'https://nube.prueba/storage/v1/upload/resumable/99' })), await corte(() => P.mirar({ donde: 'https://otro.sitio/1' }))];
+  S.tope = 100; r.push(await corte(() => P.crear({ ...u, ruta: 'y.jpg' }))); S.red = false; r.push(await corte(() => P.crear({ ...u, ruta: 'z.jpg' }))); S.red = true; u.enviado = 7; r.push(await corte(() => P.mandar(u, new ArrayBuffer(3))));
+  const Q = PARTES.crear({ almacen: 'originales', token: async () => { throw Object.assign(new Error('x'), { codigo: 'sesion' }); }, proyecto: () => ({ url: 'https://nube.prueba', publica: 'pub' }), red: (a, o) => S.fetch(a, o) }); r.push(await corte(() => Q.crear(u)));
+  ok(JSON.stringify(r) === JSON.stringify(['existe!', 'caducada', 'caducada', 'grande!', 'red', 'dudoso', 'sesion!']), 'JT343.4 cada corte dice de qué es', r); ok(!S.fuera, 'JT343.6 la sesión nunca va a otro sitio', S.fuera);
+  const lento = PARTES.crear({ almacen: 'originales', token: async () => 'llave', proyecto: () => ({ url: 'https://nube.prueba', publica: 'pub' }), red: (a, o) => new Promise((q, no) => o.signal.addEventListener('abort', () => no(Object.assign(new Error('a'), { name: 'AbortError' })))) }), w = { ruta: 'w.jpg', tipo: 'image/jpeg', peso: 9 }, p = corte(() => lento.crear(w));
+  await tick(); await tick(); lento.cortar(w, 'vuelta'); ok(await p === 'vuelta' && w.req === null, 'JT343.5 cortar a propósito no es quedarse sin red');
+});
+
+await grupo('JT344 una foto grande sube entera, por partes, y queda apuntada con sus clientes', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), b = fotoN(4500), h = await shaB(b); M.entra('f1', { blob: b, g: true, clientes: ['c1'] });
+  ok(M.O.faltan() === 0, 'JT344.1 antes de leer la cola, nada'); await M.vivir(2);
+  ok(sha(S.objetos.get(`originales/${h}.jpg`) || Buffer.alloc(0)) === h, 'JT344.2 arriba, con sus bytes');
+  ok(S.http.filter(x => /^PATCH/.test(x)).length === 5 && JSON.stringify(S.filas.get(h)) === JSON.stringify({ sha256: h, tam: 4500, almacen: 'originales', ruta: h + '.jpg', clientes: ['c1'] }), 'JT344.3 en 5 trozos de como mucho 1.000 y apuntada', [S.http, S.filas.get(h)]);
+  ok(M.cola.size === 0 && M.O.faltan() === 0 && !M.dicho.length, 'JT344.4 fuera de la cola, sin decir nada'); const n = S.http.length; await M.vivir(30); ok(S.http.length === n, 'JT344.5 y no vuelve a llamar', S.http.length - n);
+});
+
+await grupo('JT345 un corte a mitad: sigue por donde iba, también tras cerrar', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), b = fotoN(6000, 2), h = await shaB(b); let k = 0;
+  S.corta = m => m === 'PATCH' && ++k === 4; M.entra('f1', { blob: b, g: true }); await M.vivir(1);
+  ok(M.cola.get('f1').donde && M.cola.get('f1').sha === h && M.O.faltan() === 1, 'JT345.1 la cola guarda por dónde sigue', M.cola.get('f1'));
+  M.abrir(); S.http.length = 0; await M.vivir(2);   // se cerró la Mesa: otra cola en memoria, la misma guardada
+  ok(S.http[0] === 'HEAD ' && S.http[1] === 'PATCH 3000' && !S.http.some(x => /^POST/.test(x)) && sha(S.objetos.get(`originales/${h}.jpg`)) === h, 'JT345.2 mira por dónde iba y manda solo lo que falta', S.http);
+  ok(M.cola.size === 0, 'JT345.3 y acaba');
+  // su respuesta no llegó: el trozo estaba; y el último también
+  for (const cual of [2, 6]) { const S2 = nubeDeArchivos(), M2 = macDeFotos(S2, R), b2 = fotoN(6000, 10 + cual), h2 = await shaB(b2); let q = 0; S2.trasPatch = () => ++q === cual; M2.entra('g', { blob: b2, g: true }); await M2.vivir(12); ok(M2.cola.size === 0 && sha(S2.objetos.get(`originales/${h2}.jpg`)) === h2 && S2.filas.has(h2), `JT345.4 la respuesta del trozo ${cual} se perdió`, [S2.http, M2.cola.size]); }
+  // la subida caducó (24 h): desde el principio
+  const S3 = nubeDeArchivos(), M3 = macDeFotos(S3, R), b3 = fotoN(3000, 5), h3 = await shaB(b3); let z = 0; S3.corta = m => m === 'PATCH' && ++z === 2; M3.entra('f', { blob: b3, g: true }); await M3.vivir(1); S3.subidas.clear(); await M3.vivir(20);
+  ok(M3.cola.size === 0 && sha(S3.objetos.get(`originales/${h3}.jpg`)) === h3, 'JT345.5 una que caducó empieza otra vez', S3.http);
+  // otra ventana iba por delante: pregunta por dónde va y sigue, sin esperar
+  const S5 = nubeDeArchivos(), M5 = macDeFotos(S5, R), b5 = fotoN(4000, 21); let d5 = 0; const f5 = S5.fetch; S5.fetch = async (u, o) => { if (o.method === 'PATCH' && ++d5 === 2) { const s = S5.subidas.get(u), b = Buffer.from(await b5.slice(1000, 2000).arrayBuffer()); s.bytes.push(b); s.offset += 1000; } return f5(u, o); }; M5.entra('f', { blob: b5, g: true }); await M5.vivir(1);
+  ok(M5.cola.size === 0 && S5.http.join() === 'POST ,PATCH 0,PATCH 1000,HEAD ,PATCH 2000,PATCH 3000' && S5.filas.has(await shaB(b5)), 'JT345.7 el servidor iba por otro sitio: lo mira y sigue', S5.http);
+  // la subida guardada era de otra foto: empieza la suya
+  const S6 = nubeDeArchivos(), M6 = macDeFotos(S6, R), b6 = fotoN(3000, 22); S6.corta = m => m === 'PATCH'; M6.entra('f', { blob: fotoN(3000, 23), g: true }); await M6.vivir(1); S6.corta = null; M6.fotos.set('f', { blob: b6, g: true }); await M6.vivir(8);
+  ok(M6.cola.size === 0 && sha(S6.objetos.get(`originales/${await shaB(b6)}.jpg`) || Buffer.alloc(0)) === await shaB(b6), 'JT345.8 la subida a medias era de otra foto: la suya, desde el principio', S6.http);
+  // otra foto en el mismo sitio a mitad: la que llega tarde no toca su entrada
+  const S4 = nubeDeArchivos(), M4 = macDeFotos(S4, R), a4 = fotoN(3000, 6), b4 = fotoN(2000, 7); M4.entra('f', { blob: a4, g: true }); M4.O.tic(); await tick(); R.t += 5; M4.entra('f', { blob: b4, g: true }); await M4.O.quieta(); await M4.vivir(4);
+  ok(M4.cola.size === 0 && S4.filas.has(await shaB(b4)), 'JT345.6 una foto que cambia a mitad: sube la nueva', [[...S4.filas.keys()].length, M4.cola.size]);
+});
+
+await grupo('JT346 «ya existe» cuenta como subida solo si el servidor dice que pesa lo mismo', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), b = fotoN(3000, 3), h = await shaB(b);
+  M.entra('f1', { blob: b, g: true, clientes: ['c1'] }); M.entra('f2', { blob: fotoN(3000, 3), g: true, clientes: ['c2'] }); await M.vivir(4);
+  ok(S.http.filter(x => /^POST/.test(x)).length === 1 && M.cola.size === 0, 'JT346.1 la misma foto dos veces sube una', S.http);
+  const S2 = nubeDeArchivos(), M2 = macDeFotos(S2, R); S2.objetos.set(`originales/${h}.jpg`, Buffer.alloc(2999)); M2.entra('f1', { blob: b, g: true }); await M2.vivir(40);
+  ok(!S2.filas.size && M2.cola.size === 1 && M2.O.faltan() === 0 && M2.O.info().quedan[0].codigo === 'peso' && M2.dicho.join() === 'f1 peso' && !S2.http.length, 'JT346.2 otra con su nombre y otro peso: no cuenta, no se pisa y se dice una vez', [M2.O.info(), M2.dicho, S2.http]);
+  // entre apuntar y crear, otro aparato la subió: 409 al crear
+  const S3 = nubeDeArchivos(), M3 = macDeFotos(S3, R), rpc = S3.servidor.rpc; let v = 0; S3.servidor.rpc = async (f, a) => { const r = await rpc(f, a); if (++v === 1) S3.objetos.set(`originales/${h}.jpg`, Buffer.from(await b.arrayBuffer())); return r; }; M3.entra('f1', { blob: b, g: true }); await M3.vivir(2);
+  ok(M3.cola.size === 0 && S3.filas.has(h) && S3.http.join() === 'POST ', 'JT346.3 la subió otro a la vez: cuenta, y no se manda', S3.http);
+});
+
+await grupo('JT347 la que subió tal cual no sube otra vez: se apunta donde está', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), b = fotoN(900, 4), h = await shaB(b), f = { blob: b, clientes: ['c1'] };
+  M.entra('p1', f); M.entra('f2', { blob: fotoN(2000, 8), g: true }); await M.vivir(3); ok(M.cola.has('p1') && !M.cola.has('f2') && M.O.faltan() === 0 && !S.filas.has(h), 'JT347.1 espera a su registro sin parar a las demás ni contarse', M.O.info());
+  f.subido = `files/${h}.jpg`; S.objetos.set('mesa/' + f.subido, Buffer.from(await b.arrayBuffer())); M.O.ya(); const n = S.http.length; await M.vivir(2);
+  ok(M.cola.size === 0 && S.filas.get(h).almacen === 'mesa' && S.filas.get(h).ruta === f.subido && S.http.length === n, 'JT347.2 apuntada en `mesa`, sin subir nada', S.filas.get(h));
+  const S2 = nubeDeArchivos(), M2 = macDeFotos(S2, R); M2.entra('p', { blob: b, subido: `files/${h}.jpg` }); await M2.vivir(60); ok(!S2.http.length && !S2.filas.size && M2.cola.size === 1 && !M2.dicho.length && S2.rpc.length < 8, 'JT347.3 dice que subió y no está: ni se apunta, ni sube a otro sitio, ni avisa', [S2.http, S2.rpc.length]);
+});
+
+await grupo('JT348 la que no cabe o no se admite se queda aquí y se dice una vez', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R); S.tope = 2500;
+  M.entra('gorda', { blob: fotoN(50, 1), tam: 200 * 1048576 + 1, g: true }); M.entra('rara', { blob: fotoN(60, 2, 'image/heic'), g: true }); M.entra('servidor', { blob: fotoN(3000, 3), g: true }); M.entra('bien', { blob: fotoN(2000, 4), g: true }); await M.vivir(10);
+  ok(M.dicho.sort().join() === 'gorda tope,rara forma,servidor tope' && M.cola.size === 3 && !M.cola.has('bien') && M.O.faltan() === 0, 'JT348.1 las tres, dichas, y la buena sube', [M.dicho, [...M.cola.keys()]]);
+  const n = S.http.length; M.abrir(); await M.vivir(10); ok(M.dicho.length === 3 && M.O.info().quedan.length === 3 && S.http.length - n === 1, 'JT348.2 tras recargar no se repite el aviso', [M.dicho, S.http.length - n]);
+});
+
+await grupo('JT349 sin red, sin sesión o con un «no» en HTTP 200: espera, sin avisos', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), b = fotoN(2000, 9); S.red = false; M.entra('f1', { blob: b, g: true }); M.entra('f2', { blob: fotoN(2000, 10), g: true }); await M.vivir(600);
+  ok(!M.dicho.length && M.cola.size === 2 && M.O.faltan() === 2 && S.rpc.length < 12, 'JT349.1 diez minutos sin red: ni un aviso y pocas llamadas', [S.rpc.length, M.dicho]);
+  S.red = true; M.O.ya(); await M.vivir(3); ok(M.cola.size === 0, 'JT349.2 vuelve la red y suben enseguida');
+  for (const c of ['permiso', 'sesion', 'verificacion', 'tope', 'forma']) { const S2 = nubeDeArchivos(), M2 = macDeFotos(S2, R); S2.rechaza = c; M2.entra('f1', { blob: b, g: true }); await M2.vivir(20); const nada = !S2.http.length && M2.cola.size === 1 && !M2.dicho.length && M2.O.faltan() === 1; S2.rechaza = ''; M2.O.ya(); await M2.vivir(2); ok(nada && M2.cola.size === 0, `JT349.3 «${c}» no es un sí, y al arreglarse sube`, [S2.http.length, M2.cola.size]); }
+  const S3 = nubeDeArchivos(), M3 = macDeFotos(S3, R); S3.ocupada = 2; M3.entra('f1', { blob: b, g: true }); await M3.vivir(30); ok(M3.cola.size === 0 && !M3.dicho.length, 'JT349.4 ocupada un momento (423): lo intenta otra vez', S3.http);
+});
+
+await grupo('JT350 sin el turno se para y sigue al volver; lo urgente va delante', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), b = fotoN(5000, 11), h = await shaB(b); let k = 0; const f0 = S.fetch;
+  S.fetch = async (u, o) => { if (o.method === 'PATCH' && ++k === 3) return new Promise((q, no) => o.signal.addEventListener('abort', () => no(Object.assign(new Error('a'), { name: 'AbortError' })))); return f0(u, o); };
+  M.entra('f1', { blob: b, g: true }); M.O.tic(); await vaciar(); ok(M.O.info().subiendo && M.O.info().subiendo.enviado === 2000, 'JT350.1 a mitad', M.O.info()); M.turno = false; M.O.tic(); await M.O.quieta();
+  ok(!M.O.info().va && M.cola.size === 1 && M.O.faltan() === 1 && !M.dicho.length, 'JT350.2 perdido el turno, corta el trozo y guarda su sitio', M.O.info()); const n = S.http.length, r = S.rpc.length; await M.vivir(60); ok(S.http.length === n && S.rpc.length === r, 'JT350.3 sin el turno no llama a nadie');
+  M.turno = true; await M.vivir(1); ok(M.cola.size === 0 && S.http.slice(n).join() === 'HEAD ,PATCH 2000,PATCH 3000,PATCH 4000' && S.filas.has(h), 'JT350.4 vuelve y sigue donde iba, sin esperar', S.http.slice(n));
+  const S2 = nubeDeArchivos(), M2 = macDeFotos(S2, R), f2 = S2.fetch; let q = 0; S2.fetch = async (u, o) => { if (o.method === 'PATCH' && ++q === 2) M2.libre = false; return f2(u, o); }; M2.entra('f1', { blob: b, g: true }); await M2.vivir(5);
+  ok(S2.http.filter(x => /^PATCH/.test(x)).length === 2 && M2.cola.size === 1, 'JT350.5 entra una foto del trabajo: acaba su trozo y la deja pasar', S2.http); M2.libre = true; await M2.vivir(2); ok(M2.cola.size === 0 && S2.http.filter(x => /^POST/.test(x)).length === 1, 'JT350.6 … y luego sigue');
+  // una entrada nueva se cuenta aunque esta ventana no pueda subir
+  const M3 = macDeFotos(nubeDeArchivos(), R); M3.turno = false; M3.entra('f1', { blob: b, g: true }); await M3.vivir(1); ok(M3.O.faltan() === 1, 'JT350.7 sin el turno, cuántos faltan se sabe');
+});
+
+await grupo('JT351 el freno: 30 de antes y una nueva, sube una', async () => {
+  const S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R); for (let i = 0; i < 30; i++) M.fotos.set('vieja' + i, { blob: fotoN(3000, 50 + i), g: true });
+  M.entra('nueva', { blob: fotoN(3000, 99), g: true }); await M.vivir(30); M.abrir(); await M.vivir(30); ok(S.objetos.size === 1 && S.filas.size === 1, 'JT351.1 un original, también tras recargar', S.objetos.size);
+});
+
+await grupo('JT352 60 fotos con cortes al azar: llegan todas y ninguna se queda colgada', async () => {
+  let s = 20270101; const az = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648, S = nubeDeArchivos(), R = relojFalso(), M = macDeFotos(S, R), hs = [];
+  S.corta = () => az() < 0.12; S.trasPatch = () => az() < 0.06; for (let i = 0; i < 60; i++) { const b = fotoN(1200 + Math.floor(az() * 4000), 200 + i), h = await shaB(b); hs.push(h); if (i % 10 === 3) S.objetos.set(`originales/${h}.jpg`, Buffer.from(await b.arrayBuffer())); M.entra('f' + i, { blob: b, g: true, clientes: ['c' + (i % 3)] }); }
+  for (let v = 0; v < 40 && M.cola.size; v++) { await M.vivir(60); M.turno = az() > 0.3; await M.vivir(5); M.turno = true; if (az() < 0.3) M.abrir(); }
+  ok(M.cola.size === 0 && hs.every(h => S.filas.has(h) && sha(S.objetos.get(`originales/${h}.jpg`)) === h) && !M.dicho.length, 'JT352.1 las 60, con sus bytes, apuntadas', [M.cola.size, S.filas.size, M.dicho]);
 });
 
 console.log('NS0 al final');

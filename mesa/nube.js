@@ -9,7 +9,7 @@
 // Apagada (lo normal hasta la mudanza, lote 5) no hace nada: ni red ni temporizadores.
 (function (G) {
   'use strict';
-  const VERSION = '1.24';   // 1.24: the shadow: what each upload would be as changes, worked out and checked behind, `MESA.nube.sombra()` (D-1022 to D-1027). 1.23: its titles for the line over Avisos, `avisosTit` (D-935). 1.22: the mailbox of Finanzas, taken with the turn (D-847, D-848). 1.21: its reloads are said first, so Finanzas doesn't ask (D-821). 1.19: the server that doesn't answer with the network fine, said so (D-683). 1.18: another epoch sets aside what's newer here before going down, like «traer» (D-705). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
+  const VERSION = '1.25';   // 1.25: the originals: each photo that comes in goes up whole too, by parts and behind (D-1062 to D-1068). 1.24: the shadow: what each upload would be as changes, worked out and checked behind, `MESA.nube.sombra()` (D-1022 to D-1027). 1.23: its titles for the line over Avisos, `avisosTit` (D-935). 1.22: the mailbox of Finanzas, taken with the turn (D-847, D-848). 1.21: its reloads are said first, so Finanzas doesn't ask (D-821). 1.19: the server that doesn't answer with the network fine, said so (D-683). 1.18: another epoch sets aside what's newer here before going down, like «traer» (D-705). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
   const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20, sombra: 20, siembra: 200, enorme: 1500 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
@@ -1455,7 +1455,124 @@
     };
   }
 
-  G.NubeNucleo = { version: VERSION, crear, serializar, unir, igual, esRef, esBlob, esAviso, refsDe, TOPES, TIEMPOS };
+  // ================= los originales (D-1063 a D-1068) =================
+  // Cada foto que entra deja su entrada en la cola, en la misma transacción que la guarda (mesa.js, txEntra). Esto la lleva a la nube
+  // por detrás: una a una, por partes, sin que su registro la espere, y apunta en el servidor dónde quedó. Nada recorre lo que ya había.
+  // Como el núcleo: sin DOM, sin IndexedDB y sin la hora del aparato. o: {
+  //   almacen: { originales() → [{a, k, t, g?, donde?, sha?, dicho?}], ponerOriginal(e, parcial), quitarOriginal(e) },
+  //   servidor: { rpc }, partes: lo de partes.js o null si no ha llegado, reloj: { ahora },
+  //   original(e) → null (ya no está, o no es un original) | { espera: true } (su registro va primero)
+  //     | { blob, sha256, tam, tipo, almacen: 'originales'|'mesa', ruta|null, clientes },
+  //   puede(): esta ventana tiene la Mesa · libre(): no hay nada más urgente subiendo · cambia(): algo que enseñar · dice(e, codigo) }
+  const ORIGINAL = Object.freeze({ tope: 200 * 1048576, espera: 15000, reintento: Object.freeze([5000, 10000, 20000, 40000, 60000, 300000]) });
+  function originales(o) {
+    const A = o.almacen, R = o.reloj, MEM = new Map();   // por entrada, hasta recargar: { n: veces, desde: no antes de, parada: por qué }
+    let lista = [], leida = false, sucia = true, va = null, u = null, corte = false, proximo = 0, malas = 0;
+    const cl = e => e.a + '\u0001' + e.k + '\u0001' + e.t;
+    const mem = e => { const c = cl(e); if (!MEM.has(c)) MEM.set(c, { n: 0, desde: 0, parada: '' }); return MEM.get(c); };
+    const pausa = n => ORIGINAL.reintento[Math.min(n, ORIGINAL.reintento.length) - 1];
+    const sigue = () => !corte && o.puede() && o.libre();
+    const toca = () => { if (o.cambia) o.cambia(); };
+    async function leer() {
+      sucia = false;
+      try { lista = (await A.originales()).sort((x, y) => x.t - y.t); leida = true; } catch (e) { sucia = true; throw e; }
+      const vivas = new Set(lista.map(cl)); for (const c of MEM.keys()) if (!vivas.has(c)) MEM.delete(c);
+      toca();
+    }
+    async function fuera(e) { await A.quitarOriginal(e); lista = lista.filter(x => x !== e); MEM.delete(cl(e)); toca(); }
+    // otra vez más tarde, sin avisar: esta, o todas (sin red, sin sesión: la siguiente fallaría igual)
+    const luego = e => { const m = mem(e); m.n++; m.desde = R.ahora() + pausa(m.n); return false; };
+    const todas = () => { malas++; proximo = R.ahora() + pausa(malas); return false; };
+    // se queda aquí: se dice una vez, y se vuelve a mirar al recargar
+    async function queda(e, codigo) {
+      mem(e).parada = codigo; toca();
+      if (!e.dicho) { e.dicho = codigo; await A.ponerOriginal(e, { dicho: codigo }); if (o.dice) o.dice(e, codigo); }
+      return false;
+    }
+    // que está arriba y pesa lo mismo lo dice el servidor al apuntarlo: nunca se da por subido sin su «ok» (contesta los noes con un 200)
+    async function apuntar(x) {
+      let r; try { r = await o.servidor.rpc('mesa_archivos_apuntar', { archivos: [{ sha256: x.sha256, tam: x.tam, almacen: x.almacen, ruta: x.ruta, clientes: x.clientes || [] }] }); } catch (e) { return 'luego'; }
+      if (!r || r.ok !== true || !Array.isArray(r.archivos)) return 'luego';
+      const f = r.archivos.find(y => y && y.sha256 === x.sha256);
+      if (f && f.ok === true) { malas = 0; return 'ok'; }
+      return f && ['no_esta', 'peso', 'forma'].includes(f.codigo) ? f.codigo : 'luego';
+    }
+    async function trasApuntar(e, r) {
+      if (r === 'ok') { await fuera(e); return true; }
+      return r === 'peso' || r === 'forma' ? queda(e, r) : r === 'luego' ? todas() : luego(e);
+    }
+    async function subir(e, x) {   // true: los bytes están arriba
+      const P = o.partes && o.partes(); if (!P) return luego(e);
+      u = { ruta: x.ruta, tipo: x.tipo, peso: x.tam, blob: x.blob, enviado: 0, donde: e.donde && e.sha === x.sha256 ? e.donde : null };
+      let dudoso = !!u.donde, vueltas = 0;
+      const olvida = async () => { u.donde = null; dudoso = false; delete e.donde; await A.ponerOriginal(e, { donde: null, sha: null }); };
+      try {
+        for (;;) {
+          if (!sigue()) return false;
+          try {
+            if (!u.donde) { u.enviado = 0; u.donde = await P.crear(u); e.donde = u.donde; e.sha = x.sha256; await A.ponerOriginal(e, { donde: u.donde, sha: x.sha256 }); }
+            else if (dudoso) { u.enviado = await P.mirar(u); dudoso = false; }
+            if (u.enviado >= u.peso) return true;
+            const buf = await P.trozo(u);
+            if (!sigue()) return false;
+            u.enviado = await P.mandar(u, buf); vueltas = 0; malas = 0; mem(e).n = 0; toca();
+          } catch (err) {
+            if (corte || !o.puede()) return false;          // se cortó a propósito: sigue por donde iba al volver
+            if (err && err.existe) return true;             // ya estaba, o acabó y su respuesta no llegó: lo dirá el servidor al apuntarla
+            if (err && err.grande) return queda(e, 'tope');
+            if (err && err.sesion) return todas();
+            if (err && err.caducada) { await olvida(); if (++vueltas > 2) return luego(e); continue; }
+            if (err && err.dudoso) { dudoso = true; if (++vueltas > 2) return luego(e); continue; }
+            if (err && (err.estado === 400 || err.estado === 415)) return mem(e).n >= 5 ? queda(e, 'forma') : luego(e);   // no la admite, dicho seis veces
+            return err && (err.red || err.fatal) ? todas() : luego(e);     // sin red o sin dónde guardarla; o algo suyo (no se pudo leer, el servidor la tiene ocupada…)
+          }
+        }
+      } finally { u = null; toca(); }
+    }
+    async function una(e) {
+      let x; try { x = await o.original(e); } catch (err) { return luego(e); }
+      if (!sigue()) return false;
+      if (!x) { await fuera(e); return true; }
+      if (x.espera) { const m = mem(e); m.desde = R.ahora() + Math.min(300000, ORIGINAL.espera * ++m.n); return false; }
+      if (!x.ruta) return queda(e, 'forma');
+      if (x.almacen === 'originales' && x.tam > ORIGINAL.tope) return queda(e, 'tope');
+      const r = await apuntar(x);                           // lo primero: puede estar ya arriba (la misma foto dos veces, otro aparato)
+      if (r !== 'no_esta' || x.almacen !== 'originales') return trasApuntar(e, r);
+      if (!(await subir(e, x))) return false;
+      const r2 = await apuntar(x);
+      if (r2 === 'no_esta' && e.donde) { delete e.donde; await A.ponerOriginal(e, { donde: null, sha: null }); }   // decía que estaba entera y no está: desde el principio
+      return trasApuntar(e, r2);
+    }
+    async function vuelta() {
+      if (sucia) await leer();
+      for (const e of lista.slice()) {
+        if (!sigue() || R.ahora() < proximo) return;
+        const m = mem(e); if (m.parada || m.desde > R.ahora()) continue;
+        await una(e);
+        if (sucia) return;                                  // entró otra foto: se lee la cola otra vez
+      }
+    }
+    const faltan = () => lista.reduce((n, e) => n + (e.g && !mem(e).parada ? 1 : 0), 0);
+    return {
+      // cada segundo, con el pulso de la nube
+      tic: () => {
+        if (!o.puede()) { if (va) { corte = true; if (u && o.partes()) o.partes().cortar(u); } else if (sucia) return leer().catch(() => {}); return Promise.resolve(); }
+        if (va) return va;
+        if (!sucia && (!lista.length || R.ahora() < proximo)) return Promise.resolve();
+        corte = false;
+        va = vuelta().catch(() => { proximo = R.ahora() + ORIGINAL.reintento[0]; }).finally(() => { va = null; });
+        return va;
+      },
+      entra: () => { sucia = true; },                       // una foto nueva dejó su entrada
+      ya: () => { proximo = 0; malas = 0; for (const m of MEM.values()) { m.desde = 0; m.n = 0; } },   // volvió la red, o subió un registro
+      cortar: () => { corte = true; if (u && o.partes()) o.partes().cortar(u); },
+      faltan,
+      info: () => ({ leida, faltan: faltan(), esperan: lista.filter(e => !mem(e).parada).length, quedan: lista.filter(e => mem(e).parada).map(e => ({ a: e.a, k: e.k, codigo: mem(e).parada })), subiendo: u ? { enviado: u.enviado, peso: u.peso } : null, va: !!va }),
+      quieta: async () => { while (va) await va; }
+    };
+  }
+
+  G.NubeNucleo = { version: VERSION, crear, serializar, unir, igual, esRef, esBlob, esAviso, refsDe, TOPES, TIEMPOS, originales, ORIGINAL };
   if (!G.MESA || !G.document) return;
   // ================= el pegamento (la Mesa) =================
   const M = G.MESA, X = () => M._in, D = G.document;
@@ -1515,7 +1632,7 @@
   const sb = () => (X().supa ? X().supa() : null);
   const encendida = () => lsG(ACTIVA) === '1' && !!sb();
   X().NUBE.activa = encendida();
-  let N = null, ESTADO = { fase: 'apagada' }, pulso = 0, AVS = [];
+  let N = null, ESTADO = { fase: 'apagada' }, pulso = 0, AVS = [], OR = null;   // OR: la cola de los originales (D-1063), solo en el Mac
   // the phone's effects (D-268): its pause is its lock (M._in.movil.turno), nothing reloads (what came down is read again), and the
   // face hears each state; the write in flight goes first (the core's queue)
   const CARA = new Set();
@@ -1554,6 +1671,7 @@
         sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } })   // D-298
     });
     X().NUBE.alApuntar = () => N.cambio();
+    OR = nuevaCola();
     // the avisos (D-471, D-472, D-474): the list up (with the turn), what Zernio said and this iPhone's subscription, by RPC
     const avR = async (fn, args) => { try { const r = await c.rpc(fn, { dispositivo: DISP0(), app: M.version, ...args }); return r && typeof r === 'object' ? r : { ok: false, error: { codigo: 'respuesta' } }; } catch (e) { return { ok: false, error: { codigo: 'red', mensaje: String((e && e.message) || e) } }; } };
     X().NUBE.avisosPoner = L => { const t = N.estado().turno; return t == null ? Promise.resolve({ ok: false, error: { codigo: 'turno' } }) : avR('mesa_avisos_poner', { turno: t, lista: L, huella: L.huella }); };
@@ -1565,7 +1683,7 @@
   }
   function arrancarPulso() {
     clearInterval(pulso);
-    pulso = setInterval(() => { if (N && (!X().locked || MOVIL_G)) N.tic().catch(() => { /* lo dice su estado */ }); }, 1000);   // the phone is «locked» while it looks: its pulse goes on (D-268)
+    pulso = setInterval(() => { if (N && (!X().locked || MOVIL_G)) N.tic().catch(() => { /* lo dice su estado */ }); ticOriginales(); }, 1000);   // the phone is «locked» while it looks: its pulse goes on (D-268)
   }
   // M.boot lo llama antes de leer nada (mesa.js, nubeAbrir): primero bajar, después dibujar
   // the phone (D-268): open looking; then look at once (the face already drew what it has), every 10 s with the screen in front (D-271),
@@ -1730,6 +1848,7 @@
       SUBIDOS.set(j.sha, x); await X().nubeAlmacen.ponerSubido(j.sha, x).catch(() => { /* se vuelve a ver al subir */ });
       FOTOS.subidas++; FOTOS.error = ''; j.res({ sha256: j.sha, ...x });
       if (N && N.archivosListos) N.archivosListos();
+      if (OR) OR.ya();   // su original ya puede ir (o apuntarse, si subió tal cual)
     } catch (e) {
       if (e.codigo === 'archivo') FALLOS.set(j.ck, e); else FOTOS.error = e.message || 'sin conexión';
       j.rej(e.codigo ? e : errA(e.message || String(e), 'red'));
@@ -1745,6 +1864,53 @@
     if (FALLOS.has(ck)) throw FALLOS.get(ck);
     const j = encolar(sha, a, b, cp, valor, (a === 'files' && ruta === 'el valor.blob' && !(valor && (valor.design || valor.logo))) || (a === 'tfotos' && ruta === 'el valor.blob'));
     return esperar ? j.promesa : null;
+  }
+  // ---- los originales (D-1063 a D-1068): cada foto que entra sube también entera, al almacén `originales`, por partes y por detrás ----
+  const EXT_ORIGINAL = ['jpg', 'png', 'webp'];   // lo que admite el almacén
+  // la entrada en la cola de una foto que entra, o null si no es un original de aquí: un diseño, un logo, una ya reducida, una copia
+  function entradaOriginal(a, k, v) {
+    const b = v && v.blob;
+    if (a !== 'files' || !(b instanceof Blob) || v.design || v.logo || v.reduced || v.copia || /^past:/.test(String(k)) || !/^image\//.test(b.type || '')) return null;
+    return { t: Date.now(), ...(necesitaCopia(a, k, 'el valor.blob', b, v) ? { g: 1 } : {}) };   // g: va entera; la que sube tal cual solo se apunta
+  }
+  X().NUBE.original = (a, k, v) => (X().NUBE.activa && !MOVIL_G ? entradaOriginal(a, k, v) : null);
+  X().NUBE.alEntrar = () => { if (OR) OR.entra(); };
+  const clientesDe = (k, v) => { const c = v.de || (/^(?:perfil|kit)-(.+)-[0-9a-z]+$/.exec(String(k)) || [])[1]; return typeof c === 'string' && c && c.length <= 80 ? [c] : []; };
+  async function originalDe({ a, k }) {
+    await registro();
+    const v = await X().idbGet(a, k); if (!entradaOriginal(a, k, v)) return null;   // borrada, o ya no es un original
+    const b = v.blob, sha = await huellaLocal(a, k, 'el valor.blob', b), s = SUBIDOS.get(sha);
+    if (!s && !necesitaCopia(a, k, 'el valor.blob', b, v)) return { espera: true };   // sube tal cual con su registro: luego se apunta
+    const tal = !!s && !s.trabajo, ext = EXT[b.type];
+    return { blob: b, sha256: sha, tam: b.size, tipo: b.type, almacen: tal ? 'mesa' : 'originales', ruta: tal ? s.ruta : EXT_ORIGINAL.includes(ext) ? `${sha}.${ext}` : null, clientes: clientesDe(k, v) };
+  }
+  let PARTES_O = null;
+  const partesO = () => PARTES_O || (G.MesaPartes ? (PARTES_O = G.MesaPartes.crear({ almacen: 'originales', que: 'los originales', token: () => sb().token(),
+    proyecto: () => (ALM_TEST ? ALM_TEST.proyecto || null : sb() && X().proyectoWeb ? X().proyectoWeb() : null), trozo: () => (ALM_TEST && ALM_TEST.trozo) || 0,
+    red: (url, op) => (ALM_TEST ? (ALM_TEST.red ? ALM_TEST.red(url, op) : Promise.reject(new Error('sin red: una prueba'))) : G.fetch(url, op)) })) : null);   // la batería, nunca la red
+  const nOrig = n => `${n.toLocaleString('es-ES')} ${n === 1 ? 'original' : 'originales'}`;
+  const QUEDA = { tope: 'pesa más de lo que admite la nube', forma: 'su tipo de archivo no lo admite la nube', peso: 'en la nube hay otro con su nombre y otro peso' };
+  const nuevaCola = () => (MOVIL_G ? null : G.NubeNucleo.originales({
+    almacen: X().nubeAlmacen, reloj: { ahora: () => Date.now() }, servidor: { rpc: (fn, args) => (N_RPC || sb()).rpc(fn, args) }, partes: partesO, original: originalDe,
+    // solo la ventana que tiene la Mesa y con la nube en marcha (D-555); ceder la Mesa no espera a un original: se corta y sigue al volver
+    puede: () => !!N && X().NUBE.activa && N.conTurno() && !X().locked && !X().mira && !X().NUBE.pausa && (ESTADO.fase === 'guardado' || ESTADO.fase === 'subiendo'),
+    libre: () => !COLA.size && !TODO,   // las fotos del trabajo, delante
+    cambia: () => pintar(),
+    dice: (e, codigo) => { const x = M.files && M.files[e.k]; X().toast(`El original de ${x && x.name ? `«${x.name}»` : 'una foto'} se queda solo en este Mac: ${QUEDA[codigo]}. La foto está en la nube.`, { ms: 9000 }); }
+  }));
+  let N_RPC = null, FASE_O = '';
+  function ticOriginales() {
+    if (!OR) return;
+    if (ESTADO.fase !== FASE_O) { if (FASE_O && FASE_O !== 'subiendo' && FASE_O !== 'guardado') OR.ya(); FASE_O = ESTADO.fase; }   // volvió la red o la sesión: sin esperar más
+    OR.tic();
+  }
+  // La mudanza de los que ya estaban aquí (lote 9 de «Varios aparatos»): escrita y apagada. Nada la llama: solo se sube lo que entra
+  let MUDANZA = false;
+  async function mudarOriginales() {
+    if (!MUDANZA) return { error: 'apagada' };
+    if (!X().NUBE.activa || !N || !OR) return { error: 'la nube no está encendida en este navegador' };
+    if (X().mira || !N.conTurno()) return { error: 'esta ventana solo mira: lo hace la ventana con el turno' };
+    const n = await X().nubeAlmacen.encolarOriginales(entradaOriginal); OR.entra(); return { ok: true, encoladas: n };
   }
   // ---- bajar ----
   let bajando = 0; const ESPERAN = [], BAJ = new Map();
@@ -1916,7 +2082,8 @@
     if (info && info.motivo === 'cede' && !(X().shellReady && X().shellReady())) return X().nubeMira(quien);   // ceding before the page is drawn: no notice to hold, it looks (review of lot 5, A3)
     if (info && info.motivo === 'cede') { const nf = fotosEnCola(); return X().nubeCapa(capa(`La Mesa pasa a ${esc(quien)}`, `<p class="nubeesp" data-cede="1"><span>Subiendo lo último que hiciste aquí${nf ? ` (${nf} ${nf === 1 ? 'foto' : 'fotos'})` : ''}…</span></p>`, '')); }   // then it looks (pintar)
     X().nubeMira(quien);
-    X().toast(`La Mesa se abrió en ${quien}: esta ventana mira.`);
+    const no = OR ? OR.faltan() : 0;
+    X().toast(`La Mesa se abrió en ${quien}: esta ventana mira.${no ? ` ${no === 1 ? 'Falta' : 'Faltan'} ${nOrig(no)} por subir: ${no === 1 ? 'sigue' : 'siguen'} al volver aquí.` : ''}`);
   }
   const capaFuera = () => { const r = X().root && X().root(), lk = r && r.querySelector('.nubelock'); if (lk && !lk.querySelector('[data-cede]') && X().NUBE.modo !== 'vieja') X().nubeCapa(null); };
   async function usarAqui(op) {
@@ -1953,15 +2120,16 @@
   function cancelar() { capaFuera(); if (N && N.seguir) N.seguir(); }   // «Cancelar» of «no contesta»: back to looking (lot 5)
 
   // ---------- el estado, a la vista y discreto, en la cabecera ----------
+  const enOtro = e => !!(e.tiene && e.tiene.dispositivo && e.tiene.dispositivo !== DISP0());   // la tiene otro aparato, no otra ventana de este navegador (que sigue subiendo los suyos)
   function chipTexto(e) {
-    const q = e.sinSubir ? ` · ${e.sinSubir} sin subir` : '', nf = fotosEnCola();
+    const q = e.sinSubir ? ` · ${e.sinSubir} sin subir` : '', nf = fotosEnCola(), no = OR ? OR.faltan() : 0;   // no: los originales que faltan (D-1067), detrás de las fotos y de los cambios
     if (TODO && (e.fase === 'subiendo' || e.fase === 'guardado')) return ['sube', `Subiendo todo · ${(TODO.hechos || 0).toLocaleString('es-ES')} de ${(TODO.total || 0).toLocaleString('es-ES')}`, q];
     switch (e.fase) {
-      case 'guardado': return [e.cola || nf ? 'sube' : 'ok', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : e.cola ? `${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} por subir` : 'En la nube', q];   // nunca «guardado» sin estarlo (y no dos «Guardado» en la cabecera)
-      case 'subiendo': return ['sube', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : 'Subiendo…', q];   // el mismo texto en las dos fases: no parpadea
+      case 'guardado': return [e.cola || nf || no ? 'sube' : 'ok', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : e.cola ? `${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} por subir` : no ? `Subiendo ${nOrig(no)}` : 'En la nube', q];   // nunca «guardado» sin estarlo (y no dos «Guardado» en la cabecera)
+      case 'subiendo': return ['sube', nf ? `Subiendo ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : no && !e.cola ? `Subiendo ${nOrig(no)}` : 'Subiendo…', q];   // el mismo texto en las dos fases: no parpadea
       case 'bajando': case 'abriendo': return ['sube', 'Bajando…', ''];
-      case 'sin_conexion': return ['off', `${X().caida('cola')} · ${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} en cola`, q];   // la red o el servidor (D-683)
-      case 'pausada': return X().mira && !MOVIL_G ? (e.sinSubir ? ['aviso', `${e.sinSubir} sin subir`, ''] : e.mirarMal ? ['aviso', 'No baja lo nuevo', ''] : ['ok', 'Mirando', '']) : ['pausa', `Pausada: abierta en ${nombreDe(e.tiene && e.tiene.dispositivo)}`, q];   // looking: the face says who has it (lot 5)
+      case 'sin_conexion': return ['off', `${X().caida('cola')} · ${[e.cola || !no ? `${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'}` : '', no ? nOrig(no) : ''].filter(Boolean).join(' y ')} en cola`, q];   // la red o el servidor (D-683)
+      case 'pausada': return X().mira && !MOVIL_G ? (e.sinSubir ? ['aviso', `${e.sinSubir} sin subir`, ''] : e.mirarMal ? ['aviso', 'No baja lo nuevo', ''] : no && enOtro(e) ? ['pausa', no === 1 ? 'Falta 1 original' : `Faltan ${nOrig(no)}`, ''] : ['ok', 'Mirando', '']) : ['pausa', `Pausada: abierta en ${nombreDe(e.tiene && e.tiene.dispositivo)}`, q];   // looking: the face says who has it (lot 5)
       case 'esperando': return ['sube', `Esperando a ${nombreDe(e.tiene && e.tiene.dispositivo)}…`, ''];
       case 'recargar': return ['aviso', 'Recarga para bajar lo último', q];
       case 'vieja': return ['aviso', 'Versión vieja: recarga', ''];
@@ -1996,7 +2164,7 @@
       }
     }
     // el panel abierto, solo si cambia lo que enseña (y sin perder dónde estaba la lista)
-    const dl = r.querySelector('.detail[data-dlg="nube"]:not([hidden])'), pf = [ESTADO.fase, ESTADO.cola, ESTADO.sinSubir, ESTADO.error, ESTADO.alDia].join('|');
+    const dl = r.querySelector('.detail[data-dlg="nube"]:not([hidden])'), pf = firmaPanel(ESTADO);
     if (dl && pf !== PANEL && !dl.contains(D.activeElement)) panel(true);
     // la Mesa ya pasó a otro (tras subir lo último): su aviso, con «Usar aquí»
     const lk = r.querySelector('.nubelock');
@@ -2033,16 +2201,24 @@
     else t = x.k;
     return `${ALM[x.a] || x.a} «${t}»`;
   }
+  const firmaPanel = e => [e.fase, e.cola, e.sinSubir, e.error, e.alDia, OR ? OR.faltan() : 0, OR ? OR.info().quedan.length : 0].join('|');
+  // los originales, en el panel (D-1067): cuántos faltan y qué pasa con ellos; y los que se quedan solo aquí, por qué
+  function originalesHTML(e) {
+    if (!OR) return '';
+    const no = OR.faltan(), l = OR.info().quedan, por = [...new Set(l.map(x => QUEDA[x.codigo] || x.codigo))].join('; '), otro = X().mira && enOtro(e);
+    return (no && !(X().mira && !otro) ? `<p class="nubep">Cada foto que entra sube también entera: ${no === 1 ? 'falta' : 'faltan'} ${nOrig(no)}. ${otro ? 'Siguen cuando la Mesa vuelva a este Mac.' : 'Si cierras la Mesa, siguen al volver.'}</p>` : '')
+      + (l.length ? `<p class="nubep">${nOrig(l.length)} ${l.length === 1 ? 'se queda' : 'se quedan'} solo en este Mac: ${esc(por)}. ${l.length === 1 ? 'La foto está' : 'Las fotos están'} en la nube.</p>` : '');
+  }
   async function panel(repintar) {
     const n = N && N.conTurno && N.conTurno(), l = await X().nubeAlmacen.sinSubir().catch(() => []);
     const e = ESTADO, t = chipTexto(e) || ['', 'Apagada', ''];
     const filas = l.map(x => `<li class="nubefila"><div><b>${esc(etiqueta(x))}</b><span>${esc(MOTIVO[x.motivo] || x.motivo)}${x.mensaje ? ': ' + esc(x.mensaje) : ''}${x.de ? ' · ' + esc(nombreDe(x.de)) : ''}${x.t ? ' · ' + esc(cuando(new Date(x.t).toISOString())) : ''}</span></div>`
       + (n && e.alDia ? `<span class="nubeacc"><button type="button" class="lnk" data-nube="descartar" data-a="${esc(x.a)}" data-k="${esc(x.k)}">Descartar</button><button type="button" class="lnk" data-nube="encima" data-a="${esc(x.a)}" data-k="${esc(x.k)}">Subir encima</button></span>` : '') + '</li>').join('');
-    PANEL = [e.fase, e.cola, e.sinSubir, e.error, e.alDia].join('|');
+    PANEL = firmaPanel(e);
     const falta = e.fase === 'sin_conexion' ? ' Para subirlo o descartarlo, espera a tener conexión.' : e.fase === 'recargar' || e.fase === 'vieja' ? ' Para subirlo o descartarlo, recarga antes.' : ' Para subirlo o descartarlo, usa antes la Mesa aquí.';
     const html = `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Nube</h3>
       <p class="nubep"><b>${esc(t[1])}</b>${e.cola && e.fase !== 'sin_conexion' ? ` · ${e.cola} ${e.cola === 1 ? 'cambio' : 'cambios'} en cola` : ''}. Este navegador: ${esc(nombreDe(DISP0()))}.${e.error ? ' Último error: ' + esc(e.error) + '.' : ''}</p>
-      ${l.length ? `<h4 class="nubeh">Quedó sin subir <span>${l.length}</span></h4><p class="nubep">Lo hiciste aquí y no llegó al servidor. «Subir encima» lo sube sobre lo que hay allí (lo de allí queda en su historial); «Descartar» deja lo del servidor.${n && e.alDia ? '' : falta}</p><ul class="nubel">${filas}</ul>` : ''}
+      ${originalesHTML(e)}${l.length ? `<h4 class="nubeh">Quedó sin subir <span>${l.length}</span></h4><p class="nubep">Lo hiciste aquí y no llegó al servidor. «Subir encima» lo sube sobre lo que hay allí (lo de allí queda en su historial); «Descartar» deja lo del servidor.${n && e.alDia ? '' : falta}</p><ul class="nubel">${filas}</ul>` : ''}
       <div class="form"><div class="row">${l.length > 1 && n && e.alDia ? '<button type="button" class="btn2" data-nube="descartar-todo">Descartar todo</button><button type="button" class="btn2" data-nube="encima-todo">Subir todo encima</button>' : ''}${e.fase === 'sin_sesion' ? '<button type="button" class="btn" data-nube="entrar">Entrar</button>' : e.fase === 'recargar' || e.fase === 'vieja' ? '<button type="button" class="btn" data-nube="recargar">Recargar</button>' : '<button type="button" class="btn" data-act="close">Cerrar</button>'}</div></div>`;
     if (repintar) { const d = X().root().querySelector('.detail[data-dlg="nube"] .card'); if (d) { const ul = d.querySelector('.nubel'), y = ul ? ul.scrollTop : 0; d.innerHTML = html; const u2 = d.querySelector('.nubel'); if (u2) u2.scrollTop = y; } return; }
     X().showDialog('nube', html);
@@ -2261,6 +2437,7 @@
     // La apaga: sube lo que pueda, suelta el turno y deja de hacer nada; el diario sigue apuntando (D-250).
     desactivar: async () => {
       clearInterval(pulso); clearInterval(mirarMacT); mirarMacT = 0; if (N) await N.parar();
+      if (OR) OR.cortar(); OR = null;
       lsS(ACTIVA, null); X().NUBE.activa = false; X().NUBE.alApuntar = null; ESTADO = { fase: 'apagada' }; pintar();
       return { ok: true };
     },
@@ -2286,6 +2463,10 @@
       return { ...r, desde: f(r.desde), siembra: r.siembra && { ...r.siembra, fin: f(r.siembra.fin) } };
     },
     fotos: () => ({ enCola: COLA.size, fotos: fotosEnCola(), subidas: FOTOS.subidas, bajadas: FOTOS.bajadas, error: FOTOS.error, fallos: FALLOS.size, porque: [...new Set([...FALLOS.values()].map(e => e.message))].slice(0, 3) }),
+    // The originals (D-1063): how many are left to go up whole, those that stay only here and why, and the one going up
+    originales: () => (OR ? { ...OR.info(), motivos: QUEDA } : { error: MOVIL_G ? 'solo en el Mac' : 'la nube no está encendida en este navegador' }),
+    mudarOriginales,
+    _originales: () => OR, _ticOriginales: () => ticOriginales(), _mudanza: v => { MUDANZA = !!v; },   // la batería
     _traerResto: () => traerResto(), _verificar: () => verificarOriginales(), _traer: () => traerEmpezar(), _copia: (blob, w, h) => trabajo({ op: 'copia', blob, w, h }),
     estado: async () => {
       const e = N ? N.estado() : { fase: 'apagada' };
@@ -2310,8 +2491,8 @@
     // solo para la batería: el estado pintado, los avisos releídos y un núcleo con un servidor de mentira (nunca la red)
     _estado: e => { ESTADO = { cola: 0, sinSubir: 0, ...e }; estilar(); pintar(); },
     _releerAvisos: async () => { AVS = await X().nubeAlmacen.avisos().catch(() => []); estilar(); return AVS.length; },
-    _con: (servidor, almacenamiento) => { N = null; ALM_TEST = almacenamiento || null; const c = { rpc: servidor.rpc }; N = G.NubeNucleo.crear({ servidor: c, almacen: X().nubeAlmacen, reloj: { ahora: () => Date.now(), esperar: ms => new Promise(r => setTimeout(r, ms)) }, dispositivo: DISP0(), app: M.version, archivo: archivoHook, movil: MOVIL_G, mirando: () => !!X().mira, cambios: MOVIL_G ? null : G.NubeCambios, efectos: (MOVIL_G ? efectosMovil : x => x)({ ...efBuzon, pausar, ...(MOVIL_G ? {} : { editor: edAqui }), recargar: () => alVolver(() => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } N._recargas = (N._recargas || 0) + 1; }), estado: e => { ESTADO = e; pintar(); }, sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } }) }); X().NUBE.alApuntar = () => N.cambio(); return N; },
-    _soltar: () => { clearInterval(pulso); clearInterval(mirarT); clearInterval(mirarMacT); mirarMacT = 0; FOTOS_ARCH.clear(); unaFoto = Promise.resolve(); N = null; ALM_TEST = null; X().NUBE.alApuntar = null; ESTADO = { fase: 'apagada' }; COLA.clear(); FALLOS.clear(); HU.clear(); SUBIDOS.clear(); REG = null; pintar(); },
+    _con: (servidor, almacenamiento) => { N = null; ALM_TEST = almacenamiento || null; const c = { rpc: servidor.rpc }; N = G.NubeNucleo.crear({ servidor: c, almacen: X().nubeAlmacen, reloj: { ahora: () => Date.now(), esperar: ms => new Promise(r => setTimeout(r, ms)) }, dispositivo: DISP0(), app: M.version, archivo: archivoHook, movil: MOVIL_G, mirando: () => !!X().mira, cambios: MOVIL_G ? null : G.NubeCambios, efectos: (MOVIL_G ? efectosMovil : x => x)({ ...efBuzon, pausar, ...(MOVIL_G ? {} : { editor: edAqui }), recargar: () => alVolver(() => { try { if (X().vvGuardarVista) X().vvGuardarVista(); } catch (e) { /* */ } N._recargas = (N._recargas || 0) + 1; }), estado: e => { ESTADO = e; pintar(); }, sesionCerrada: () => { if (M.entrada && M.entrada.sesionCerrada) M.entrada.sesionCerrada(); } }) }); X().NUBE.alApuntar = () => N.cambio(); N_RPC = c; PARTES_O = null; FASE_O = ''; OR = nuevaCola(); return N; },
+    _soltar: () => { clearInterval(pulso); clearInterval(mirarT); clearInterval(mirarMacT); mirarMacT = 0; FOTOS_ARCH.clear(); unaFoto = Promise.resolve(); N = null; OR = null; N_RPC = null; PARTES_O = null; MUDANZA = false; ALM_TEST = null; X().NUBE.alApuntar = null; ESTADO = { fase: 'apagada' }; COLA.clear(); FALLOS.clear(); HU.clear(); SUBIDOS.clear(); REG = null; pintar(); },
     _off: () => { OFF.splice(0).forEach(f => f()); clearInterval(pulso); clearInterval(mirarMacT); mirarMacT = 0; }
   };
   if (X().NUBE.activa) { sb().alCambiar(u => { const n = sb().nivel && sb().nivel(); if (u && N && (ESTADO.fase === 'sin_sesion' || (ESTADO.fase === 'sin_codigo' && n && n.aal === 'aal2'))) N.reintentar(); }); if (!MOVIL_G) trasArmazon(() => pintar()); }

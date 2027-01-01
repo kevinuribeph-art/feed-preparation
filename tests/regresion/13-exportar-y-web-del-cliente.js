@@ -706,7 +706,7 @@
     const POR = new W.WeakMap(), kj = k => { try { return JSON.stringify(k); } catch (e) { return String(k); } };
     const de = t => { let x = POR.get(t); if (!x) { x = { esc: [], notas: new Set() }; POR.set(t, x);
       t.addEventListener('complete', () => { if (t.mode === 'versionchange' || M._test.djSin(t)) return;
-        for (const w of x.esc) if (!x.notas.has(w.a + '|' + w.k) && !x.notas.has(w.a + '|*')) djFugas.push(`${w.m} en ${w.a} sin su nota: ${w.pila}`); }); }
+        for (const w of x.esc) if (!(w.a === 'nube' && w.k.startsWith('["o",')) && !x.notas.has(w.a + '|' + w.k) && !x.notas.has(w.a + '|*')) djFugas.push(`${w.m} en ${w.a} sin su nota: ${w.pila}`); }); }
       return x; };
     const vigila = (proto, metodos, almDe, claveDe) => metodos.forEach(m => { const f = proto[m]; if (!f) return;
       proto[m] = function (...a) {
@@ -814,8 +814,8 @@
       });
     }
     igual(malas, [], 'accesos a IndexedDB fuera de tx() (o la vía sin diario fuera de mesa.js)');
-    igual(accesos, 6, 'los accesos crudos de mesa.js, todos en sus líneas «idb-crudo» (la apertura, la actualización de versión y txCon)');
-    igual(sin, 42, 'las líneas de mesa.js que nombran la vía sin diario (sus comentarios, su definición y M._in.diario: 8; el lote 3, a sabiendas: el almacén de la nube, lo que baja del servidor y los borrados de archivos solo de aquí, D-253 y D-256; el lote 4: el registro de los archivos, lo que hay arriba en cada sitio y las fotos que bajan, D-259; el lote 4 de «Varios aparatos»: las bases y las cuentas de la sombra, seis, D-1022)');
+    igual(accesos, 7, 'los accesos crudos de mesa.js, todos en sus líneas «idb-crudo» (la apertura, la actualización de versión y txCon; el séptimo, la entrada de un original en la cola de la nube, D-1063)');
+    igual(sin, 46, 'las líneas de mesa.js que nombran la vía sin diario (sus comentarios, su definición y M._in.diario: 8; el lote 3, a sabiendas: el almacén de la nube, lo que baja del servidor y los borrados de archivos solo de aquí, D-253 y D-256; el lote 4: el registro de los archivos, lo que hay arriba en cada sitio y las fotos que bajan, D-259; el lote 4 de «Varios aparatos»: las bases y las cuentas de la sombra, seis, D-1022); el lote 8: la cola de los originales, 4, D-1063');
     // dentro de una transacción con diario, una escritura por el almacén crudo (req.source): la guarda la ve
     const antes0 = djFugas.length;
     await M._in.xfer.tx('ubicaciones', 'readwrite', st => { const g = st.count(); g.onsuccess = () => { g.source.put({ id: 'ub-fuga2' }, 'ub-fuga2'); }; });

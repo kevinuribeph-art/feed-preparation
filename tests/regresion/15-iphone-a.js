@@ -516,7 +516,7 @@
     const tx = async u => (await W.fetch(u + '?mv17=' + Date.now(), { cache: 'no-store' })).text();
     const mv = await tx('movil.html'), ix = await tx('index.html');
     const scripts = [...mv.matchAll(/<script[^>]*\ssrc="([^"?]+)/g)].map(m => m[1]);
-    igual(scripts, ['tema.js', 'vigia.js', 'mesa.js', 'portal/supa.js', 'entrada.js', 'nube.js', 'personal.js', 'web.js', 'escritura.js', 'sesiones.js', 'campanas.js', 'video.js', 'rueda.js', 'movil.js'], 'los scripts de movil.html');   // tema.js: el modo elegido antes de pintar (D-271, punto 11); sesiones.js: la sesión entera (D-275); campanas.js: la campaña (D-394); rueda.js: el cliente en rueda (D-800)
+    igual(scripts, ['tema.js', 'vigia.js', 'mesa.js', 'portal/supa.js', 'entrada.js', 'nube.js', 'personal.js', 'web.js', 'escritura.js', 'sesiones.js', 'campanas.js', 'partes.js', 'video.js', 'rueda.js', 'movil.js'], 'los scripts de movil.html');   // tema.js: el modo elegido antes de pintar (D-271, punto 11); sesiones.js: la sesión entera (D-275); campanas.js: la campaña (D-394); rueda.js: el cliente en rueda (D-800)
     ok(!/<script(?![^>]*\ssrc=)[^>]*>/.test(mv.replace(/<!--[\s\S]*?-->/g, '')) && !/\son[a-z]+\s*=/.test(mv.replace(/<!--[\s\S]*?-->/g, '')), 'movil.html con un script en línea o un manejador');
     ok(!/\basync\b/.test(scripts.join(' ')) && !/<script async/.test(mv), 'un script async en movil.html');
     const csp = t => (t.match(/Content-Security-Policy" content="([^"]*)"/) || [])[1];

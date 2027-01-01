@@ -34,7 +34,7 @@ Aquí, el mapa y las reglas.
   |---|---|
   | `mesa.js` | el núcleo, `window.MESA`: datos, reglas, almacenes de IndexedDB (unos 1,3 MB: con grep, nunca entero) |
   | `solomira.js` | la ventana que solo mira y su guarda, varias ventanas y otros aparatos (D-541 a D-567) |
-  | `entrada.js` · `nube.js` · `nube-fotos.js` · `cambios.js` | la entrada (D-262) · la nube (D-253 a D-257) · el worker de sus fotos (D-259) · el motor de cambios, que la nube usa en sombra (D-1002, D-1024) |
+  | `entrada.js` · `nube.js` · `nube-fotos.js` · `cambios.js` · `partes.js` | la entrada (D-262) · la nube (D-253 a D-257) y la cola de los originales (D-1063) · el worker de sus fotos (D-259) · el motor de cambios, que la nube usa en sombra (D-1002, D-1024) · subir por partes, para los vídeos y los originales (D-1062) |
   | `tema.js` · `arranque.js` · `vigia.js` | el tema oscuro antes de pintar · abrir la Mesa · los módulos que no cargan y la CSP |
   | `kits/motor.js` · `diseno.js` · `libre.js` | el motor de diseño · el diseñador · el editor de diapositivas |
   | `calendario.js` | los calendarios, la ventana del día (D-390), lo de varios días (D-632 a D-635), «Por qué» y «Pagos» (D-627 a D-631) |
@@ -62,7 +62,9 @@ Aquí, el mapa y las reglas.
   por la v2 con la v1 de reserva, D-717 a D-719) y `tools/correo.mjs`. Las copias: `tools/huellas.mjs`, `tools/copia-fuera.mjs`
   (la base, con `copia-base.mjs`; su máquina de Fly, `copia-maquina.mjs` y `fly-copia/`, D-1012 a D-1018) y `docs/volver-a-trabajar.md` (D-484, D-705).
 - **Los originales (D-1032 a D-1036, esquema 14):** el almacén `originales` y, en `mesa`, de quién es cada archivo y qué hay en la copia. `mesa.espejo` lo escribe solo la orden de la
-  copia: ninguna función que se pueda llamar por la API lo toca (AO19). La Mesa aún no sube ahí; el contrato, en `contrato.md`.
+  copia: ninguna función que se pueda llamar por la API lo toca (AO19). El contrato, en `contrato.md`.
+- **Subir el original (D-1062 a D-1067):** cada foto que entra deja su entrada `['o', …]` en `nube`, en la misma transacción (`idbEntra`, nunca `idbPut`, si escribes una foto que entra), y su original sube por
+  partes y por detrás. Nada lo espera, y solo cuenta con el «ok» de `mesa_archivos_apuntar`. Las fotos de antes no se tocan: `mudarOriginales`, apagada.
 - **La puerta (D-1042, D-1043, esquema 15):** toda función `mesa_*` que se llama con una sesión empieza por `mesa.puerta`, lo primero, y ninguna mira por su cuenta quién es Kevin (PU1, PU2), salvo
   `mesa_yo` (`esquema.sql`); las de las tareas, con su llave, no pasan por ella. Cada registro dice en `usuario` qué cuenta lo escribió.
 - **El timbre (D-1052 a D-1054, esquema 16):** cuando una escritura avanza el orden, `mesa.timbre` manda `{orden}` al canal privado `mesa` del tiempo real; si falla, la escritura sigue. Solo lo oye Kevin
@@ -100,7 +102,7 @@ Aquí, el mapa y las reglas.
   quita ni se amplía (MC8). El iPhone lee la copia de Apple, que tarda en ponerse al día: se publica antes de instalar la app que lo necesite.
 - En cada publicación sube la versión: `M.version` en `mesa.js` y el `?v=` de `mesa.js` en
   `index.html` y en `movil.html`, los tres iguales. Si cambias `nube-fotos.js` (el worker de las fotos), sube `FOTOS_V` en `nube.js` y el `?v=` de
-  `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `cambios.js`, `nube.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `portada.js`, `buscador.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `video.js`, `finanzas.js`, `portal/supa.js` o `kits/motor.js`, sube también
+  `nube.js`. Si cambias `tema.js`, `arranque.js`, `vigia.js`, `solomira.js`, `entrada.js`, `cambios.js`, `nube.js`, `partes.js`, `diseno.js`, `libre.js`, `calendario.js`, `revisar.js`, `historias.js`, `carpetas.js`, `descargar.js`, `controles.js`, `personal.js`, `portada.js`, `buscador.js`, `escritura.js`, `sesiones.js`, `cobros.js`, `estilo.js`, `entregas.js`, `informe.js`, `web.js`, `copia.js`, `campanas.js`, `avisos.js`, `video.js`, `finanzas.js`, `portal/supa.js` o `kits/motor.js`, sube también
   su `?v=` en `index.html` (y en `movil.html` si la carga; `movil.js`, solo allí). Sin esto el navegador sigue sirviendo la versión en caché.
 - **La caché larga (D-721):** `mesa/_headers` guarda un año en el navegador cada `.js` (`/*.js`, `immutable`: todos se piden con `?v=`); las dos
   páginas, el manifiesto, `kits/*.json`, `kits/fonts/` y `portal/marca/` siguen sin ella. Un archivo cambiado sin subir su `?v=` (el worker,
@@ -153,7 +155,7 @@ Aquí, el mapa y las reglas.
   Desde D-718 prueba también las demás órdenes, por la v2 y por la reserva (JM9 a JM13).
 - El núcleo de la nube (`nube.js`: turno, versiones, páginas, cola, reescanear y reconciliar; las fotos, `subirTodo`, `comprobar`
   y «traer»), sin red, con un servidor, un almacén y un reloj simulados: `node tests/nube-simulada.mjs`, también con la sombra
-  encendida en todos (`SOMBRA=1`, D-1024). Antes de cada PR que toque `nube.js` o `cambios.js`, enteras en verde.
+  encendida en todos (`SOMBRA=1`, D-1024). Con `SOLO='JT34|JT35'`, solo esos grupos. Antes de cada PR que toque `nube.js`, `cambios.js` o `partes.js`, enteras en verde.
 - El motor de cambios (`cambios.js`, D-1002 a D-1007), sin red, con registros de los 17 almacenes: `node tests/cambios.mjs` (unos 12 s; `VUELTAS=4`, cuatro
   veces más azar). Antes de cada PR que toque `cambios.js` o la forma en que la Mesa guarda algo, entera en verde; un campo que la Mesa cambie sola, con su regla en `REGLAS`; los que solo tienen sentido juntos, en `GRUPOS`.
 - El aviso de los códigos de entrada de `portal/supa.js` y sus archivos (subir solo con el 409, bajar), también sin red: `node tests/portal-supa.mjs`.

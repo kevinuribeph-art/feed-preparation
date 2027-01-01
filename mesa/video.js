@@ -7,11 +7,10 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M._in || !M._in.video) return;
-  const VERSION = '1.3';   // 1.3: the ▶ of a reel, 44 px with a 32 px triangle with rounded corners, centred by its weight, the same in the Mac, «Vista cliente» and the iPhone (D-652). 1.2: «Cancelar» mientras prepara (D-616); pesos con pesoTxt (D-617); «Esperando a la red» a los 20 s sin avanzar, con «Reintentar» si es un trozo; la pantalla del iPhone encendida mientras sube; subido(): cuándo se subió, por el nombre de su archivo (D-619). 1.1: subir desde el iPhone (D-605): la misma subida, la referencia por su operación; seguir al volver de segundo plano
+  const VERSION = '1.4';   // 1.4: the upload by parts is partes.js's now, shared with the originals of the photos (D-1062). 1.3: the ▶ of a reel, 44 px with a 32 px triangle with rounded corners, centred by its weight, the same in the Mac, «Vista cliente» and the iPhone (D-652). 1.2: «Cancelar» mientras prepara (D-616); pesos con pesoTxt (D-617); «Esperando a la red» a los 20 s sin avanzar, con «Reintentar» si es un trozo; la pantalla del iPhone encendida mientras sube; subido(): cuándo se subió, por el nombre de su archivo (D-619). 1.1: subir desde el iPhone (D-605): la misma subida, la referencia por su operación; seguir al volver de segundo plano
   const X = M._in, V = X.video;
   const T = {};                                  // las pruebas: red (fetch), proyecto, espera, trozo
   const TROZO = 6 * 1024 * 1024, MB = 1048576, MOOV_TOPE = 64 * MB;
-  const ESPERA_RED = 180000;                     // un trozo de 6 MB con una subida lenta
   const PARADA = 20000;                          // sin avanzar tanto, la fila dice «Esperando a la red» (D-619; solo lo que se ve)
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const cssq = v => (window.CSS && window.CSS.escape) ? window.CSS.escape(String(v)) : String(v).replace(/["\\]/g, '\\$&');
@@ -185,75 +184,25 @@
   window.addEventListener('online', () => SUBIDAS.forEach(despertar));
 
   // ---------- TUS ----------
-  const b64 = t => btoa(unescape(encodeURIComponent(t)));
-  class Corte extends Error { constructor(m, o) { super(m); Object.assign(this, o || {}); } }
-  async function cabeceras(extra) {
-    const S = sb(), p = proy(); if (!S || !p) throw new Corte('sin conexión con el servidor', { fatal: true });
-    let tk;
-    try { tk = await S.token(); }
-    catch (e) {   // renovar la sesión: sin red (o el servidor caído), se espera como cualquier corte; sin sesión, lo dice
-      const ses = e && (e.codigo === 'sesion' || e.status === 400 || e.status === 401);
-      throw new Corte(ses ? 'la sesión no vale: entra otra vez en la Mesa y vuelve a subirlo' : 'sin conexión', ses ? { fatal: true, sesion: true } : { red: true });
-    }
-    return { apikey: p.publica, Authorization: 'Bearer ' + tk, 'Tus-Resumable': '1.0.0', ...extra };
-  }
-  async function pedir(u, url, op) {
-    const ctl = new AbortController(); u.req = ctl;
-    const t = setTimeout(() => ctl.abort(), ESPERA_RED);
-    u.desde = Date.now(); u.metodo = op && op.method;   // antes del temporizador: al saltar, ya cuenta como parada
-    let paro = false; const tp = setTimeout(() => { if (u.req === ctl) { paro = true; pintarFila(u.slot); } }, (T.parada != null ? T.parada : PARADA) + 5);   // «Esperando a la red» (D-619)
-    try { return await red(url, { ...op, signal: ctl.signal }); }
-    catch (e) { if (ctl.signal.reason === 'vuelta') throw new Corte('de vuelta', { vuelta: true }); throw new Corte(e && e.name === 'AbortError' ? 'el servidor no contesta' : 'sin conexión', { red: true }); }
-    finally { clearTimeout(t); clearTimeout(tp); if (u.req === ctl) u.req = null; if (paro) Promise.resolve().then(() => pintarFila(u.slot)); }
-  }
-  const textoDe = async r => { try { const t = await r.text(); try { const j = JSON.parse(t); return j.message || j.error || t; } catch (e) { return t; } } catch (e) { return ''; } };
-  async function corteDe(r, que) {
-    const m = (await textoDe(r)).slice(0, 160);
-    if (r.status === 401 || r.status === 403) return new Corte('la sesión no vale: entra otra vez en la Mesa y vuelve a subirlo', { fatal: true, sesion: true });
-    if (r.status === 404 || r.status === 410) return que === 'crear' ? new Corte('el servidor no tiene dónde guardar los vídeos', { fatal: true }) : new Corte('la subida caducó', { caducada: true });
-    if (r.status === 409) return new Corte(que === 'crear' ? 'ese nombre ya existe en el almacén' : 'el servidor iba por otro sitio', que === 'crear' ? { fatal: true, existe: true } : { dudoso: true });
-    if (r.status === 413) return new Corte('pesa más de lo que deja el servidor', { fatal: true });
-    if (r.status === 400 || r.status === 415) return new Corte(m || 'el servidor no lo acepta', { fatal: true });
-    return new Corte(m || 'error ' + r.status, { red: r.status >= 500 || r.status === 429 || !r.status });
-  }
-  async function tusCrear(u) {
-    const p = proy();
-    const meta = [['bucketName', 'videos'], ['objectName', u.ruta], ['contentType', u.tipo], ['cacheControl', '3600']].map(([k, v]) => k + ' ' + b64(v)).join(',');
-    const r = await pedir(u, p.url + '/storage/v1/upload/resumable', { method: 'POST', headers: await cabeceras({ 'Upload-Length': String(u.peso), 'Upload-Metadata': meta, 'x-upsert': 'false' }) });
-    if (r.status !== 201 && r.status !== 200) throw await corteDe(r, 'crear');
-    const loc = r.headers.get('Location'); let abs = null;
-    if (loc) try { abs = new URL(loc, p.url + '/storage/v1/upload/resumable/'); } catch (e) { abs = null; }
-    if (!abs || abs.origin !== new URL(p.url).origin) throw new Corte('el servidor no dijo dónde seguir', { fatal: true });   // el token nunca va a otro sitio
-    return abs.href;
-  }
-  async function tusDonde(u) {
-    const r = await pedir(u, u.donde, { method: 'HEAD', headers: await cabeceras() });
-    if (!r.ok) throw await corteDe(r, 'mirar');
-    const o = Number(r.headers.get('Upload-Offset'));
-    if (!isFinite(o) || o < 0) throw new Corte('el servidor no dijo por dónde iba', { red: true });
-    return o;
-  }
-  async function tusMandar(u, buf) {
-    const r = await pedir(u, u.donde, { method: 'PATCH', headers: await cabeceras({ 'Upload-Offset': String(u.enviado), 'Content-Type': 'application/offset+octet-stream' }), body: buf });
-    if (r.status !== 204 && r.status !== 200) throw await corteDe(r, 'mandar');
-    const o = Number(r.headers.get('Upload-Offset'));
-    return isFinite(o) && o > u.enviado ? o : u.enviado + buf.byteLength;
-  }
-  function tusQuitar(u) {
-    if (!u.donde) return;
-    cabeceras().then(h => red(u.donde, { method: 'DELETE', headers: h })).catch(() => null);   // lo que quede, para el borrado de huérfanos
-  }
+  // subir por partes es de partes.js (D-1062), que usan también los originales de las fotos; la vuelta, sus reintentos y lo que se dice, de aquí
+  let PARTES = null;
+  const partes = () => PARTES || (window.MesaPartes ? (PARTES = window.MesaPartes.crear({ almacen: 'videos', que: 'los vídeos', red, proyecto: () => (sb() ? proy() : null), token: () => sb().token(), trozo: () => T.trozo || 0,
+    alPedir: (u, ctl) => {   // «Esperando a la red» (D-619)
+      let paro = false; const tp = setTimeout(() => { if (u.req === ctl) { paro = true; pintarFila(u.slot); } }, (T.parada != null ? T.parada : PARADA) + 5);
+      return () => { clearTimeout(tp); if (paro) Promise.resolve().then(() => pintarFila(u.slot)); };
+    } })) : null);
 
   async function bucle(u) {
     let intentos = 0, sesion = 0, rehechas = 0;
+    const P = partes(); if (!P) { fallo(u, 'no se cargó la parte que sube: recarga la Mesa'); return; }
     while (u.estado === 'sube' || u.estado === 'espera') {
       try {
-        if (!u.donde) { u.enviado = 0; u.donde = await tusCrear(u); u.empezada = true; }
-        else if (u.dudoso) { u.enviado = await tusDonde(u); u.dudoso = false; }
+        if (!u.donde) { u.enviado = 0; u.donde = await P.crear(u); u.empezada = true; }
+        else if (u.dudoso) { u.enviado = await P.mirar(u); u.dudoso = false; }
         if (u.enviado >= u.peso) break;
-        const buf = await u.blob.slice(u.enviado, Math.min(u.enviado + (T.trozo || TROZO), u.peso)).arrayBuffer();
+        const buf = await P.trozo(u);
         if (u.estado !== 'sube' && u.estado !== 'espera') return;
-        u.enviado = await tusMandar(u, buf);
+        u.enviado = await P.mandar(u, buf);
         intentos = 0; sesion = 0;
         if (u.estado === 'espera') u.estado = 'sube';
         pintarFila(u.slot);
@@ -263,7 +212,7 @@
         if (e && e.existe && u.empezada) { u.enviado = u.peso; break; }   // rehecha tras una que ya acabó (su última respuesta no llegó): el archivo está entero
         if (e && e.vuelta) { u.dudoso = !!u.donde; continue; }   // de vuelta de segundo plano (el iPhone, D-605): por dónde iba y sigue, sin esperar
         if (e && e.sesion && ++sesion < 2) { u.dudoso = !!u.donde; continue; }
-        if (!(e instanceof Corte) || e.fatal) { fallo(u, mal(e)); return; }
+        if (!(e instanceof window.MesaPartes.Corte) || e.fatal) { fallo(u, mal(e)); return; }
         if (e.caducada) {   // el servidor la olvidó: otra vez desde el principio, con una espera y no más de dos veces
           if (++rehechas > 2) { fallo(u, mal(e)); return; }
           u.donde = null; u.dudoso = false; await esperar(u, 2000); continue;
@@ -364,7 +313,7 @@
     const iba = u.estado; u.estado = 'cancelada';
     if (u.req) { try { u.req.abort(); } catch (e) { /* */ } }
     despertar(u);
-    if (iba === 'sube' || iba === 'espera' || iba === 'fallo') tusQuitar(u);
+    if (iba === 'sube' || iba === 'espera' || iba === 'fallo') { const P = partes(); if (P) P.quitar(u); }
     if (iba === 'pendiente' && u.ruta) pendQuitar([u.ruta]);
     SUBIDAS.delete(id); ssQuitar(id); pintarFila(id);
     repasarLuego(15000);

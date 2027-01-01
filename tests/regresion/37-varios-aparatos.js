@@ -117,4 +117,171 @@
   });
   // ---- /varios-aparatos · lote 4 ----
 
+  // ---- varios-aparatos · lote 8 ---- los originales (D-1062 a D-1068), con la base de datos de verdad. Lo suyo, a fondo y sin red, en tests/nube-simulada.mjs
+  // la nube de mentira: el servidor de vaSrv, más `mesa_archivos_apuntar`, el almacén de las copias y el que recibe por partes. `puerta`: un trozo espera
+  const voNube = () => {
+    const sv = vaSrv(), rpc0 = sv.rpc, S = { mesa: new Map(), orig: new Map(), filas: new Map(), sub: new Map(), http: [], puerta: null, red: true, n: 0 }, de = 'https://prueba.supabase.co';
+    sv.rpc = async (fn, a) => { if (fn !== 'mesa_archivos_apuntar') return rpc0(fn, a); if (!S.red) throw Object.assign(new Error('sin conexión'), { status: 0 });
+      const l = a.archivos.map(x => { const t = (x.almacen === 'mesa' ? S.mesa : S.orig).get(x.ruta); if (t == null) return { sha256: x.sha256, ok: false, codigo: 'no_esta' }; if (t !== x.tam) return { sha256: x.sha256, ok: false, codigo: 'peso' }; S.filas.set(x.sha256, JSON.parse(json(x))); return { sha256: x.sha256, ok: true }; }); return { ok: true, archivos: l }; };
+    const red = async (url, op) => {
+      S.http.push(op.method); if (!S.red) throw new TypeError('Failed to fetch'); const h = op.headers, R = (st, hs) => new W.Response(null, { status: st, headers: hs || {} });
+      if (op.method === 'POST') { const m = Object.fromEntries(h['Upload-Metadata'].split(',').map(x => x.split(' ')).map(([k, v]) => [k, atob(v)])); if (m.bucketName !== 'originales') throw new Error('otro almacén: ' + m.bucketName); if (S.orig.has(m.objectName)) return R(409); const u = de + '/storage/v1/upload/resumable/o' + (++S.n); S.sub.set(u, { ruta: m.objectName, largo: +h['Upload-Length'], offset: 0 }); return R(201, { Location: u }); }
+      const s = S.sub.get(url); if (!s) return R(404); if (op.method === 'HEAD') return R(200, { 'Upload-Offset': String(s.offset) });
+      if (S.puerta) { const c = new Promise((q, no) => op.signal.addEventListener('abort', () => no(new DOMException('a', 'AbortError')))); await Promise.race([S.puerta, c]); }
+      if (+h['Upload-Offset'] !== s.offset) return R(409); s.offset += op.body.byteLength; if (s.offset >= s.largo) S.orig.set(s.ruta, s.offset); return R(204, { 'Upload-Offset': String(s.offset) });
+    };
+    return { sv, S, al: { subir: async (b, ruta, c) => { S.mesa.set(ruta, c.size); }, archivo: async () => new Blob([]), listar: async () => [], proyecto: { url: de, publica: 'sb_publishable_de_prueba' }, trozo: 20000, red } };
+  };
+  const voCola = async () => (await M._in.nubeAlmacen.originales()).map(e => [e.k, e.g || 0]).sort();
+  const voMesa = async (nv, fn) => {
+    await vaLimpiar(); M._in.NUBE.activa = true;
+    try { await hasta(() => W.MesaPartes, 8000, 'partes.js'); const n = M.nube._con(nv.sv, nv.al), r = await n.abrir(); igual(r.modo, 'turno', 'abrir con el turno'); M._in.NUBE.alDia = true; await fn(n); }
+    finally { if (nv.S.suelta) nv.S.suelta(); nv.S.puerta = null; if (M.nube._originales && M.nube._originales()) { M.nube._originales().cortar(); await M.nube._originales().quieta(); } await vaLimpiar(); }
+  };
+  const voTic = async (v = 1) => { for (let i = 0; i < v; i++) { M.nube._ticOriginales(); await M.nube._originales().quieta(); await espera(5); } };
+  const voSube = n => hasta(async () => { await n.subir({ todo: true }); return !(await M._in.diario.contar()) && !M.nube.fotos().enCola; }, 15000, 'que suba lo de siempre');
+  const voGrande = (nom, c) => foto(nom, 2800, 1900, c), voChip = () => { const b = q('.appbar .nubest'); return b && !b.hidden ? b.textContent : ''; };
+  const voFase = (fase, o = {}) => M.nube._estado({ fase, cola: 0, sinSubir: 0, ...o });
+
+  prueba('JT353', 'Cada forma de entrar una foto deja la entrada de su original (D-1063): a la bandeja y a una publicación, a una carpeta y en el sitio de otra, de perfil, el original sobre su copia, de un archivo y de una copia; una copia de otra, un diseño, un logo, una reducida, una sesión y la nube apagada, no', async () => {
+    await tablero([pub(1), pub(2)]); const nv = voNube(), L = [], mas = async (que, ids) => { const c = new Map(await voCola()); igual(ids.map(([id, g]) => [id, c.get(id)]), ids, que); L.push(...ids.map(x => x[0])); igual([...c.keys()].sort(), [...new Set(L)].sort(), que + ': la cola, entera'); };
+    await voMesa(nv, async () => {
+      const [a, b] = await M.addFiles([await voGrande('vo-a.jpg'), await foto('vo-b.jpg')]); await mas('a la bandeja: la grande va entera y la pequeña solo se apunta', [[a, 1], [b, 0]]);
+      const [c] = await M.addFiles([await foto('vo-c.jpg')], 'r2'); await mas('a una publicación', [[c, 0]]);
+      const sb0 = () => ({ client: CLIENTE, idx: new Map(), paso: Promise.resolve() }), e = (await M._in.entrarFoto(sb0(), null, await voGrande('vo-e.jpg'), 'image/jpeg')).id; await mas('subida a las carpetas', [[e, 1]]);
+      const f = (await M._in.entrarFoto(sb0(), null, await foto('vo-f.jpg'), 'image/jpeg', { sustituye: b })).id; await mas('en el sitio de otra', [[f, 0]]);
+      // lo que no entra: se escribe igual y no deja nada
+      const B = await foto('vo-x.jpg'), base = { name: 'x.jpg', size: B.size, type: 'image/jpeg', w: 3000, h: 2000, blob: B, thumb: B, de: CLIENTE }, nada = [['vo-dis', { design: true }], ['vo-logo', { logo: true }], ['vo-red', { reduced: true }], ['vo-cop', { copia: { w: 1, h: 1, ref: {} } }], ['past:vo', {}], ['vo-ref', { blob: { __blob: 'pendiente', sha256: 'a'.repeat(64), tam: 3, tipo: 'image/jpeg' } }]];
+      for (const [k, o] of nada) { ok(M._in.NUBE.original('files', k, { ...base, ...o }) === null, k + ' se da por original'); } ok(M._in.NUBE.original('tfotos', 'vo-t', base) === null, 'una de sesión se da por original');
+      await M._in.idbPut('files', 'vo-escrita', base); await mas('escribir otra vez una que ya estaba', []); await M._in.idbDel('files', 'vo-escrita');
+      const grande24 = new W.File([new Uint8Array(24000001)], 'g.jpg', { type: 'image/jpeg' }); igual(M._in.NUBE.original('files', 'z', { ...base, w: 900, h: 900, blob: grande24 }).g, 1, 'una de más de 24 MB y pocos píxeles también va entera');
+      // el original otra vez, sobre su copia de trabajo
+      const fo = await voGrande('vo-a.jpg'), ra = await M._in.idbGet('files', a), sha = await M._in.NUBE.huellaDe(fo); await M._in.diario.sinDiario('nube', 'readwrite', s => s.delete(['o', 'files', a])); L.splice(L.indexOf(a), 1);
+      // su miniatura, nueva: WebKit falla a ratos («Error preparing Blob/File data») al guardar otra vez la que se acaba de leer y reescribir
+      await M._in.diario.sinDiario('files', 'readwrite', s => s.put({ ...ra, thumb: new Blob([B], { type: 'image/jpeg' }), blob: new Blob([B], { type: 'image/jpeg' }), copia: { w: 2560, h: 1737, ref: { __blob: 'nube', sha256: sha, tam: fo.size, tipo: 'image/jpeg' } } }, a)); M.files[a].copia = true; delete M.blobs[a];
+      await M.addFiles([fo]); ok(!(await M._in.idbGet('files', a)).copia, 'no volvió a ser el original'); await mas('el original sobre su copia', [[a, 1]]);
+    });
+    // la foto de perfil, por su ventana
+    await voMesa(voNube(), async () => { await M._in.nubeAlmacen.olvidar(); M._in.NUBE.original('files', 'k', {}); const id = 'perfil-vo-' + Date.now().toString(36), B = await voGrande('vo-p.jpg'); await M._in.idbEntra('files', id, { name: 'Perfil', size: B.size, type: 'image/jpeg', w: 2800, h: 1900, blob: B, thumb: B }); igual(await voCola(), [[id, 1]], 'de perfil'); await M._in.idbDel('files', id); });
+    // de un archivo (la grande viaja reducida a 1080: no es su original) y de una copia (las dos, enteras)
+    await tablero([pub(1), pub(2)]); await poner('r1', [await foto('vo-i.jpg', 800, 1000)]); await poner('r2', [await voGrande('vo-j.jpg')]); await M.flush(); const txt = await (await M.exportAll({ returnBlob: true })).text(), id = slot('r1').photos[0], id2 = slot('r2').photos[0], ar = await cpExportar();
+    for (const x of [id, id2]) { await M._in.idbDel('files', x); delete M.files[x]; }
+    await voMesa(voNube(), async () => { const r = await M.importData(new W.File([txt], 'vo.json', { type: 'application/json' }), { confirm: false }); ok(r && r.photos === 2 && M.files[id2].reduced, 'importar: ' + json(r).slice(0, 200)); igual(await voCola(), [[id, 0]], 'de un archivo'); });
+    await voMesa(voNube(), async () => { const r = await M.importData(cpArchivos(ar), { confirm: false }); ok(r && r.ok, 'importar la copia: ' + json(r).slice(0, 200)); igual(await voCola(), [[id2, 1]], 'de una copia: la que mejora la reducida; la que ya estaba, no'); });
+    await M._test.vaciarTodo(); await voMesa(voNube(), async () => { const r = await M.importData(cpArchivos(ar), { confirm: false }); ok(r && r.ok, 'importar la copia en vacío: ' + json(r).slice(0, 200)); igual(await voCola(), [[id, 0], [id2, 1]].sort(), 'de una copia, en una Mesa vacía'); });
+    // con la nube apagada, nada
+    await vaLimpiar(); await tablero([pub(1)]); await M.addFiles([await voGrande('vo-q.jpg')]); igual(await voCola(), [], 'con la nube apagada');
+    // en el código: cada escritura de una foto es una entrada o está en esta lista. Una nueva tiene que decidirlo
+    const puestos = {}; for (const m of ['mesa.js', 'diseno.js', 'libre.js', 'carpetas.js', 'copia.js', 'movil.js', 'historias.js', 'personal.js', 'sesiones.js', 'web.js']) { const t = await (await W.fetch(m + '?vo=' + Date.now())).text(); puestos[m] = [(t.match(/(idbPut|\[entra \? 'idbEntra' : 'idbPut'\])\('files'/g) || []).length, (t.match(/idbEntra\('files'|txEntra\((\['files'|x\.n)/g) || []).length]; }
+    igual(puestos, { 'mesa.js': [3, 6], 'diseno.js': [2, 0], 'libre.js': [2, 0], 'carpetas.js': [0, 0], 'copia.js': [0, 0], 'movil.js': [0, 0], 'historias.js': [0, 0], 'personal.js': [0, 0], 'sesiones.js': [0, 0], 'web.js': [0, 0] }, 'las escrituras de fotos [que no entran, que entran]: una nueva, con idbEntra si es una foto que entra (D-1063)');
+  });
+  prueba('JT354', 'La foto y su entrada, juntas (D-1063): si la foto no se guarda, tampoco su entrada; si la cola falla, la foto se guarda igual y sin un error', async () => {
+    await tablero([pub(1)]); const P = W.IDBObjectStore.prototype, put = P.put; let roto = 0;
+    await voMesa(voNube(), async () => {
+      const B = await voGrande('vo-g.jpg'), rec = { name: 'g.jpg', size: B.size, type: 'image/jpeg', w: 2800, h: 1900, blob: B, thumb: B, de: CLIENTE };
+      // la foto falla después de dejar su entrada
+      await M._in.xfer.tx('ubicaciones', 'readonly', s => s.count()); let e = null;
+      try { await M._in.txEntra('files', (st, entra) => { const r = st.put(rec, 'vo-g1'); entra('files', 'vo-g1', rec); r.onsuccess = () => { r.transaction.abort(); }; return null; }); } catch (x) { e = x; }
+      ok(e, 'no falló'); igual([await voCola(), await M._in.idbGet('files', 'vo-g1')], [[], undefined], 'quedó su entrada sin la foto');
+      for (const como of ['lanza', 'falla']) {
+        P.put = function (v, k) { if (this.name === 'nube' && Array.isArray(k) && k[0] === 'o') { roto++; if (como === 'lanza') throw new W.DOMException('rota JT354', 'DataError'); return put.call(this, v, ['o', 'x', 'JT354']), this.add(v, ['o', 'x', 'JT354']); } return arguments.length > 1 ? put.call(this, v, k) : put.call(this, v); };
+        try { const [id] = await M.addFiles([await voGrande(`vo-${como}.jpg`)]); ok(id && (await M._in.idbGet('files', id)).blob.size > 0 && M.files[id], como + ': la foto no se guardó'); ok((await M._in.diario.leer()).some(x => x.a === 'files' && x.k === id), como + ': la foto sin su nota'); igual((await voCola()).filter(x => x[0] !== 'JT354'), [], como + ': la cola'); } finally { P.put = put; await M._in.diario.sinDiario('nube', 'readwrite', s => s.delete(['o', 'x', 'JT354'])); }
+      }
+    });
+    igual(roto, 2, 'la cola no se rompió');
+  });
+  prueba('JT355', 'Una foto grande sube como siempre sin esperar a su original, y su original detrás, entero y por partes (D-1064, D-1065): la referencia es la de siempre, el Mac conserva el suyo y el servidor sabe de quién es', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await voMesa(nv, async n => {
+      const fo = await voGrande('vo-h.jpg'), sha = await M._in.NUBE.huellaDe(fo), [id] = await M.addFiles([fo]); S.puerta = new Promise(r => { S.suelta = r; });
+      await voSube(n); M.nube._ticOriginales(); await hasta(() => S.http.includes('PATCH'), 6000, 'que empiece el original');
+      const ref = nv.sv.reg.get('files|' + id).valor.blob; igual(Object.keys(ref).sort(), ['__blob', 'fecha', 'nombre', 'ruta', 'sha256', 'tam', 'tipo', 'trabajo'], 'la referencia lleva algo más'); igual([ref.sha256, ref.tam, S.orig.size, M.nube.originales().faltan], [sha, fo.size, 0, 1], 'su registro no subió con el original a medias');
+      // y otra foto, con el original parado
+      const [id2] = await M.addFiles([await foto('vo-h2.jpg')]); await voSube(n); ok(nv.sv.reg.get('files|' + id2), 'otra foto espera al original');
+      S.suelta(); S.puerta = null; await hasta(async () => { await voTic(); return !(await voCola()).length; }, 8000, 'que acaben');
+      igual([[...S.orig], S.filas.get(sha)], [[[sha + '.jpg', fo.size]], { sha256: sha, tam: fo.size, almacen: 'originales', ruta: sha + '.jpg', clientes: [CLIENTE] }], 'el original arriba y apuntado');
+      const s2 = await M._in.NUBE.huellaDe((await M._in.idbGet('files', id2)).blob); igual([S.filas.get(s2).almacen, S.filas.get(s2).ruta, S.http.filter(x => x === 'POST').length], ['mesa', `files/${s2}.jpg`, 1], 'la pequeña: apuntada donde subió, sin subir otra vez');
+      // la misma foto en otro registro: ya está arriba, y su referencia sigue siendo la de siempre
+      await M._in.idbPut('files', 'vo-h3', { ...(await M._in.idbGet('files', id)) }); await voSube(n); igual(nv.sv.reg.get('files|vo-h3').valor.blob, ref, 'la referencia de una que ya estaba arriba'); await M._in.idbDel('files', 'vo-h3'); await voSube(n);
+      const r = await M._in.idbGet('files', id); ok(r.blob instanceof W.Blob && r.blob.size === fo.size && !r.copia, 'el Mac soltó su original'); igual(nv.sv.reg.get('files|' + id).valor.blob, ref, 'su registro cambió'); igual(await M._in.diario.contar(), 0, 'dejó algo en el diario');
+      ok(S.http.filter(x => x === 'PATCH').length === Math.ceil(fo.size / 20000), 'por partes: ' + S.http.join());
+    });
+  });
+  prueba('JT356', 'Solo lo que entra desde ahora (D-1066): con 30 fotos de antes y una nueva sube un original, también tras abrir otra vez; la mudanza está escrita y apagada', async () => {
+    await tablero([pub(1)]); const nv = voNube(), B = await voGrande('vo-v.jpg'), viejas = []; for (let i = 0; i < 30; i++) { const b = new W.Blob([B, 'n' + i], { type: 'image/jpeg' }), id = 'vo-vieja' + i; viejas.push(id); await M._in.diario.sinDiario('files', 'readwrite', s => s.put({ name: id + '.jpg', size: b.size, type: 'image/jpeg', w: 2800, h: 1900, blob: b, thumb: b, de: CLIENTE }, id)); }
+    try {
+      await voMesa(nv, async n => {
+        const [id] = await M.addFiles([await voGrande('vo-n.jpg')]); await voSube(n); await hasta(async () => { await voTic(); return !(await voCola()).length; }, 8000, 'la nueva');
+        M.nube._con(nv.sv, nv.al); await M.nube._nucleo().abrir(); await voTic(5); igual([nv.S.orig.size, nv.S.filas.size, await voCola()], [1, 1, []], 'subió algo de antes'); ok(id, 'la nueva');
+        igual(await M.nube.mudarOriginales(), { error: 'apagada' }, 'la mudanza, encendida'); igual(await voCola(), [], 'apagada, encola');
+        const t = await (await W.fetch('nube.js?vo=' + Date.now())).text(); igual([(t.match(/mudarOriginales/g) || []).length, (t.match(/let MUDANZA = false;/g) || []).length], [2, 1], 'algo llama a la mudanza'); for (const m of ['mesa.js', 'arranque.js', 'portada.js', 'personal.js', 'copia.js', 'finanzas.js']) ok(!/mudarOriginales/.test(await (await W.fetch(m + '?vo=' + Date.now())).text()), m + ' la llama');
+        M.nube._mudanza(true); const r = await M.nube.mudarOriginales(); igual([r.encoladas, (await voCola()).filter(x => viejas.includes(x[0])).length], [31, 30], 'encendida, las encola'); igual((await M.nube.mudarOriginales()).encoladas, 0, 'dos veces, las encola dos veces'); M.nube._mudanza(false);
+      });
+    } finally { await M._in.diario.sinDiario('files', 'readwrite', s => viejas.forEach(k => s.delete(k))); }
+  });
+  prueba('JT357', 'La línea de estado dice cuántos originales faltan (D-1067), detrás de las fotos y de los cambios, sin un botón nuevo; el panel, qué pasa con ellos; y el que se queda solo aquí, por qué, con un solo aviso', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await voMesa(nv, async n => {
+      voFase('guardado'); igual(voChip(), 'En la nube', 'sin originales'); await M.addFiles([await voGrande('vo-k1.jpg')]); await voSube(n); S.red = false; await voTic(); voFase('guardado'); igual(voChip(), 'Subiendo 1 original', 'uno'); igual(q('.appbar .nubest').dataset.k, 'sube', 'el icono');
+      await M.addFiles([await voGrande('vo-k2.jpg'), await foto('vo-k3.jpg')]); S.red = true; await voSube(n); S.red = false; await voTic(); voFase('guardado'); igual(voChip(), 'Subiendo 2 originales', 'dos: la pequeña no cuenta'); voFase('subiendo'); igual(voChip(), 'Subiendo 2 originales', 'el mismo texto en las dos fases');
+      voFase('guardado', { cola: 3 }); igual(voChip(), '3 cambios por subir', 'los cambios, delante'); voFase('subiendo', { cola: 3 }); igual(voChip(), 'Subiendo…', 'los cambios, delante (subiendo)'); voFase('guardado', { sinSubir: 1 }); igual(voChip(), 'Subiendo 2 originales · 1 sin subir', 'con algo sin subir');
+      voFase('sin_conexion'); ok(/ · 2 originales en cola$/.test(voChip()), 'sin red: ' + voChip()); voFase('sin_conexion', { cola: 1 }); ok(/ · 1 cambio en cola$/.test(voChip()), 'sin red y con un cambio, delante los cambios: ' + voChip());
+      voFase('guardado'); const nb = qa('.appbar button').length; await M.nube._panel(); const t = q('.detail[data-dlg="nube"] .card'); ok(/Cada foto que entra sube también entera: faltan 2 originales\. Si cierras la Mesa, siguen al volver\./.test(t.textContent), 'el panel: ' + t.textContent); igual([...t.querySelectorAll('button')].map(b => b.textContent), ['×', 'Cerrar'], 'un botón nuevo en el panel'); igual(qa('.appbar button').length, nb, 'un botón nuevo en la cabecera');
+      q('.detail[data-dlg="nube"]').focus(); S.red = true; M.nube._originales().ya(); await hasta(async () => { await voTic(); return !(await voCola()).length; }, 8000, 'que suban'); voFase('guardado'); igual(voChip(), 'En la nube', 'al acabar'); ok(!/original/.test(q('.detail[data-dlg="nube"] .card').textContent), 'el panel abierto no se puso al día'); M._in.closeDetail();
+      // el que no se admite: su archivo arriba con otro peso
+      const fo = await voGrande('vo-k4.jpg'), sha = await M._in.NUBE.huellaDe(fo); S.orig.set(sha + '.jpg', 7); const av = []; const t0 = M._in.toast; void t0; qa('.toasts .toast').forEach(x => x.remove());
+      await M.addFiles([fo]); await voSube(n); await voTic(3); av.push(...qa('.toasts .toast').map(x => x.textContent).filter(x => /original/.test(x))); ok(av.length === 1 && /«vo-k4\.jpg» se queda solo en este Mac: .+ La foto está en la nube\./.test(av[0]), 'el aviso: ' + json(av)); igual([voChip(), S.orig.get(sha + '.jpg'), M.nube.originales().quedan.map(x => x.codigo)], ['En la nube', 7, ['peso']], 'ni cuenta ni pisa');
+      await M.nube._panel(); ok(/1 original se queda solo en este Mac: en la nube hay otro con su nombre y otro peso\. La foto está en la nube\./.test(q('.detail[data-dlg="nube"] .card').textContent), 'el panel no dice por qué'); M._in.closeDetail();
+      qa('.toasts .toast').forEach(x => x.remove()); M.nube._con(nv.sv, nv.al); await M.nube._nucleo().abrir(); await voTic(3); igual(qa('.toasts .toast').filter(x => /original/.test(x.textContent)).length, 0, 'tras recargar, otra vez el aviso');
+    });
+  });
+  prueba('JT358', 'Sube solo la ventana que tiene la Mesa (D-1065, D-555): si pasa a otra ventana o a otro aparato, se corta, lo dice y sigue por donde iba al volver; ceder la Mesa no espera a un original', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await voMesa(nv, async n => {
+      const fo = await voGrande('vo-m.jpg'); await M.addFiles([fo]); await voSube(n); let pasan = 0; S.puerta = { then: (si, no) => (++pasan <= 1 ? Promise.resolve() : new Promise(() => {})).then(si, no) };
+      M.nube._ticOriginales(); await hasta(() => (M.nube.originales().subiendo || {}).enviado === 20000, 6000, 'a mitad'); const h0 = S.http.length;
+      await vvOtra(); const t0 = Date.now(); M.nube._ticOriginales(); await M.nube._originales().quieta(); ok(Date.now() - t0 < 2000, 'no se corta al momento'); ok(M._in.mira, 'esta ventana no mira');
+      S.puerta = null; await voTic(5); igual([S.http.length, S.orig.size, M.nube.originales().faltan], [h0, 0, 1], 'la ventana que mira sigue subiendo'); await voTic();
+      voFase('pausada', { tiene: { dispositivo: 'mac-safari-0123456789abcdef' } }); igual([voChip(), q('.appbar .nubest').dataset.k], ['Falta 1 original', 'pausa'], 'no lo dice'); await M.nube._panel(); ok(/falta 1 original\. Siguen cuando la Mesa vuelva a este Mac\./.test(q('.detail[data-dlg="nube"] .card').textContent), 'el panel, con la Mesa en otro aparato'); M._in.closeDetail();
+      voFase('pausada'); igual(voChip(), 'Mirando', 'con la Mesa en otra ventana de aquí, que sigue con los suyos, habla de ellos');
+      await vvUsar(); voFase('guardado'); S.http.length = 0; await voTic(2); igual([S.http[0], S.http.includes('POST'), S.orig.size, await voCola()], ['HEAD', false, 1, []], 'al volver no sigue por donde iba');
+    });
+  });
+  prueba('JT359', 'El iPhone no sube originales ni los apunta (D-1065); las dos páginas cargan partes.js delante de video.js y vigia.js lo vigila (D-1062)', async () => {
+    const tx = async m => (await W.fetch(m + '?vo=' + Date.now())).text(), sc = async m => [...(await tx(m)).matchAll(/<script([^>]*)\ssrc="([^"?]+)\?v=/g)].map(x => [x[2], /\basync\b/.test(x[1])]);
+    const ix = await sc('index.html'), mv = await sc('movil.html'), par = l => { const i = l.findIndex(x => x[0] === 'partes.js'); return [l[i], l[i + 1]]; }; igual([par(ix), par(mv)], [[['partes.js', true], ['video.js', true]], [['partes.js', false], ['video.js', false]]], 'el orden');
+    const vg = await tx('vigia.js'); ok(['CORRE', 'LLEGA'].every(v => /\|partes\|/.test(vg.split('\n').find(l => l.includes('var ' + v)) || '')), 'vigia.js no lo vigila'); igual(W.MESA_CARGA.partes, 'ok', 'partes.js no dijo ok');
+    await enMovilPagina(async () => { M._in.NUBE.activa = true; try { const B = new W.Blob([new Uint8Array(9)], { type: 'image/jpeg' }); igual([M._in.NUBE.original('files', 'x', { blob: B, w: 4000, h: 3000 }), M.nube.originales()], [null, { error: 'solo en el Mac' }], 'el iPhone'); } finally { M._in.NUBE.activa = false; } });
+  });
+  prueba('JT360', 'La cola de los originales sobrevive a una época nueva del servidor y a recargar, no viaja en «Exportar» y no cambia la de otra foto que llegó después (D-1063)', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await voMesa(nv, async n => {
+      const [id] = await M.addFiles([await voGrande('vo-o.jpg')]); await voSube(n); let p = 0; S.puerta = { then: (si, no) => (++p <= 1 ? Promise.resolve() : Promise.reject(new TypeError('Failed to fetch'))).then(si, no) }; await voTic(2);
+      const A = M._in.nubeAlmacen, e0 = (await A.originales())[0]; ok(e0 && e0.k === id && /^https:/.test(e0.donde) && e0.sha && e0.g === 1, 'no guarda por dónde sigue: ' + json(e0)); await A.olvidar(); igual(await A.originales(), [e0], '«otra época» la vacía');
+      const t = await (await M.exportAll({ returnBlob: true })).text(); ok(!t.includes(e0.donde) && !t.includes('upload/resumable'), 'viaja en «Exportar»');
+      await A.ponerOriginal({ ...e0, t: 1 }, { donde: 'x' }); await A.quitarOriginal({ ...e0, t: 1 }); igual(await A.originales(), [e0], 'una respuesta que llega tarde toca la entrada nueva');
+      S.puerta = null; M.nube._con(nv.sv, nv.al); await M.nube._nucleo().abrir(); S.http.length = 0; await voTic(3); igual([S.http[0], S.orig.size, await voCola()], ['HEAD', 1, []], 'tras recargar no sigue por donde iba');
+      // borrada antes de que suba: sale de la cola sin subir
+      const [x] = await M.addFiles([await voGrande('vo-borrada.jpg')]); await M._in.diario.sinDiario('files', 'readwrite', s => s.delete(x)); S.http.length = 0; await voTic(2); igual([await voCola(), S.http], [[], []], 'una foto borrada sigue en la cola');
+    });
+  });
+  prueba('JT362', 'La foto va siempre delante de su original (D-1064); lo que mete otra ventana sube al volver la Mesa a esta (D-1065); y «La foto está en la nube» solo se dice si lo está (D-1067)', async () => {
+    await tablero([pub(1)]); const nv = voNube(), { S } = nv;
+    await voMesa(nv, async n => {
+      await M.addFiles([await voGrande('vo-r1.jpg')]); await voTic(4); igual([S.http, S.orig.size, S.mesa.size, M.nube.originales().faltan], [[], 0, 0, 1], 'el original sale antes que su foto');
+      await voSube(n); igual(S.orig.size, 0, 'la foto esperó a su original'); await hasta(async () => { await voTic(); return S.orig.size === 1; }, 8000, 'su original, detrás');
+      // otra ventana, mientras esta mira: la foto y su entrada, directas en la base de datos
+      await vvOtra(); await voTic(2); const B = await voGrande('vo-r2.jpg'), rec = { name: 'r2.jpg', size: B.size, type: 'image/jpeg', w: 2800, h: 1900, blob: new W.Blob([B], { type: 'image/jpeg' }), thumb: new W.Blob([B], { type: 'image/jpeg' }), de: CLIENTE };
+      try {
+        await M._in.diario.sinDiario('files', 'readwrite', s => s.put(rec, 'vo-otra')); await M._in.diario.sinDiario('nube', 'readwrite', s => s.put({ t: Date.now(), g: 1 }, ['o', 'files', 'vo-otra']));
+        await vvUsar(); voFase('guardado'); await hasta(async () => { await voTic(); return S.orig.size === 2; }, 8000, 'lo que metió la otra ventana'); igual([await voCola(), M.nube.originales().faltan], [[], 0], 'sigue en la cola');
+      } finally { await M._in.diario.sinDiario('files', 'readwrite', s => s.delete('vo-otra')); }
+      // una foto que el almacén no admite: su original sube igual, y si tampoco puede, no se dice que la foto está
+      const fo = await voGrande('vo-r3.jpg'), sha = await M._in.NUBE.huellaDe(fo), subir = nv.al.subir; S.orig.set(sha + '.jpg', 7); nv.al.subir = async () => { throw Object.assign(new Error('no'), { status: 415 }); };
+      try { qa('.toasts .toast').forEach(x => x.remove()); await M.addFiles([fo]); await hasta(async () => { await n.subir({ todo: true }); await voTic(); return M.nube.originales().quedan.length; }, 15000, 'que se quede aquí'); } finally { nv.al.subir = subir; }
+      const av = qa('.toasts .toast').map(x => x.textContent).filter(x => /original/.test(x)); ok(av.length === 1 && /se queda solo en este Mac/.test(av[0]) && !/La foto está en la nube/.test(av[0]), 'el aviso: ' + json(av)); await M.nube._panel(); ok(!/en la nube\.\s*$/.test(q('.detail[data-dlg="nube"] .nubep:last-of-type').textContent) && !/La foto está en la nube/.test(q('.detail[data-dlg="nube"] .card').textContent), 'el panel dice que la foto está'); M._in.closeDetail();
+    });
+  });
+  // ---- /varios-aparatos · lote 8 ----
+
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

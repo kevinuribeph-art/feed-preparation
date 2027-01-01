@@ -79,9 +79,13 @@ function puertaMal(cuerpos) {
     if (nombre === 'mesa.sin_codigo') { if (/\b(dueno_cuenta|es_dueno)\s*\(/.test(c)) mal.push('mesa.sin_codigo decide por su cuenta'); continue; }   // solo elige cuál de los dos rechazos
     if (mira.test(c)) mal.push(`${nombre} decide por su cuenta`);
     if (!/^public\.mesa_/.test(nombre)) continue;
-    const entra = /^begin\s+v_err := mesa\.puerta\(('?)(\w+)\1, (\w+)\);\s+if v_err is not null then return v_err; end if;/m.exec(c);
+    const k = c.search(/^begin\b/m), antes = k < 0 ? c : c.slice(0, k);   // el primer `begin`: uno de dentro no vale
+    const entra = k < 0 ? null : /^begin\s+v_err := mesa\.puerta\(('?)(\w+)\1, (\w+)\);\s+if v_err is not null then return v_err; end if;/.exec(c.slice(k));
     if (DE_LAS_TAREAS.includes(f)) { if (/mesa\.puerta/.test(c)) mal.push(`${f} es de las tareas y pasa por la puerta`); continue; }
+    if (/\bduenos\b/.test(c)) mal.push(`${f} mira por su cuenta quién es dueño`);   // dos de las tareas sí la leen: de qué cuenta son las entradas que avisan
     if (!entra) { mal.push(`${f} no entra por la puerta`); continue; }
+    // y lo que se declara tampoco hace nada antes: ni leer ni llamar a nada de la Mesa (`mesa.app_ok` solo mira la forma de un texto)
+    if (/\b(select|insert|update|delete|perform|execute)\b/i.test(antes) || /\b(mesa|public|auth)\.(?!app_ok\()\w+\s*\(/.test(antes)) mal.push(`${f} hace algo antes de la puerta`);
     if (entra[1] ? entra[2] !== f : entra[2] !== 'v_fn' || !c.includes(`v_fn constant text := '${f}'`)) mal.push(`${f} entra con otro nombre`);
     if (entra[3] !== (SIN_APARATO.includes(f) ? 'null' : 'v_yo')) mal.push(`${f} no dice bien su aparato`);
   }
@@ -91,6 +95,12 @@ function delArchivo(texto) {   // las funciones de un .sql: [nombre, cuerpo]
   const out = []; for (const m of texto.matchAll(/create or replace function ((?:mesa|public)\.\w+)\([\s\S]*?\bas \$\$([\s\S]*?)\$\$;/g)) out.push([m[1], m[2]]);
   return out;
 }
+// Las funciones internas (`mesa.…`) que el archivo no cierra a todos. `create or replace` conserva los permisos de la que ya había: en una
+// base donde es nueva nace abierta, y lo puesto en pruebas no lo enseñaría.
+function sinCerrar(texto) {
+  const cierres = [...sinComentarios(texto).matchAll(/revoke (?:all|execute) on function ([\s\S]*?) from ([^;]*);/g)].filter(m => ['public', 'anon', 'authenticated', 'service_role'].every(q => new RegExp(`\\b${q}\\b`).test(m[2]))).map(m => m[1]).join(' ');
+  return delArchivo(texto).map(x => x[0]).filter(f => /^mesa\./.test(f) && !new RegExp(`\\b${f.replace('.', '\\.')}\\(`).test(cierres));
+}
 function pu1() {
   console.log('PU1 · Una sola puerta, sin red (D-1042)');
   const texto = readFileSync(new URL('../servidor/mesa.sql', import.meta.url), 'utf8'), hoy = delArchivo(texto), nombres = hoy.map(x => x[0]);
@@ -99,12 +109,18 @@ function pu1() {
   const m0 = puertaMal(hoy); ok(!m0.length, 'PU1 las 22 entran por la puerta, lo primero, con su nombre y su aparato; las 7, no; y nadie más decide', m0.join(' · '));
   const suelto = sinComentarios(texto).split('\n').filter(l => /\b(dueno_cuenta|es_dueno)\s*\(/.test(l) && !/to_regprocedure/.test(l)), enPoliticas = suelto.filter(l => /bucket_id/.test(l));
   ok(enPoliticas.length === 8 && suelto.length === 10, 'PU1 fuera de la puerta solo lo miran las políticas de los dos almacenes', `${enPoliticas.length} de ${suelto.length}`);
+  const ab = sinCerrar(texto); ok(!ab.length, 'PU1 todas las funciones internas se cierran a todos en el archivo, también donde son nuevas', ab.join(', '));
+  ok(sinCerrar(texto.replace(' mesa.puerta(text, text),', '')).join() === 'mesa.puerta', 'PU1 caza la puerta abierta');
   // y la regla caza lo que tiene que cazar
   const con = (f, cambia) => puertaMal(hoy.map(([a, c]) => [a, a === f ? cambia(c) : c])), linea = /  v_err := mesa\.puerta\([^\n]*\n  if v_err is not null then return v_err; end if;\n/;
   const caza = (txt, r, espera) => ok(r.length === 1 && r[0] === espera, `PU1 caza ${txt}`, r.join(' · ') || 'nada');
   caza('una sin puerta', con('public.mesa_escribir', c => c.replace(linea, '')), 'mesa_escribir no entra por la puerta');
   caza('una que mira la puerta y no hace caso', con('public.mesa_bajar', c => c.replace('if v_err is not null then return v_err; end if;', '')), 'mesa_bajar no entra por la puerta');
   caza('una que hace algo antes', con('public.mesa_visto', c => c.replace(/^begin\n/m, 'begin\n  perform 1;\n')), 'mesa_visto no entra por la puerta');
+  caza('una que lee algo en lo que declara', con('public.mesa_bajar', c => c.replace('  v_cont bigint;\n', '  v_cont bigint := (select count(*) from mesa.registros);\n')), 'mesa_bajar hace algo antes de la puerta');
+  caza('una que llama a otra en lo que declara', con('public.mesa_escribir', c => c.replace('  v_err jsonb;\n', "  v_err jsonb;\n  v_otra jsonb := mesa.rechazar('x', null, '{}');\n")), 'mesa_escribir hace algo antes de la puerta');
+  caza('una con la puerta en un bloque de dentro', con('public.mesa_bajar', c => c.replace(/^begin\n/m, 'begin\n  delete from mesa.historial;\nbegin\n')), 'mesa_bajar no entra por la puerta');
+  caza('una que mira la tabla de dueños', con('public.mesa_escribir', c => c.replace(/\nend $/, '\n  if exists (select 1 from public.duenos d where d.user_id = auth.uid()) then null; end if;\nend ')), 'mesa_escribir mira por su cuenta quién es dueño');
   caza('una con la puerta en un comentario', con('public.mesa_visto', c => c.replace('  v_err := mesa.puerta(', '  -- v_err := mesa.puerta(')), 'mesa_visto no entra por la puerta');
   caza('una con el nombre de otra', con('public.mesa_turno_ver', c => c.replace("puerta('mesa_turno_ver'", "puerta('mesa_bajar'")), 'mesa_turno_ver entra con otro nombre');
   caza('una con v_fn de otra', con('public.mesa_buzon_ver', c => c.replace("'mesa_buzon_ver'", "'mesa_buzon_dejar'")), 'mesa_buzon_ver entra con otro nombre');
@@ -976,7 +992,7 @@ async function main() {
       mesa_zernio_eventos: { dispositivo: DA, app: APP, desde: 0 }, mesa_buzon_dejar: { peticiones: [] }, mesa_buzon_ver: { ids: ['prueba-nada'] }, mesa_buzon_tomar: { dispositivo: DA, turno: T6, app: APP }, mesa_buzon_hecho: { dispositivo: DA, turno: T6, app: APP, hechas: [] },
       mesa_archivos_apuntar: { archivos: [] }, mesa_archivos_ver: { huellas: ['a'.repeat(64)] } };
     ok(DE_KEVIN.every(f => arg[f]) && Object.keys(arg).length === 22, 'PU3 las 22 tienen su llamada de prueba');
-    const estado = async () => JSON.stringify(await sql(`select (select to_jsonb(t) from mesa.turno t where id) as t, (select count(*) from mesa.registros) as r, (select count(*) from mesa.buzon) as b, (select count(*) from mesa.archivos) as a, (select count(*) from mesa.avisos_aparatos) as v,
+    const estado = async () => JSON.stringify(await sql(`select (select to_jsonb(t) from mesa.turno t where id) as t, (select count(*) from mesa.registros) as r, (select count(*) from mesa.historial) as h, (select count(*) from mesa.buzon) as b, (select count(*) from mesa.archivos) as a, (select count(*) from mesa.avisos_aparatos) as v,
       (select count(*) from auth.sessions where user_id in ('${uk}', '${ua}', '${un}')) as s`));
     await exigir(true);   // sin el interruptor, Kevin sin su código entra (VA-L5b)
     try {
@@ -1015,7 +1031,7 @@ async function main() {
     await de(K, [cambio('q2', null, { t: 'viejo' })]); await sql(`update mesa.registros set usuario = null where almacen = '${ALM}' and clave = '${PRE}q2'`);
     s = await baja('q2'); ok('usuario' in s && s.usuario === null && s.valor.t === 'viejo', 'PU4 lo de antes baja igual, sin decir quién', JSON.stringify(s));
     r = await de(K, [cambio('q2', 1, { t: 'nuevo' })]); s = await reg('q2'); hi = await his('q2'); ok(bien(r) && s.usuario === uk && hi.length === 1 && hi[0].usuario === null, 'PU4 y al cambiarlo, el historial no se lo inventa', JSON.stringify([s, hi]));
-    r = await K('mesa_escribir', { dispositivo: DA, turno: T6, app: APP, cambios: [{ ...cambio('q3', null, 1), usuario: uk2 }] }); s = await reg('q3'); ok(!s || s.usuario === uk, 'PU4 lo que diga quien manda no cuenta: sale de su sesión', JSON.stringify(s) + r.text.slice(0, 120));
+    r = await K('mesa_escribir', { dispositivo: DA, turno: T6, app: APP, cambios: [{ ...cambio('q3', null, 1), usuario: uk2 }] }); s = await reg('q3'); ok(bien(r) && s && s.usuario === uk, 'PU4 lo que diga quien manda no cuenta: sale de su sesión', JSON.stringify(s) + r.text.slice(0, 120));
     await servicio(`duenos?user_id=eq.${uk2}`, { method: 'DELETE' }); r = await de(K2b, [cambio('q4', null, 1)]); ok(rech(r, 'permiso', 403) && !(await reg('q4')), 'PU4 y si deja de ser dueño, no entra', r.text);
   }
   // ---- fin del lote 6 ----

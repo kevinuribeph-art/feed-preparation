@@ -657,15 +657,16 @@ await grupo('NS3 versiones y páginas', async () => {
     const B = X.nodo(DA, { cambios: CAMBIOS }), ab = await X.abrir(B); await X.vivir(40, B);
     B.alm.escribirLocal('boards', 'u1', { de: 'A', n: 1 }); B.alm.escribirLocal('boards', 'u4', { de: 'A' }); B.alm.borrarLocal('clients', 'u2'); await X.vivir(20, B);
     v.sembrar('boards', 'u4', { de: 'otro' }, { dispositivo: DB, turno: X.S.turno.numero - 1 }); B.alm.escribirLocal('boards', 'u4', { de: 'A bis' }); await X.vivir(20, B);
-    B.matar(); const C2 = X.nodo(DA, { alm: B.alm, cambios: CAMBIOS }), ab2 = await X.abrir(C2); await X.vivir(40, C2);
-    const claves = [['boards', 'u1'], ['clients', 'u2'], ['boards', 'u3'], ['boards', 'u4']], alm = C2.alm;
+    B.matar(); B.alm.escribirLocal('clients', 'u5', { nombre: 'de aquí' }); v.sembrar('clients', 'u5', { nombre: 'de otro' }, { dispositivo: DB, turno: 99 });   // al bajar, lo de aquí se aparta («bajada»)
+    const C2 = X.nodo(DA, { alm: B.alm, cambios: CAMBIOS }), ab2 = await X.abrir(C2); await X.vivir(40, C2);
+    const claves = [['boards', 'u1'], ['clients', 'u2'], ['boards', 'u3'], ['boards', 'u4'], ['clients', 'u5']], alm = C2.alm;
     return { usuario: B.cli.llamadas.filter(l => l.fn === 'mesa_bajar' && okResp(l)).flatMap(l => l.resp.filas).map(f => f.usuario), errores: [...B.errores, ...C2.errores].length,
       queda: JSON.stringify({ modo: [ab && ab.modo, ab2 && ab2.modo], aqui: [...alm.todo()], ver: claves.map(x => alm.versionDe(...x)), bases: claves.map(x => alm.baseDe(...x)), aparte: (await alm.sinSubir()).map(x => ({ ...x, id: 0, at: 0, hora: 0 })), mandado: [...escrituras(B), ...escrituras(C2)].map(l => l.args.cambios),
         sombra: ((c) => c && { por: c.por, perdidos: c.perdidos })(alm.cuentasYa()) }, (k, x) => typeof x === 'number' && x >= t0 ? 'hora' : k === 'e' && typeof x === 'string' ? 'época' : x) };   // la hora y la época, de cada mundo
   };
   const con = await pasa(() => {}), sin = await pasa(S2 => { S2.sinUsuario = true; }), nulo = await pasa(S2 => { S2.usuarioRaro = null; });
   ok(con.usuario.length >= 3 && con.usuario.every(x => x === 'u-prueba') && sin.usuario.every(x => x === undefined) && nulo.usuario.every(x => x === null), 'NS3.10 el servidor dice quién hizo cada cambio (esquema 15), no lo dice (el de antes) o lo deja vacío (lo escrito antes)', [con.usuario, sin.usuario]);
-  ok(con.queda === sin.queda && con.queda === nulo.queda && !con.errores && /A bis|otro/.test(con.queda) && con.queda.includes('"modo":["turno","turno"]'), 'NS3.11 … y a esta Mesa le da igual: guarda, versiona, aparta y manda lo mismo, también la sombra', { con: con.queda.slice(0, 600), sin: sin.queda.slice(0, 600), e: con.errores });
+  ok(con.queda === sin.queda && con.queda === nulo.queda && !con.errores && /A bis|otro/.test(con.queda) && con.queda.includes('"modo":["turno","turno"]') && ['bajada', 'choque'].every(m => con.queda.includes(`"motivo":"${m}"`)), 'NS3.11 … y a esta Mesa le da igual: guarda, versiona, aparta y manda lo mismo, también la sombra', { con: con.queda.slice(0, 600), sin: sin.queda.slice(0, 600), e: con.errores });
   ok(!/usuario|u-prueba/.test(con.queda), 'NS3.12 … sin guardarlo ni mandarlo', con.queda.slice(0, 300));
 });
 

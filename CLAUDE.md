@@ -34,7 +34,7 @@ Aquí, el mapa y las reglas.
   |---|---|
   | `mesa.js` | el núcleo, `window.MESA`: datos, reglas, almacenes de IndexedDB (unos 1,3 MB: con grep, nunca entero) |
   | `solomira.js` | la ventana que solo mira y su guarda, varias ventanas y otros aparatos (D-541 a D-567) |
-  | `entrada.js` · `nube.js` · `nube-fotos.js` · `cambios.js` | la entrada (D-262) · la nube (D-253 a D-257) · el worker de sus fotos (D-259) · el motor de cambios, que aún no llama nadie (D-1002) |
+  | `entrada.js` · `nube.js` · `nube-fotos.js` · `cambios.js` | la entrada (D-262) · la nube (D-253 a D-257) · el worker de sus fotos (D-259) · el motor de cambios, que la nube usa en sombra (D-1002, D-1024) |
   | `tema.js` · `arranque.js` · `vigia.js` | el tema oscuro antes de pintar · abrir la Mesa · los módulos que no cargan y la CSP |
   | `kits/motor.js` · `diseno.js` · `libre.js` | el motor de diseño · el diseñador · el editor de diapositivas |
   | `calendario.js` | los calendarios, la ventana del día (D-390), lo de varios días (D-632 a D-635), «Por qué» y «Pagos» (D-627 a D-631) |
@@ -53,7 +53,7 @@ Aquí, el mapa y las reglas.
 - **El iPhone** aplica cada cambio como una operación en una cola que una Mesa anterior no lee: lo nuevo de cada lote, en su propia
   cola (hoy hasta `mesa-movil-ops14`; la siguiente, `-ops15`). `MESA._in.movil` mira sin escribir.
 - **Los datos** viven en IndexedDB del navegador donde se abre (aislados por origen); cada escritura se apunta en `diario` (D-250) y
-  avisa a las otras pestañas por piezas (D-546). El único servidor (Supabase, Fráncfort) guarda lo que ve cada cliente
+  avisa a las otras pestañas por piezas (D-546). Lo que no se exporta: `diario`, `nube` y `bases` (lo último que el servidor sabe de cada registro, D-1022). El único servidor (Supabase, Fráncfort) guarda lo que ve cada cliente
   (`servidor/esquema.sql`, D-241) y, en su esquema `mesa`, la Mesa (`servidor/mesa.sql`, D-251; contrato en
   `.claude/rediseno/traspaso/contrato.md`).
 - **El servidor:** las funciones de `servidor/funciones/` (`zernio`, `avisos`, `guardia`, `videos`, `firmar`; sus simuladas, solo en
@@ -146,7 +146,8 @@ Aquí, el mapa y las reglas.
 - `tools/zernio.mjs resumen` tiene su prueba aparte, sin red ni clave de verdad: `node tests/zernio-resumen.mjs`.
   Desde D-718 prueba también las demás órdenes, por la v2 y por la reserva (JM9 a JM13).
 - El núcleo de la nube (`nube.js`: turno, versiones, páginas, cola, reescanear y reconciliar; las fotos, `subirTodo`, `comprobar`
-  y «traer»), sin red, con un servidor, un almacén y un reloj simulados: `node tests/nube-simulada.mjs`. Antes de cada PR que toque `nube.js`, entera en verde.
+  y «traer»), sin red, con un servidor, un almacén y un reloj simulados: `node tests/nube-simulada.mjs`, también con la sombra
+  encendida en todos (`SOMBRA=1`, D-1024). Antes de cada PR que toque `nube.js` o `cambios.js`, enteras en verde.
 - El motor de cambios (`cambios.js`, D-1002 a D-1007), sin red, con registros de los 17 almacenes: `node tests/cambios.mjs` (unos 12 s; `VUELTAS=4`, cuatro
   veces más azar). Antes de cada PR que toque `cambios.js` o la forma en que la Mesa guarda algo, entera en verde; un campo que la Mesa cambie sola, con su regla en `REGLAS`; los que solo tienen sentido juntos, en `GRUPOS`.
 - El aviso de los códigos de entrada de `portal/supa.js` y sus archivos (subir solo con el 409, bajar), también sin red: `node tests/portal-supa.mjs`.

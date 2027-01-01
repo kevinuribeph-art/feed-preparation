@@ -824,7 +824,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-993 · 31/12 · La copia de cada noche, con launchd: apunta a la carpeta base del repo, se pone tras fusionar y con el OK de Kevin, y si falla avisa
 - D-994 · 31/12 · Una copia a medias, o sin una de sus carpetas, cuenta como fallo; la entera deja su marca en el repositorio (`buena-<etiqueta>`); el SSD sin conectar solo se dice
 - D-995 · 31/12 · `.env` y `.claude/` van dentro de la copia cifrada, y en ningún otro sitio; la llave de la caja, no
-- D-1002 · 31/12 · El motor de cambios, `mesa/cambios.js` (`window.NubeCambios`): qué cambió en un registro y cómo se suma lo de varios aparatos; puro y sin red; nadie lo llama todavía
+- D-1002 · 31/12 · El motor de cambios, `mesa/cambios.js` (`window.NubeCambios`): qué cambió en un registro y cómo se suma lo de varios aparatos; puro y sin red; lo llama la nube, en sombra (D-1024)
 - D-1003 · 31/12 · La forma de un cambio: la ruta (claves, ids y valores sueltos, nunca posiciones), lo que había (`de`) y lo que queda (`a`), en JSON
 - D-1004 · 31/12 · Un cambio entra si lo que vio sigue ahí; si ya está hecho, no hace nada; si hay otra cosa, es un choque con los dos valores y no se pisa nada
 - D-1005 · 31/12 · Lo que cambia solo nunca pregunta: de una hora gana la más nueva; los nombres numerados, el orden por fecha del feed y lo que sale de un diseño, el último que llega
@@ -838,6 +838,12 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1017 · 01/01/2027 · Quien copia la base es una máquina de Fly.io en su propia aplicación (`fly-copia/`): una vez al día, sin puertos, y se apaga
 - D-1018 · 01/01/2027 · Devolver la base (`volver-base`): solo a un proyecto nuevo y vacío, en una sola transacción, y comparada fila a fila con la copia
 - D-1019 · 01/01/2027 · El usuario de la copia solo lee; lo que una extensión de Supabase abre a cualquiera (`cron`, `net`) se dice aparte y no frena
+- D-1022 · 01/01/2027 · La base de cada registro, lo último que bajó o que el servidor confirmó, en el almacén `bases` (IndexedDB 45): solo de este navegador, aparte, y solo vale con su versión y su época
+- D-1023 · 01/01/2027 · La siembra: una vez, por detrás y por páginas, la base de lo que este navegador ya tenía; sin tocar registros, cursor ni diario, y solo en la ventana con el turno
+- D-1024 · 01/01/2027 · La sombra: el Mac sube lo de siempre y por detrás calcula y comprueba qué cambios mandaría; rota o lenta, nunca para ni cambia una subida
+- D-1025 · 01/01/2027 · `MESA.nube.sombra()` da solo cuentas: nunca un dato, un id ni el texto de un fallo; un campo fuera de su lista sale «·»
+- D-1026 · 01/01/2027 · Una marca de hora que solo se mueve no dice nada: se cuenta aparte y no irá sola
+- D-1027 · 01/01/2027 · La sombra está limpia con 7 días de uso, 500 registros comprobados y ni un desajuste ni un error: sin eso, la Mesa no manda cambios
 
 ## Sustituidas
 

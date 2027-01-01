@@ -17,6 +17,7 @@ import { randomBytes } from 'node:crypto';
 const GUION = fileURLToPath(new URL('../tools/copia-fuera.mjs', import.meta.url));
 const DIR = realpathSync(mkdtempSync(join(tmpdir(), 'copia-fuera-')));
 const CLAVE = 'prueba-' + randomBytes(16).toString('hex'), REPO = 'sftp:nadie@copia-pruebas.test:/copias';
+const CLAVE_NUBE = 'nube-' + randomBytes(16).toString('hex'), REPO_NUBE = 'sftp:nadie@copia-pruebas.test:/copias-nube';   // lo de la nube, en su repositorio y con su clave (D-1015)
 let n = 0, fallos = 0;
 const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else { fallos++; console.log('  FALLO ' + txt + (extra ? ' · ' + String(extra).slice(0, 600) : '')); } };
 
@@ -30,7 +31,7 @@ guion('restic', `
 const fs = require('fs'), path = require('path');
 const crudo = process.argv.slice(2), LOG = ${JSON.stringify(LOG)}, RAIZ = ${JSON.stringify(RAIZ)};
 const de = p => { const x = crudo.filter((a, i) => crudo[i - 1] === p); return x.length ? x[x.length - 1] : null; };
-fs.appendFileSync(LOG, JSON.stringify({ que: 'restic', args: crudo, entrada: crudo.includes('--stdin') ? fs.readFileSync(0, 'utf8') : undefined, clave: process.env.RESTIC_PASSWORD === ${JSON.stringify(CLAVE)}, repo: process.env.RESTIC_REPOSITORY }) + '\\n');
+fs.appendFileSync(LOG, JSON.stringify({ que: 'restic', args: crudo, entrada: crudo.includes('--stdin') ? fs.readFileSync(0, 'utf8') : undefined, clave: process.env.CLAVE_LIBRE ? /^[\\w-]{43}$/.test(process.env.RESTIC_PASSWORD) : process.env.RESTIC_PASSWORD === (process.env.RESTIC_REPOSITORY === ${JSON.stringify(REPO_NUBE)} ? ${JSON.stringify(CLAVE_NUBE)} : ${JSON.stringify(CLAVE)}), repo: process.env.RESTIC_REPOSITORY }) + '\\n');
 const a = crudo.filter((x, i) => x !== '-o' && crudo[i - 1] !== '-o');
 const w = s => process.stdout.write(s), mal = (c, m) => { process.stderr.write(JSON.stringify({ message_type: 'exit_error', code: c, message: m }) + '\\n'); process.exit(c); };
 const copias = JSON.parse(fs.readFileSync(${JSON.stringify(COPIAS)}, 'utf8'));
@@ -106,11 +107,14 @@ let nm = 0; const marca = c => { const x = 'e' + String(++nm).padStart(63, '0');
 const poner = (buenas, medias = []) => writeFileSync(COPIAS, JSON.stringify([...buenas, ...buenas.map(marca), ...medias]));
 const TODAS = [MAC_VIEJA, MAC, BASE, RARA]; poner(TODAS);
 const CFG = join(DIR, 'copia.json'), PERDIDA = join(DIR, 'ya-no-esta');
-const cfg = x => writeFileSync(CFG, JSON.stringify({ repositorio: REPO, rutas: [RAIZ, SSD], excluir: ['*.tmp', '.DS_Store'], ...x }));
+const cfg = x => writeFileSync(CFG, JSON.stringify({ repositorio: REPO, nube: { repositorio: REPO_NUBE }, rutas: [RAIZ, SSD], excluir: ['*.tmp', '.DS_Store'], ...x }));
 cfg();
+// Las órdenes en una carpeta sin `.env` encima: para probar qué pasa sin una clave (desde el repo encontraría la de verdad)
+const HERMANOS = ['copia-fuera.mjs', 'copia-base.mjs', 'web.mjs', 'correo.mjs'], SUELTO = join(DIR, 'suelto', 'tools', 'copia-fuera.mjs');
+mkdirSync(join(DIR, 'suelto', 'tools'), { recursive: true }); for (const x of HERMANOS) cpSync(join(GUION, '..', x), join(DIR, 'suelto', 'tools', x));
 const correr = (args, extra = {}, g = GUION) => {
   const r = spawnSync(process.execPath, [g, ...args], { encoding: 'utf8',
-    env: { ...process.env, HOME: CASA, PATH: BIN + ':' + process.env.PATH, COPIA_ARCHIVO: CFG, COPIA_CLAVE: CLAVE, COPIA_ESPERA_MS: '1', COPIA_ARRANQUE_MS: '600', RESTIC: '', ...extra } });
+    env: { ...process.env, HOME: CASA, PATH: BIN + ':' + process.env.PATH, COPIA_ARCHIVO: CFG, COPIA_CLAVE: CLAVE, COPIA_NUBE_CLAVE: CLAVE_NUBE, COPIA_ESPERA_MS: '1', COPIA_ARRANQUE_MS: '600', RESTIC: '', ...extra } });
   let j = null; try { j = JSON.parse(r.stdout); } catch { j = null; }
   TODO.push(r.stdout, r.stderr);
   return { code: r.status, out: (r.stdout || '') + (r.stderr || ''), j };
@@ -124,7 +128,7 @@ const REG = join(CASA, 'Library', 'Logs', 'copia-fuera'), apuntado = () => { try
 try {
   let r = correr(['estado']);
   ok(r.code === 0 && /restic 0\.20\.0/.test(r.out) && /2 rutas \(1 sin conectar\), 2 exclusiones/.test(r.out) && /sí \(no se enseña\)/.test(r.out) && r.j.copias[0] === '2026-12-02 11:00 (aaaaaaaa, 1 rutas)', 'CF1 estado: restic, el archivo, la clave y la última copia', r.out);
-  r = correr(['estado'], { COPIA_CLAVE: '' });
+  r = correr(['estado'], { COPIA_CLAVE: '' }, SUELTO);
   ok(/falta COPIA_CLAVE/.test(r.out) && !llamadas().some(l => l.args[0] === 'snapshots' && !l.clave), 'CF2 sin la clave, lo dice y no llama al repositorio sin ella', r.out);
   r = correr(['iniciar']);
   ok(r.code === 1 && /solo con --si/.test(r.out) && !llamadas().some(l => l.args[0] === 'init'), 'CF3 iniciar sin --si no crea nada', r.out);
@@ -274,8 +278,7 @@ try {
   // La tarea de la noche: en un repo inventado con su worktree
   const REPO_G = join(DIR, 'repo'), WT = join(REPO_G, '.claude', 'worktrees', 'otro'), git = (...a) => spawnSync('git', ['-C', REPO_G, '-c', 'user.name=p', '-c', 'user.email=p@ejemplo.test', ...a], { encoding: 'utf8' });
   mkdirSync(join(REPO_G, 'tools'), { recursive: true });
-  for (const x of ['copia-fuera.mjs', 'web.mjs']) cpSync(join(GUION, '..', x), join(REPO_G, 'tools', x));
-  if (existsSync(join(GUION, '..', 'correo.mjs'))) cpSync(join(GUION, '..', 'correo.mjs'), join(REPO_G, 'tools', 'correo.mjs'));
+  for (const x of HERMANOS) cpSync(join(GUION, '..', x), join(REPO_G, 'tools', x));
   git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'x'); git('worktree', 'add', '-q', WT);
   const GW = join(WT, 'tools', 'copia-fuera.mjs'), PL = join(CASA, 'Library', 'LaunchAgents', 'studio.uribevisuals.copia-fuera.plist');
   r = correr(['programar'], {}, GW);
@@ -323,13 +326,36 @@ try {
   { let x = {}; try { x = JSON.parse(readFileSync(join(REG, 'arranque.json'), 'utf8')); } catch { /* no está */ } ok(x.at > 0 && x.sin_permiso.join() === join(RAIZ, 'fotos'), 'CF84 la noche deja dicho que arrancó y qué carpetas no puede leer', JSON.stringify(x)); }
   va = avisos(); correr(['noche']); r = correr(['noche'], { ARCHIVOS: '2' });
   ok(r.code === 0 && avisos() === va + 1 && /menos de la mitad/.test(llamadas('osascript').pop().args.join(' ')), 'CF85 de golpe, menos de la mitad de archivos: avisa', r.out);
-  va = avisos() - 3; r = correr(['noche'], { COPIA_CLAVE: '' });
+  va = avisos() - 3; r = correr(['noche'], { COPIA_CLAVE: '' }, SUELTO);
   ok(r.code === 1 && avisos() === va + 4 && /falta COPIA_CLAVE/.test(apuntado().mac.intento.motivo), 'CF55 sin clave: avisa y lo apunta', r.out);
   ok((statSync(REG).mode & 0o777) === 0o700 && (statSync(join(REG, 'estado.json')).mode & 0o777) === 0o600, 'CF56 el registro solo lo lee Kevin');
 
   // --- De siempre, y ahora también para lo nuevo ---
+  // ---- varios-aparatos · lote 3 · el repositorio de la nube y lo que se apunta en el servidor (D-1012, D-1015) ----
+  cfg({ nube: undefined }); r = correr(['estado', '--etiqueta=base']); ok(/falta «nube»/.test(r.out) && !r.j.copias, 'CF86 sin «nube» en el archivo, lo de la base no se busca en el repositorio de este Mac', r.out);
+  cfg({ nube: { repositorio: REPO } }); r = correr(['comprobar', '--etiqueta=base']); ok(r.code === 1 && /tiene que ser otra carpeta/.test(r.out), 'CF86 ni puede ser el mismo', r.out);
+  cfg({ nube: { repositorio: 'rclone:caja', programa: 'ssh -i /x; rm nadie@caja' } }); r = correr(['comprobar', '--etiqueta=base']); ok(r.code === 1 && /una orden de ssh/.test(r.out), 'CF86 el programa de la nube, solo un ssh', r.out);
+  cfg(); r = correr(['estado', '--etiqueta=base'], { COPIA_NUBE_CLAVE: '' }, SUELTO); ok(/falta COPIA_NUBE_CLAVE/.test(r.out), 'CF87 sin la clave de la nube, lo dice y no prueba con la otra', r.out);
+  const ENV_S = join(DIR, 'suelto', '.env'); writeFileSync(ENV_S, 'OTRA=1\n'); r = correr(['iniciar', '--si', '--etiqueta=base'], { COPIA_NUBE_CLAVE: '', CLAVE_LIBRE: '1' }, SUELTO); const env1 = readFileSync(ENV_S, 'utf8');
+  ok(r.code === 0 && /^OTRA=1\nCOPIA_NUBE_CLAVE=[A-Za-z0-9_-]{43}\n$/.test(env1) && !r.out.includes(env1.split('COPIA_NUBE_CLAVE=')[1].trim()), 'CF91 iniciar el de la nube: crea su contraseña en .env una vez, y no la enseña', r.out);
+  correr(['iniciar', '--si', '--etiqueta=base'], { COPIA_NUBE_CLAVE: '', CLAVE_LIBRE: '1' }, SUELTO); ok(readFileSync(ENV_S, 'utf8') === env1, 'CF91 otra vez: usa la que hay');
+  writeFileSync(ENV_S, 'OTRA=1\n'); r = correr(['iniciar', '--si'], { COPIA_CLAVE: '' }, SUELTO); ok(r.code === 1 && /COPIA_CLAVE/.test(r.out) && readFileSync(ENV_S, 'utf8') === 'OTRA=1\n', 'CF91 la del Mac no se inventa: esa la pone Kevin', r.out); rmSync(ENV_S);
+  // La API de gestión, inventada: apunta lo que se le pide y contesta (o se cae)
+  const PEDIDO = join(DIR, 'pedido.jsonl'), RED = 'data:text/javascript,' + encodeURIComponent(`import { appendFileSync } from 'node:fs';
+globalThis.fetch = async (u, o) => { appendFileSync(${JSON.stringify(PEDIDO)}, JSON.stringify({ u: String(u), b: JSON.parse(o.body) }) + '\\n'); if (process.env.API_CAE) throw new Error('fetch failed');
+  return new Response(JSON.stringify([{ r: { ok: !process.env.API_NO } }]), { status: 201, headers: { 'content-type': 'application/json' } }); };`);
+  const conRed = { NODE_OPTIONS: '--import ' + RED, SUPABASE_PRUEBAS_REF: 'p'.repeat(20), SUPABASE_PRUEBAS_URL: 'https://' + 'p'.repeat(20) + '.supabase.co', SUPABASE_PRUEBAS_PUBLICA: 'sb_publishable_x', SUPABASE_PRUEBAS_SECRETA: 'sb_secret_x', SUPABASE_ACCESS_TOKEN: 'sbp_inventado_para_la_prueba' }, pedido = () => (existsSync(PEDIDO) ? readFileSync(PEDIDO, 'utf8').trim().split('\n').map(x => JSON.parse(x)) : []);
+  r = correr(['noche'], conRed, SUELTO); ok(r.code === 0 && !pedido().length && r.j.apuntada === undefined, 'CF88 sin «apunta», la noche no escribe en ningún servidor', r.out);
+  cfg({ apunta: 'pruebas' }); r = correr(['noche'], conRed, SUELTO);
+  const q0 = pedido().map(x => x.b.query).join(' ');
+  ok(r.code === 0 && r.j.apuntada === 'sí' && /select mesa\.copia_apuntar\('mac', '20[^']+Z'::timestamptz, '\{"id":"5e6f7a8b","archivos":6,"bytes":10026\}'::jsonb\)/.test(q0) && !q0.includes(RAIZ), 'CF88 con «apunta»: dice cuándo fue la última buena, sin una sola ruta', r.out + q0);
+  r = correr(['noche'], { ...conRed, API_CAE: '1' }, SUELTO); ok(r.code === 0 && r.j.bien && /^NO/.test(r.j.apuntada), 'CF89 si el servidor no contesta, la copia vale igual y se dice', r.out);
+  r = correr(['noche'], { ...conRed, API_NO: '1' }, SUELTO); ok(r.code === 0 && /^NO/.test(r.j.apuntada), 'CF89 un rechazo no se da por apuntado', r.out);
+  const van0 = pedido().length; r = correr(['noche'], { ...conRed, CORTE: '1' }, SUELTO); ok(r.code === 1 && pedido().length === van0 + 1, 'CF89 una noche que falla vuelve a decir la última buena, no la de hoy', r.out);
+  cfg({ apunta: 'otra' }); r = correr(['copiar']); ok(r.code === 1 && /«apunta»: real o pruebas/.test(r.out), 'CF90 «apunta», solo a uno de los dos', r.out); cfg();
+
   const L = llamadas();
-  ok(L.length > 5 && L.filter(l => l.args[0] !== 'version').every(l => l.clave && l.repo === REPO), 'CF12 la clave y el repositorio llegan a restic por su entorno', JSON.stringify(L.filter(l => !l.clave).map(l => l.args[0])));
+  ok(L.length > 5 && L.filter(l => l.args[0] !== 'version').every(l => l.clave && (l.repo === REPO || (l.repo === REPO_NUBE && !l.args.includes('mac')))) && !L.some(l => l.repo === REPO && l.args.includes('base')), 'CF12 la clave y el repositorio llegan a restic por su entorno', JSON.stringify(L.filter(l => !l.clave).map(l => l.args[0])));
   ok(!L.some(l => ['forget', 'prune', 'rewrite', 'unlock', 'tag'].includes(l.args[0]) || l.args.includes('--delete') || l.args.includes('--prune')) && !/\[?'(forget|prune|rewrite)'/.test(readFileSync(GUION, 'utf8')), 'CF13 nunca forget ni prune, ni nada que borre');
   const reg = readdirSync(REG).map(f => readFileSync(join(REG, f), 'utf8')).join('\n');
   ok(TODO.length > 80 && !TODO.concat(reg, JSON.stringify([...L, ...llamadas('osascript'), ...llamadas('launchctl')].map(l => l.args))).join('\n').includes(CLAVE), 'CF14 la clave no sale en nada de lo impreso, ni en el registro, ni en los argumentos de nadie');

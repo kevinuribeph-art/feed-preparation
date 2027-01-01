@@ -476,6 +476,9 @@ const STUB = `
       const q = String(e.cuerpo && e.cuerpo.query);
       if (q.includes("to_regclass('mesa.guardia_pruebas')")) return J([{ hay: R.hay !== false, pruebas: !!R.pruebas }]);
       if (q.includes('jsonb_to_recordset')) return J([{ quitadas: 1, puestas: 2 }]);
+      if (q.includes('as hay_fn')) return J([{ hay_fn: true }]);
+      if (R.rol && q.includes('as no_lee')) return J([R.rol]);
+      if (R.rol && q.includes("where rolname = 'copia_nube') as rol")) return J([{ rol: R.rol.rol }]);
       if (q.includes('en_vault')) return J([{ cron: true, en_vault: 2, encendida: true }]);
       if (q.includes("select 1 from cron.job where jobname = 'mesa-guardia'")) return J(R.tareaGuardia ? [{ x: 1 }] : []);
       if (/^select exists \\(select 1 from pg_extension where extname = 'pg_cron'\\) as cron$/.test(q.trim())) return J([{ cron: !!R.cron }]);
@@ -601,6 +604,17 @@ function pruebaOrdenes() {
       'GS81 avisos-tarea no con mesa-guardia puesta: «ojo», y su SQL no apaga pg_net ni pg_cron mientras quede una tarea', o.out);
     o = orden(['avisos-tarea', 'pruebas', 'no']);
     ok(o.codigo === 0 && !/"ojo"/.test(o.out), 'GS81 sin la guardia, sin «ojo»', o.out);
+    // GS96 · copia-rol (D-1014): su contraseña, una vez en .env; a la base, solo su huella
+    o = orden(['copia-rol', 'real']);
+    ok(o.codigo === 0 && /haria/.test(o.out) && nada(o) && !leer().COPIA_BASE_REAL_CLAVE, 'GS96 copia-rol real sin --si: dice lo que haría, sin pedir nada ni crear la contraseña', o.out);
+    o = orden(['copia-rol', 'pruebas'], {}, { rol: { rol: { entra: true, sin_filas: true, manda: false }, no_lee: [], escribe: [], crea: [], llama: [], es_de: [], apunta: true } });
+    const kr = leer().COPIA_BASE_PRUEBAS_CLAVE || '';
+    OCULTAR.push(kr);
+    q = consultas(o).find(x => x.includes('with login')) || '';
+    ok(o.codigo === 0 && /^[A-Za-z0-9_-]{43}$/.test(kr) && /password 'SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]{24}\$[A-Za-z0-9+/=]{44}:[A-Za-z0-9+/=]{44}'/.test(q) && !(o.reg || []).some(x => JSON.stringify(x).includes(kr)) && !o.out.includes(kr),
+      'GS96 copia-rol pruebas: la contraseña se crea en .env, y ni sale a la base (va su huella) ni se enseña', o.out);
+    o = orden(['copia-rol', 'pruebas'], {}, { rol: { rol: { entra: true, sin_filas: true, manda: false }, no_lee: [], escribe: ['mesa.registros'], crea: [], llama: [], es_de: [], apunta: true } });
+    ok(o.codigo === 1 && /escribe en mesa\.registros/.test(o.out) && consultas(o).some(x => x === 'alter role copia_nube nologin') && leer().COPIA_BASE_PRUEBAS_CLAVE === kr, 'GS96 si puede escribir, falla y lo deja sin entrar; la contraseña es la misma', o.out);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -618,9 +632,9 @@ if (clave('SUPABASE_REF') === P.ref) { console.error('el proyecto de pruebas es 
 const S = P.secreta;
 const WEB = fileURLToPath(new URL('../tools/web.mjs', import.meta.url));
 const FN = `${P.url}/functions/v1/guardia/pasada`;
-const TABLAS = ['guardia_config', 'guardia_bloqueos', 'guardia_pasadas', 'guardia_hechos', 'guardia_correos', 'caducidades', 'avisos_cola'];
+const TABLAS = ['guardia_config', 'guardia_bloqueos', 'guardia_pasadas', 'guardia_hechos', 'guardia_correos', 'caducidades', 'avisos_cola', 'copias'];
 const TIPOS = ['laliga', 'laliga_fin', 'guardia_ciega', 'guardia_vuelve', 'guardia_parada', 'guardia_correo'];
-const PREFIJOS = /^(laliga|ciega|vuelve|parada|caduca|copia|semana|correo)\|/;
+const PREFIJOS = /^(laliga|ciega|vuelve|parada|caduca|copia|semana|correo|sin_copia)\|/;
 const CLAVE_U = 'Gs-' + randomBytes(16).toString('hex');
 const TAG = '$gs' + RUN + '$';
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
@@ -682,6 +696,12 @@ const cuando = (t, ahora) => { const a = madrid(t), b = madrid(ahora); return (a
 // Lo de antes y la limpieza.
 let FOTO = null, LISTA = undefined, ENV0 = null, UK = null, RENOMBRADA = null, TAREA_PUESTA = false, SOLTAR = false;
 let AVISOS_TAREA = false, EXT_PUESTAS = false, ANTES_F = null;
+// El usuario de la copia (GS95): si aún no está en pruebas, la prueba lo crea con una contraseña de usar y tirar que solo vive aquí
+// (nunca escribe en .env) y al acabar lo quita; si ya está, usa la de .env y lo deja.
+let ROL_MIO = false;
+const CLAVE_ROL = SIN_RED ? '' : clave('COPIA_BASE_PRUEBAS_CLAVE') || randomBytes(32).toString('base64url');
+OCULTAR.push(CLAVE_ROL);
+const copiaRol = (...op) => web(['copia-rol', ...op], { COPIA_BASE_PRUEBAS_CLAVE: CLAVE_ROL });
 // Las funciones y los secretos que la prueba puede poner (`guardia pruebas`, y para GS86 `avisos pruebas`): al acabar, los que no
 // estaban se quitan (solo nombres; nunca un valor).
 const SLUGS = ['guardia', 'avisos', 'push-falso'];
@@ -719,6 +739,7 @@ const cerrar = () => cerrando || (cerrando = (async () => {
   if (AVISOS_TAREA) { const w = web(['avisos-tarea', 'no']); if (!w.ok) { fallos++; console.error('quitar la tarea de los avisos: ' + ver(w.out)); } }
   if (TAREA_PUESTA) { const w = web(['guardia-tarea', 'no']); if (!w.ok) { fallos++; console.error('quitar la tarea: ' + ver(w.out)); } }
   if (EXT_PUESTAS) { const w = web(['avisos-tarea', 'no']); if (!w.ok) { fallos++; console.error('apagar pg_cron y pg_net: ' + ver(w.out)); } }   // sin tareas, apaga lo que encendió «si»
+  if (ROL_MIO) { const w = copiaRol('quitar'); if (!w.ok || !/"copia_nube": "no existe"/.test(w.out)) { fallos++; console.error('quitar el usuario de la copia: ' + ver(w.out)); } }
   try { await quitarLoNuevo(); } catch (e) { fallos++; console.error('funciones y secretos: ' + ver(e.message)); }
   try { await restaurar(); } catch (e) { fallos++; console.error('restaurar las tablas de la guardia: ' + ver(e.message)); }
   try {
@@ -1021,6 +1042,61 @@ async function main() {
   ok((await colaUlt()).k === 'copia|gs-copia|2031-04', 'GS62 con su mes en la clave');
   await paso('2031-04-02T07:30:00Z', 'GS62 el día 2: no se repite');
   await paso('2031-04-04T07:30:00Z', 'GS62 el día 4: nada');
+
+  // ---- varios-aparatos · lote 3 · la copia fuera de casa (esquema 13, D-1012, D-1013) ----
+  console.log('La copia fuera de casa que lleva días sin hacerse');
+  const copiada = (o, t) => sql(`insert into mesa.copias (origen, buena) values ('${o}', '${t}') on conflict (origen) do update set buena = excluded.buena`);
+  const pcop = (await sql(`select coalesce(bool_or(has_function_privilege(r, p.oid, 'execute')), true) as alguien, count(distinct p.oid)::int as fns
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace, unnest(array['anon', 'authenticated', 'service_role']) r where n.nspname = 'mesa' and p.proname in ('copia_apuntar', 'copia_aviso')`))[0];
+  ok(pcop.fns === 2 && pcop.alguien === false, 'GS89 mesa.copia_apuntar y mesa.copia_aviso: ni anon, ni authenticated, ni service_role (lección 258)', JSON.stringify(pcop));
+  await paso('2031-04-10T09:00:00Z', 'GS89 sin ninguna copia apuntada: nada (un origen cuenta desde su primera copia)');
+  await copiada('mac', '2031-04-10T01:31:00Z');
+  await paso('2031-04-12T09:00:00Z', 'GS89 a 2 días de la última buena: nada');
+  await paso('2031-04-13T06:30:00Z', 'GS89 a más de 3 días, a las 08:30 de Madrid: nada todavía');
+  await paso('2031-04-13T07:30:00Z', 'GS89 a más de 3 días, a las 09:30: un correo (ni iPhone ni actividad)', { correos: 1, hechos: 1 });
+  co = await correoDe('sin_copia|2031-04-13');
+  ok(co && co.asunto === 'La copia de tu Mac lleva 3 días sin hacerse' && co.texto === 'La copia de tu Mac lleva 3 días sin hacerse. La última buena es del 10 abr a las 03:31.\n'
+    + 'Qué hacer: deja el Mac encendido o dormido esta noche, con internet. Si mañana te vuelvo a escribir, díselo a Claude.\n\n'
+    + 'Lo que ya estaba copiado sigue guardado. Te escribo una vez al día hasta que vuelva a hacerse.' + PIE, 'GS89 su asunto y su texto', JSON.stringify(co));
+  await paso('2031-04-13T16:00:00Z', 'GS90 el mismo día, más tarde: no se repite');
+  await paso('2031-04-14T07:30:00Z', 'GS90 al día siguiente: otro, y solo uno', { correos: 1, hechos: 1 });
+  co = await correoDe('sin_copia|2031-04-14');
+  ok(co && co.asunto === 'La copia de tu Mac lleva 4 días sin hacerse', 'GS90 con los días de hoy', co && co.asunto);
+  await copiada('base', '2031-04-09T04:00:00Z'); await copiada('nube', '2031-04-15T04:00:00Z');
+  await paso('2031-04-15T07:30:00Z', 'GS91 dos que faltan y una al día: un solo correo', { correos: 1, hechos: 1 });
+  co = await correoDe('sin_copia|2031-04-15');
+  ok(co && co.asunto === '2 copias llevan días sin hacerse' && /^La copia de tu Mac lleva 5 días sin hacerse\. .*\n.*\n\nLa copia de la base de datos lleva 6 días sin hacerse\. La última buena es del 9 abr a las 06:00\.\nQué hacer: díselo a Claude\./.test(co.texto)
+    && !/fotos de la nube/.test(co.texto), 'GS91 nombra las dos que faltan y no la que está al día', JSON.stringify(co));
+  await copiada('mac', '2031-04-16T01:31:00Z'); await copiada('base', '2031-04-16T04:00:00Z');
+  await paso('2031-04-16T07:30:00Z', 'GS92 con copias buenas otra vez: calla');
+  await copiada('mac', '2031-04-01T01:31:00Z');
+  try {
+    await sql(`alter table mesa.copias rename to copias_gs${RUN}`); RENOMBRADA = 'copias';
+    const x = await pasar('2031-04-17T07:30:00Z', LIBRE);
+    ok(x.json && x.json.ok && x.json.fuente === 'ok', 'GS93 con la tabla de las copias rota, la guardia hace su pasada igual (lección 257)', x.text);
+  } finally { await sql(`alter table if exists mesa.copias_gs${RUN} rename to copias`); RENOMBRADA = null; }
+  // Apuntar: nunca hacia atrás ni del futuro
+  const apunta = async (o, t, d = `'{}'`) => (await sql(`select mesa.copia_apuntar(${o}, ${t}, ${d}) as r`))[0].r;
+  await sql('delete from mesa.copias');
+  const ap1 = await apunta(`'mac'`, `now() - interval '1 hour'`, `'{"id": "abcd1234", "archivos": 6}'`), ap2 = await apunta(`'mac'`, `now() - interval '2 days'`, `'{"id": "vieja000"}'`);
+  const fa = (await sql(`select datos ->> 'id' as copia, buena > now() - interval '2 hours' as nueva from mesa.copias where origen = 'mac'`))[0];
+  ok(ap1.ok && ap2.ok && fa.copia === 'abcd1234' && fa.nueva, 'GS94 una copia de antes no pisa a la de ahora', JSON.stringify(fa));
+  const malas = [await apunta(`'mac'`, `now() + interval '1 day'`), await apunta(`'otra'`, 'now()'), await apunta('null', 'now()'), await apunta(`'base'`, 'null'), await apunta(`'base'`, 'now()', `'[]'`), await apunta(`'base'`, 'now()', `jsonb_build_object('x', repeat('x', 1100))`)];
+  ok(malas.every(x => x.ok === false && x.error.http === 400) && +(await sql('select count(*)::int as cuantas from mesa.copias'))[0].cuantas === 1, 'GS94 del futuro, de otro origen, sin hora o con datos raros: rechazada y sin apuntar', JSON.stringify(malas.map(x => x.ok)));
+  // El usuario de la máquina de la copia (D-1014)
+  const habia = (await sql(`select exists (select 1 from pg_roles where rolname = 'copia_nube') as esta`))[0].esta;
+  if (habia && !clave('COPIA_BASE_PRUEBAS_CLAVE')) throw new Fallo('el usuario copia_nube ya está en pruebas y su contraseña no está en .env: no la cambio');
+  ROL_MIO = !habia;
+  w = copiaRol();
+  ok(w.ok && /"copia_nube": "entra"/.test(w.out) && /"lee_todo": "sí"/.test(w.out) && /"apunta": "sí"/.test(w.out) && /"de_mas": "nada"/.test(w.out), 'GS95 copia-rol pruebas: lee todo, solo puede apuntar su copia y nada más', w.out);
+  await sql('grant insert on mesa.caducidades to copia_nube');
+  try {
+    w = copiaRol();
+    const sigue = (await sql(`select rolcanlogin as entra from pg_roles where rolname = 'copia_nube'`))[0];
+    ok(!w.ok && /escribe en mesa\.caducidades/.test(w.out) && sigue.entra === false, 'GS95 si puede de más, lo dice y lo deja sin entrar', w.out);
+  } finally { await sql('revoke insert on mesa.caducidades from copia_nube'); }
+  w = copiaRol();
+  ok(w.ok && /"de_mas": "nada"/.test(w.out), 'GS95 arreglado, vuelve a entrar', w.out);
 
   console.log('Los textos (hora de Madrid, duraciones, meses)');
   const tx = (await sql(`select mesa.guardia_cuando('2031-11-29T15:00:00Z', '2031-11-30T10:00:00Z') as otro, mesa.guardia_cuando('2031-11-29T15:00:00Z', '2031-11-29T22:59:00Z') as hoy,

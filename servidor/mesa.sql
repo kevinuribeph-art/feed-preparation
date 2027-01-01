@@ -43,7 +43,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 12;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846)
+  v_archivo constant integer := 13;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -1942,6 +1942,63 @@ begin
   return d || case when d = 1 then ' día' else ' días' end || case when h > 0 then ' y ' || h || ' h' else '' end;
 end $$;
 
+-- ───────────────────────── La copia fuera de casa (esquema 13, lote 3 de «varios aparatos», D-1012, D-1013) ─────────────────────────
+-- La última copia buena de cada origen (`tools/copia-fuera.mjs`): `mac`, lo de este Mac; `base`, esta base de datos; `nube`, los
+-- archivos del almacén. La apunta quien la hizo, justo después de comprobarla: el Mac, por la API de gestión; la máquina de la nube,
+-- con su propio rol (`copia_nube`, de `tools/web.mjs copia-rol`), que solo lee y solo puede llamar a `mesa.copia_apuntar`. Un origen
+-- sin fila no cuenta: empieza a contar con su primera copia. La guardia mira (paso 5): más de 3 días sin una buena, un correo al día.
+create table if not exists mesa.copias (
+  origen   text primary key check (origen in ('mac', 'base', 'nube')),
+  buena    timestamptz not null,                        -- cuándo se hizo la última buena
+  datos    jsonb not null default '{}' check (jsonb_typeof(datos) = 'object' and octet_length(datos::text) <= 1024),   -- su id y cuánto lleva; nunca una ruta
+  apuntada timestamptz not null default now()
+);
+revoke all on mesa.copias from public, anon, authenticated, service_role;
+alter table mesa.copias enable row level security;
+
+-- Una copia buena. Nunca va hacia atrás (la de antes no pisa a la de ahora) ni es del futuro (un reloj mal puesto taparía los días
+-- sin copia). La máquina de la nube no puede decir que el Mac hizo la suya.
+create or replace function mesa.copia_apuntar(p_origen text, p_buena timestamptz, p_datos jsonb default '{}') returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_buena timestamptz;
+begin
+  if p_origen is null or p_origen not in ('mac', 'base', 'nube') then return mesa.rechazo('forma', 400, 'origen: mac, base o nube'); end if;
+  if session_user = 'copia_nube' and p_origen = 'mac' then return mesa.rechazo('permiso', 403, 'la copia del Mac la apunta el Mac'); end if;
+  if p_buena is null or p_buena > now() + interval '5 minutes' then return mesa.rechazo('forma', 400, 'buena: la hora de la copia, nunca del futuro'); end if;
+  if jsonb_typeof(p_datos) is distinct from 'object' or octet_length(p_datos::text) > 1024 then
+    return mesa.rechazo('forma', 400, 'datos: un objeto de 1 KB como mucho');
+  end if;
+  insert into mesa.copias as c (origen, buena, datos) values (p_origen, p_buena, p_datos)
+    on conflict (origen) do update set buena = excluded.buena, datos = excluded.datos, apuntada = now() where c.buena < excluded.buena;
+  select c.buena into v_buena from mesa.copias c where c.origen = p_origen;
+  return jsonb_build_object('ok', true, 'origen', p_origen, 'buena', v_buena);
+end $$;
+
+-- El correo de las que llevan más de 3 días sin hacerse, todas en uno: {asunto, texto}. null: ninguna.
+create or replace function mesa.copia_aviso(p_ahora timestamptz) returns jsonb
+  language sql stable set search_path = '' as $$
+  with v as (
+    select c.origen, array_position(array['mac', 'base', 'nube'], c.origen) as o,
+           case c.origen when 'mac' then 'La copia de tu Mac' when 'base' then 'La copia de la base de datos' else 'La copia de las fotos de la nube' end
+             || ' lleva ' || floor(extract(epoch from p_ahora - c.buena) / 86400)::integer || ' días sin hacerse' as que,
+           'La última buena es ' || replace(mesa.guardia_cuando(c.buena, p_ahora), 'el ', 'del ') || '.' as ultima,
+           case c.origen when 'mac' then 'Qué hacer: deja el Mac encendido o dormido esta noche, con internet. Si mañana te vuelvo a escribir, díselo a Claude.'
+                         else 'Qué hacer: díselo a Claude. No depende de tu Mac: la hace una máquina que se enciende sola una vez al día.' end as hacer
+      from mesa.copias c where c.buena < p_ahora - interval '3 days')
+  select case when count(*) > 0 then jsonb_build_object(
+           'asunto', case when count(*) = 1 then min(v.que) else count(*) || ' copias llevan días sin hacerse' end,
+           'texto', string_agg(v.que || '. ' || v.ultima || E'\n' || v.hacer, E'\n\n' order by v.o)
+                    || E'\n\nLo que ya estaba copiado sigue guardado. Te escribo una vez al día hasta que vuelva a hacerse.') end
+    from v;
+$$;
+revoke all on function mesa.copia_apuntar(text, timestamptz, jsonb), mesa.copia_aviso(timestamptz) from public, anon, authenticated, service_role;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'copia_nube') then
+    grant execute on function mesa.copia_apuntar(text, timestamptz, jsonb) to copia_nube;
+  end if;
+end $$;
+
 -- Una cosa que avisar (§3, pasos 6 y 7): solo si su clave `k` entra nueva en guardia_hechos (si no, null: ya se avisó). Deja su
 -- fila en la actividad («Avisos» de la Mesa; sin usuario ni dispositivo, nunca una IP), su aviso para el iPhone (avisos_cola, con
 -- `t` = la hora de la pasada) y su correo, según el tipo:
@@ -1949,8 +2006,9 @@ end $$;
 --   ciega / vuelve     actividad `guardia_ciega` / `guardia_vuelve`, el iPhone (`laliga`) y el correo
 --   caduca / copia     el iPhone (`caduca`) y el correo
 --   semana             solo el correo (su texto llega hecho)
+--   sin_copia          solo el correo (su asunto y su texto llegan hechos, de mesa.copia_aviso)
 --   correo             actividad `guardia_correo` {paso} y el iPhone (`laliga`), nunca correo: los correos no salen
--- Urgentes: empieza y ciega. En `p`: servicio, operadores (una lista), desde, hasta, fuente, nombre, fecha, que, dias, paso o texto.
+-- Urgentes: empieza y ciega. En `p`: servicio, operadores (una lista), desde, hasta, fuente, nombre, fecha, que, dias, paso, asunto o texto.
 create or replace function mesa.guardia_evento(p_tipo text, p_k text, p_ahora timestamptz, p jsonb) returns jsonb
   language plpgsql volatile set search_path = '' as $$
 declare
@@ -2035,6 +2093,9 @@ begin
   elsif p_tipo = 'semana' then
     v_asunto := 'Bloqueos de la semana';
     v_texto := p ->> 'texto';
+  elsif p_tipo = 'sin_copia' then
+    v_asunto := p ->> 'asunto';
+    v_texto := p ->> 'texto';
   elsif p_tipo = 'correo' then
     v_act := 'guardia_correo';
     v_det := jsonb_build_object('paso', left(coalesce(p ->> 'paso', 'sin paso'), 60));
@@ -2093,7 +2154,8 @@ end $$;
 --   3. con la fuente bien, cada servicio: bloqueado sin bloqueo abierto, uno nuevo («empieza»); bloqueado con él abierto, sus
 --      operadoras y `visto` al día; libre con él abierto, se cierra («termina»); `desconocido` (sin direcciones) no cambia nada
 --   4. el resumen de los lunes desde las 09:00 (una vez por semana), si el almacén de Zernio o zernio.com tuvieron bloqueos
---   5. desde las 09:00, las caducidades (a 14 y a 3 días) y la copia del mes (su día y hasta 2 después)
+--   5. desde las 09:00, las caducidades (a 14 y a 3 días) y la copia del mes (su día y hasta 2 después); y, una vez al día, las
+--      copias de fuera de casa que llevan más de 3 días sin hacerse
 --   6 y 7. cada cosa, una vez (mesa.guardia_evento)
 --   8. las podas (500 filas como mucho de cada una)
 --   9. la pasada, en guardia_pasadas
@@ -2304,6 +2366,16 @@ begin
         end loop;
       end if;
     end loop;
+    -- En su propio bloque: un fallo aquí nunca para la guardia (lección 257)
+    begin
+      x := mesa.copia_aviso(v_ahora);
+      if x is not null then
+        e := mesa.guardia_evento('sin_copia', 'sin_copia|' || to_char(v_hoy, 'YYYY-MM-DD'), v_ahora, x);
+        if e is not null then v_ev := v_ev || jsonb_build_array(e); end if;
+      end if;
+    exception when others then
+      raise warning 'copia_aviso: %', sqlerrm;
+    end;
   end if;
 
   update mesa.guardia_config g set ultima = c.ultima, ultima_ok = c.ultima_ok, fallos = c.fallos, primer_fallo = c.primer_fallo,

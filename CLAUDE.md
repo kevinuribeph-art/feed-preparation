@@ -60,7 +60,7 @@ Aquí, el mapa y las reglas.
   pruebas) y sus tareas de pg_cron. Las órdenes, solo en local y sin dependencias: `tools/web.mjs` (servidor, entrada, altas,
   cuentas, avisos, guardia, vídeos; lo del real sin vuelta atrás pide `--si`, D-707, D-708), `tools/zernio.mjs` (la API de Zernio,
   por la v2 con la v1 de reserva, D-717 a D-719) y `tools/correo.mjs`. Las copias: `tools/huellas.mjs`, `tools/copia-fuera.mjs`
-  y `docs/volver-a-trabajar.md` (D-484, D-705).
+  (la base, con `copia-base.mjs`; su máquina de Fly, `copia-maquina.mjs` y `fly-copia/`, D-1012 a D-1018) y `docs/volver-a-trabajar.md` (D-484, D-705).
 - **El buzón (D-846 a D-848):** lo que se cambia en Finanzas lo aplica la Mesa que tiene el turno, con las operaciones del iPhone. Un campo nuevo que Finanzas pueda pedir entra en la lista
   `BUZON` de `mesa.js`, y su petición dice en `desde` la primera versión de la Mesa que lo entiende; nada de eso es un paso de ⌘Z ni abre una pregunta.
 - **Finanzas y Personal comparte los dos proyectos de Supabase** (otro repo, `finanzas-personal`; D-730): son suyos los esquemas `nucleo`, `finanzas` y
@@ -191,6 +191,8 @@ Aquí, el mapa y las reglas.
   `firmar.ts`, `servidor/videos-*.sql` o esas órdenes, entera en verde, con `portal-aislamiento` y `mesa-servidor`.
 - Las copias, sin red: `node tests/huellas.mjs` y `node tests/copia-fuera.mjs` (un restic inventado, y `launchctl` y los avisos de macOS también); con `--con-restic`, además
   una copia y una vuelta con el restic de verdad en una carpeta temporal. Antes de cada PR que toque `tools/copia-fuera.mjs`, con las dos.
+- La copia de la base (D-1015 a D-1018), sin red: `node tests/copia-base.mjs` (restic, Postgres y `fly` inventados). Con Postgres 17 de verdad y la imagen de
+  la máquina, la Action `copia.yml` en cada PR que la toque. Antes de cada PR que toque `tools/copia-*.mjs`, `fly-copia/`, `servidor/mesa.sql` o `servidor/esquema.sql`, en verde.
 - Las órdenes de `tools/web.mjs` que tocan el real sin vuelta atrás (`borrar-cliente`, `mesa-version`, `quitar`, la inactividad de
   `entrada`), sin red: `node tests/ordenes-real.mjs`. Antes de cada PR que toque `tools/web.mjs`, en verde.
 - No sirvas la carpeta del repo: expondría `.env`, y el servidor de preview no puede leer carpetas
@@ -213,7 +215,8 @@ Aquí, el mapa y las reglas.
   `guardia real --si` (si no, la Mesa avisa «No puedo mandarte los correos de la guardia»).
 - La llave de la guardia (`GUARDIA_PRUEBAS_LLAVE`, `GUARDIA_REAL_LLAVE`) y la de los vídeos (`VIDEOS_PRUEBAS_LLAVE`, `VIDEOS_REAL_LLAVE`)
   las crean igual, una vez, `tools/web.mjs guardia` y `tools/web.mjs videos`; `COPIA_CLAVE` (la
-  del repositorio de las copias) la pone Kevin y la guarda también en su app Contraseñas: sin ella la copia no se puede leer.
+  del repositorio de las copias) la pone Kevin y la guarda también en su app Contraseñas: sin ella la copia no se puede leer. Las de la copia de la base (`COPIA_NUBE_CLAVE`,
+  `COPIA_BASE_PRUEBAS_CLAVE`, `COPIA_BASE_REAL_CLAVE`) las crea una vez cada orden; `SUPABASE_ENSAYO_…`, las pone Kevin, solo para devolverla.
 - Las de Supabase (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_REAL_TOKEN`, `SUPABASE_PRUEBAS_*`, `SUPABASE_*`) y las del buzón de los códigos (`SMTP_*`) viven igual, solo en `.env`; las lee
   `tools/web.mjs`. Solo la clave «publishable» puede ir en una página (está hecha para eso, con los permisos por fila). Solo claves
   nuevas (`sb_publishable_…`, `sb_secret_…`): las heredadas (anon, service_role) están apagadas y revocadas (D-280); `tools/web.mjs` no
@@ -225,6 +228,6 @@ Aquí, el mapa y las reglas.
 - `.env`, y la línea `.env` de `.gitignore`.
 - `.claude/`: excluido de git en `.git/info/exclude`; `.claude/skill/` es otro repo. `.claude/guardia.json` y `.claude/copia.json`, fuera de
   git (el R2 de Zernio y las fechas no van al repo).
-- Las copias con restic: nunca `forget` ni `prune`; su llave (en `~/.ssh`) no va en la copia; la tarea de cada noche (`programar`), solo con el
+- Las copias con restic: nunca `forget` ni `prune`, tampoco en la de la nube; la llave de la máquina, solo la que añade (D-1016); su llave (en `~/.ssh`) no va en la copia; la tarea de cada noche (`programar`), solo con el
   OK de Kevin y desde la carpeta base (D-993). El DNS del portal se cambia con Kevin. `videos <p>` sube el tope global de archivos del
   proyecto (hace falta el plan Pro).

@@ -173,6 +173,8 @@ await caso('JT385', async () => {   // Un archivo malo no para a los demás, y e
   MAL.clear(); r = await nube(); ok(r.code === 0 && bajados().length === 4 && estado().apuntadas.length === 1, 'la noche siguiente, ya sanos: baja solo esos cuatro y cuenta como buena', r.out);
   const raro = pon('mesa', 'files/sin-huella.jpg'); r = await nube(); ok(r.code === 1 && !estado().espejo[raro] && !r.out.includes('sin-huella'), 'uno de «mesa» cuyo nombre no es una huella no se da por copiado', r.out);
   const fac = pon('facturas', 'cliente uno/Cliente Uno enero.pdf'); MAL.set(fac, 500); r = await nube(); ok(r.code === 1 && r.j.cuales.some(x => /^facturas\/#[0-9a-f]{12}: /.test(x)) && !/cliente uno/i.test(r.out), 'una factura que falla se nombra sin decir de quién es', r.out);
+  const f2 = pon('facturas', 'c/F-2.pdf', randomBytes(900)), f3 = pon('finanzas', 'tiques/3.webp', randomBytes(900)); MAL.clear(); MAL.set(f2, 'corto'); MAL.set(f3, 'largo'); r = await nube();
+  ok(r.code === 1 && estado().espejo[fac] && !estado().espejo[f2] && !estado().espejo[f3] && r.j.cuales.some(x => /^facturas\/.*llegó cortado/.test(x)), 'donde el nombre no es la huella, uno que llega cortado o de más tampoco entra', r.out);
 });
 
 await caso('JT386', async () => {   // Tres malos en el mismo grupo no son «el almacén no va»; todos, sí

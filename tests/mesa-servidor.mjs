@@ -75,6 +75,7 @@ const sha = t => createHash('sha256').update(t).digest('hex');
 const RUN = randomBytes(4).toString('hex');
 const PRE = `prueba-${RUN}-`;                         // las claves de esta pasada (todas las de prueba empiezan por «prueba-»)
 const DA = 'prueba-a-' + RUN, DB = 'prueba-b-' + RUN;  // dos ordenadores inventados
+const CUANDO = '2001-01-01T03:00:00.123456+00:00';   // cuándo entró en la copia lo inventado: ninguna de verdad puede llevar esa hora, y así se limpia aunque su archivo ya no esté
 const ALM = 'pruebas';                                 // un almacén inventado
 const APP = '4.10';
 const TOPE = { cambios: 500, valor: 2097152, lote: 4194304 };   // los de mesa_escribir
@@ -149,7 +150,7 @@ async function limpiarOriginales() {
   if (!(await sql(`select to_regclass('mesa.espejo') is not null as hay`))[0].hay) return;
   const mios = (await sql(`select o.name from storage.objects o join auth.users u on u.id::text = o.owner_id where o.bucket_id = 'originales' and u.email in (${Object.values(CORREO).map(c => `'${c}'`).join(', ')})`)).map(x => x.name);
   const lista = mios.length ? `(${mios.map(x => `'${x}'`).join(', ')})` : `('')`;
-  await sql(`delete from mesa.espejo where almacen like 'prueba%' or ruta like '${ALM}/%' or (almacen = 'originales' and ruta in ${lista});
+  await sql(`delete from mesa.espejo where copiado = '${CUANDO}' or almacen like 'prueba%' or ruta like '${ALM}/%' or (almacen = 'originales' and ruta in ${lista});
     delete from mesa.archivos a where a.ruta like '${ALM}/%' or (a.almacen = 'originales' and a.ruta in ${lista})
       or exists (select 1 from mesa.archivos_clientes c where c.sha256 = a.sha256 and c.cliente like 'prueba-%');`);
   const quita = async (b, rutas) => { const d = await pedir(`${P.url}/storage/v1/object/${b}`, { method: 'DELETE', headers: { ...cab(S), 'Content-Type': 'application/json' }, body: { prefixes: rutas } }); if (!d.ok) throw new Fallo(`no se pudieron borrar los archivos de ${b}: ${d.text}`); };
@@ -1051,6 +1052,7 @@ async function main() {
     const filaA = async s => (await sql(`select a.*, (select jsonb_agg(c.cliente order by c.cliente) from mesa.archivos_clientes c where c.sha256 = a.sha256) as de from mesa.archivos a where a.sha256 = '${s}'`))[0] || null;
     const cuantos = async () => +(await sql('select count(*) as n from mesa.archivos'))[0].n;
     const fallo = (q, i, codigo) => bien(q) && q.json.archivos[i].ok === false && q.json.archivos[i].codigo === codigo && !!q.json.archivos[i].mensaje;
+    const espejos = async () => +(await sql('select count(*) as n from mesa.espejo'))[0].n, esp0 = await espejos();
     const n0 = await cuantos(), objetos = async () => +(await sql(`select count(*) as n from storage.objects where bucket_id = '${B}'`))[0].n, obj0 = (await objetos()) - 2;   // menos los dos de arriba
     r = await ap([uno('falta')]); ok(fallo(r, 0, 'no_esta') && r.json.apuntados === 0 && r.json.fallan === 1 && !(await filaA(sh('falta'))), 'AO6 uno que no está arriba: «no_esta», y no se apunta', r.text);
     r = await ap([uno('uno', { tam: T1 + 1 })]); ok(fallo(r, 0, 'peso') && r.json.archivos[0].arriba === T1 && !(await filaA(sh('uno'))), 'AO6 uno que arriba pesa otra cosa: «peso», con lo que pesa, y no se apunta', r.text);
@@ -1097,7 +1099,7 @@ async function main() {
     ok((await cuantos()) === n0 + 5, 'AO14 y solo están los cinco archivos que de verdad llegaron');
 
     // ver: lo que dice, y el espejo
-    const V = async s => { const q = await ver(s); return bien(q) ? q.json.archivos[0] : { error: q.text }; }, CUANDO = '2026-12-30T03:00:00+00:00';
+    const V = async s => { const q = await ver(s); return bien(q) ? q.json.archivos[0] : { error: q.text }; };
     const espejo = (ruta, tam, s, al = B) => sql(`insert into mesa.espejo (almacen, ruta, tam, sha256, copiado) values ('${al}', '${ruta}', ${tam}, '${s}', '${CUANDO}') on conflict (almacen, ruta) do update set tam = excluded.tam, sha256 = excluded.sha256`);
     r = await ver(sh('uno'), sh('falta'), 'x', h(OG)); f = bien(r) && r.json.archivos.find(x => x.sha256 === sh('uno'));
     ok(bien(r) && r.json.archivos.length === 2 && f && f.tam === T1 && f.tipo === 'image/jpeg' && f.almacen === B && f.ruta === O1 && f.llego && f.borrado === null && f.clientes.length === 4 && f.arriba === true && f.copiado === null && f.copia_mal === false, 'AO15 ver: los apuntados con todo lo suyo; los que no han llegado no salen; sin copia, `copiado` nulo', r.text);
@@ -1163,7 +1165,8 @@ async function main() {
     } finally { await sql('drop policy if exists mesa_originales_prueba_abierta on storage.objects'); }
 
     await limpiarOriginales();
-    ok((await cuantos()) === n0 && (await objetos()) === obj0 && !(await sql(`select 1 from storage.buckets where id = '${PEQ}' union all select 1 from mesa.espejo where almacen in ('${B}', 'prueba') or ruta like '${ALM}/%'`)).length, 'AO22 lo inventado, fuera: ni un archivo, ni una fila, ni el almacén pequeño');
+    const queda = { archivos: (await cuantos()) - n0, objetos: (await objetos()) - obj0, espejo: (await espejos()) - esp0, almacen: (await sql(`select 1 from storage.buckets where id = '${PEQ}'`)).length };
+    ok(Object.values(queda).every(x => x === 0), 'AO22 lo inventado, fuera: ni un archivo, ni una fila, ni el almacén pequeño', JSON.stringify(queda));
   }
 
 

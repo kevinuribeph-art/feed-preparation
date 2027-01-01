@@ -1058,7 +1058,7 @@
     const nu = await tx('nube.js'), ct = nu.slice(nu.indexOf('function chipTexto'), nu.indexOf('let PINTADO'));
     igual((ct.match(/'ok'/g) || []).length, 2, 'más de dos «ok» en chipTexto');   // lot 5 (D-565): «Mirando», quiet, while the Mesa is on another device
     ok(/\['ok', 'Mirando', ''\]/.test(ct), 'el segundo «ok» no es el «Mirando» de la Mesa en otro aparato');
-    ok(/case 'guardado': return \[e\.cola \|\| nf \? 'sube' : 'ok', nf \? .* : 'En la nube'/.test(ct), '«ok» no es «En la nube» sin nada pendiente');
+    ok(/case 'guardado': return \[e\.cola \|\| nf \|\| no \? 'sube' : 'ok', nf \? .* : 'En la nube'/.test(ct), '«ok» no es «En la nube» sin nada pendiente');
     ok(/ESTADO\.sinSubir && X\(\)\.NUBE\.activa \? 'aviso'/.test(nu), 'lo que quedó sin subir no pasa a «aviso»');
   });
 

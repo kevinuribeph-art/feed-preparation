@@ -1885,7 +1885,7 @@
     return { blob: b, sha256: sha, tam: b.size, tipo: b.type, almacen: tal ? 'mesa' : 'originales', ruta: tal ? s.ruta : EXT_ORIGINAL.includes(ext) ? `${sha}.${ext}` : null, clientes: clientesDe(k, v) };
   }
   let PARTES_O = null;
-  const partesO = () => PARTES_O || (G.MesaPartes ? (PARTES_O = G.MesaPartes.crear({ almacen: 'originales', que: 'los originales', token: () => sb().token(),
+  const partesO = () => PARTES_O || (G.MesaPartes ? (PARTES_O = G.MesaPartes.crear({ almacen: 'originales', que: 'los originales', token: () => (ALM_TEST ? Promise.resolve('de-prueba') : sb().token()),
     proyecto: () => (ALM_TEST ? ALM_TEST.proyecto || null : sb() && X().proyectoWeb ? X().proyectoWeb() : null), trozo: () => (ALM_TEST && ALM_TEST.trozo) || 0,
     red: (url, op) => (ALM_TEST ? (ALM_TEST.red ? ALM_TEST.red(url, op) : Promise.reject(new Error('sin red: una prueba'))) : G.fetch(url, op)) })) : null);   // la batería, nunca la red
   const nOrig = n => `${n.toLocaleString('es-ES')} ${n === 1 ? 'original' : 'originales'}`;

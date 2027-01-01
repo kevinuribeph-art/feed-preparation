@@ -191,7 +191,8 @@ vive en `.env`. **Lleva** la base entera: la Mesa, la web de los clientes, Finan
 código. **No lleva** las fotos ni los vídeos, las funciones, los secretos, los ajustes de entrada, las sesiones abiertas ni las tareas
 programadas: eso lo ponen las órdenes de siempre.
 
-Nunca devuelve nada a un proyecto con algo dentro, ni al real ni al de pruebas: solo a uno nuevo y vacío.
+Nunca devuelve nada a un proyecto con algo dentro, ni al real ni al de pruebas: solo a uno nuevo y vacío. Ensayado el 01/01/2027 con la base
+de pruebas: la vuelta tardó un minuto y salió igual.
 
 1. **Qué copia hay:** `node tools/copia-fuera.mjs estado --etiqueta=base`, y `comprobar --etiqueta=base` la baja y mira que está entera.
 2. **El proyecto nuevo,** en Fráncfort y sin tocar nada dentro (Kevin, en el panel). Al final de `.env`, `SUPABASE_ENSAYO_REF` (su

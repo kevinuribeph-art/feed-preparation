@@ -63,7 +63,11 @@ export function maquina({ Fallo, nube, op }) {
     const desde = { cwd: join(dir, 'c') };
     const imagen = ['--dockerfile', join(dir, 'c', 'fly-copia', 'Dockerfile'), '--build-depot=false'], talla = ['--region', REGION, '--vm-size', 'shared-cpu-1x', '--vm-memory', '512', '--restart', 'no', '--skip-dns-registration', '--detach'];
     const orden = que === 'poner' ? ['base', cual, '--si'] : ['volver-base', '--de=' + cual, '--si'], ya = que === 'poner' ? (lista() || []).find(x => x.name === NOMBRE) : null;
-    if (ya) corre(['machine', 'update', ya.id, '-a', nube.app, ...imagen, '--command', orden.join(' '), '--schedule', 'daily', '--yes'], desde);
+    if (ya) {
+      corre(['machine', 'update', ya.id, '-a', nube.app, ...imagen, '--command', orden.join(' '), '--schedule', 'daily', '--yes'], desde);
+      // A una máquina parada, `update` la deja parada hasta mañana: se lanza ya, que es cuando se ve si va bien
+      const va = (lista() || []).find(x => x.id === ya.id); if (!va || !/^start/.test(va.state)) corre(['machine', 'start', ya.id, '-a', nube.app]);
+    }
     else corre(['machine', 'run', '.', '-a', nube.app, '--name', que === 'poner' ? NOMBRE : 'vuelta', ...(que === 'poner' ? ['--schedule', 'daily'] : ['--rm']), ...talla, ...imagen, '--', ...orden], desde);
     // Va lo que hay en el commit, no lo que haya sin guardar en la carpeta: se dice cuál es y si había algo a medias
     const g = (...x) => String(spawnSync('git', ['-C', RAIZ, ...x], { encoding: 'utf8' }).stdout || '').trim();

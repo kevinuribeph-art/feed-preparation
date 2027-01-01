@@ -1442,6 +1442,7 @@ async function main() {
     {
       const { listaSql } = await import('../tools/copia-nube.mjs');
       const lista = async al => (await sql(`select (${listaSql(al)}) as l`))[0].l, FPDF = `prueba-copia-${RUN}/f.pdf`;
+      try {
       for (const q of [[B, de('copia1'), foto('copia1')], ['facturas', FPDF, Buffer.from('%PDF-1.4 uno'), 'application/pdf']]) { r = await sube(...q); if (!r.ok) throw new Fallo(`el almacén de pruebas no guardó ${q[0]}: ${r.status} ${r.text}`); }
       const mios = new Set([de('copia1'), FPDF]), falta = async () => (await lista()).faltan.filter(x => mios.has(x.ruta));
       let l = await falta(); const x1 = l.find(x => x.ruta === de('copia1')), x2 = l.find(x => x.ruta === FPDF);
@@ -1458,7 +1459,10 @@ async function main() {
       z = await apu(Array.from({ length: 501 }, () => E1)); ok(z.ok === false && z.error.codigo === 'tope', 'AO24 más de 500 de una vez: «tope»', JSON.stringify(z).slice(0, 200));
       const q = (await sql(`select bool_or(has_function_privilege(r, 'mesa.copia_espejo(jsonb)', 'execute')) as alguien, (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'mesa.copia_espejo(jsonb)'::regprocedure) as cerrada from unnest(array['anon', 'authenticated', 'service_role']) r`))[0];
       ok(q.alguien === false && q.cerrada === true, 'AO24 no la puede llamar nadie por la API, ni con la clave secreta', JSON.stringify(q));
-      r = await SK('DELETE', 'object/facturas', { tipo: 'application/json', body: { prefixes: [FPDF] } }); await sql(`delete from mesa.espejo where (almacen = 'facturas' and ruta = '${FPDF}') or (almacen = '${B}' and ruta = '${de('copia1')}')`);
+      } finally {
+        for (let i = 0; i < 5; i++) { r = await SK('DELETE', 'object/facturas', { tipo: 'application/json', body: { prefixes: [FPDF] } }); if (r.ok) break; await espera(500); }
+        await sql(`delete from mesa.espejo where (almacen = 'facturas' and ruta = '${FPDF}') or (almacen = '${B}' and ruta = '${de('copia1')}')`);
+      }
     }
 
     // la cola de la Mesa de verdad (nube.js y partes.js, tal cual) contra este servidor: por partes, con dos cortes y «cerrando» en medio (D-1062, D-1064)

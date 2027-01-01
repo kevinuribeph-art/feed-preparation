@@ -34,8 +34,9 @@ const CORTE = 15 * 60000;                          // un archivo que tarda más,
 export const rutaBuena = r => typeof r === 'string' && r.length > 0 && r.length <= 1024 && !/[\u0000-\u001f\u007f\\]/.test(r) && r.split('/').every(x => x !== '' && x !== '.' && x !== '..' && Buffer.byteLength(x) <= 255);
 // La huella que dice el nombre, en los almacenes donde el nombre es la huella; '' si no la dice (y entonces no vale), null si no toca
 const delNombre = (almacen, ruta) => (DE_HUELLA.includes(almacen) ? (ruta.split('/').pop().match(/^([0-9a-f]{64})\.[a-z]+$/) || [])[1] || '' : null);
-// Cómo se nombra un archivo en lo que se imprime: el almacén y el principio de su nombre, nunca su carpeta (puede ser un cliente)
-const corta = (almacen, ruta) => `${almacen}/…${ruta.split('/').pop().slice(0, 12)}…`;
+// Cómo se nombra un archivo en lo que se imprime: el almacén y el principio de su huella. Donde el nombre no es una huella puede decir de quién es
+// (una factura): entonces, el principio de la huella de su ruta (`#…`), que basta para encontrarlo en la base
+const corta = (almacen, ruta) => { const h = delNombre(almacen, ruta); return h ? `${almacen}/${h.slice(0, 12)}…` : `${almacen}/#${createHash('sha256').update(ruta).digest('hex').slice(0, 12)}`; };
 const huella = f => new Promise((ok, mal) => { const h = createHash('sha256'); let n = 0; createReadStream(f).on('data', d => { n += d.length; h.update(d); }).on('end', () => ok({ sha: h.digest('hex'), n })).on('error', mal); });
 const archivos = (dir, de = '') => readdirSync(join(dir, de), { withFileTypes: true }).flatMap(x => (x.isDirectory() ? archivos(dir, join(de, x.name)) : [join(de, x.name)]));
 

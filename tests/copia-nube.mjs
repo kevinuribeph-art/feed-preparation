@@ -171,7 +171,8 @@ await caso('JT385', async () => {   // Un archivo malo no para a los demás, y e
   const ids = JSON.parse(directo('snapshots', '--json', '--tag', 'nube-pruebas').stdout).map(x => directo('ls', x.id).stdout).join(''); ok(!ids.includes(otro.split('/')[1]) && ids.includes(t[0].split('/')[1]), 'en la caja no entra ninguno de los malos');
   ok(bajados().filter(x => x === cae).length === 3, 'cada uno lo intenta tres veces', bajados().filter(x => x === cae).length);
   MAL.clear(); r = await nube(); ok(r.code === 0 && bajados().length === 4 && estado().apuntadas.length === 1, 'la noche siguiente, ya sanos: baja solo esos cuatro y cuenta como buena', r.out);
-  const raro = pon('mesa', 'files/sin-huella.jpg'); r = await nube(); ok(r.code === 1 && !estado().espejo[raro], 'uno de «mesa» cuyo nombre no es una huella no se da por copiado', r.out);
+  const raro = pon('mesa', 'files/sin-huella.jpg'); r = await nube(); ok(r.code === 1 && !estado().espejo[raro] && !r.out.includes('sin-huella'), 'uno de «mesa» cuyo nombre no es una huella no se da por copiado', r.out);
+  const fac = pon('facturas', 'cliente uno/Cliente Uno enero.pdf'); MAL.set(fac, 500); r = await nube(); ok(r.code === 1 && r.j.cuales.some(x => /^facturas\/#[0-9a-f]{12}: /.test(x)) && !/cliente uno/i.test(r.out), 'una factura que falla se nombra sin decir de quién es', r.out);
 });
 
 await caso('JT386', async () => {   // Tres malos en el mismo grupo no son «el almacén no va»; todos, sí
@@ -253,7 +254,7 @@ await caso('JT391', async () => {   // Muchos
 
 ahora = 'JT392'; if (!SOLO) {   // Lo que no sale nunca
   const t = TODO.join('\n') + (existsSync(join(DIR, 'restic.log')) ? readFileSync(join(DIR, 'restic.log'), 'utf8') : '');
-  ok(!Object.values(K).some(k => t.includes(k)), 'ninguna clave en lo impreso ni en lo que recibe restic'); ok(!/cliente uno|token=/.test(TODO.join('\n')), 'ni la carpeta de un cliente, ni un enlace');
+  ok(!Object.values(K).some(k => t.includes(k)), 'ninguna clave en lo impreso ni en lo que recibe restic'); ok(!/cliente uno|token=/i.test(TODO.join('\n')), 'ni la carpeta de un cliente, ni un enlace');
 }
 srv.close(); srv.closeAllConnections(); rmSync(DIR, { recursive: true, force: true }); void appendFileSync; void statSync;
 console.log(fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`); process.exit(fallos ? 1 : 0);

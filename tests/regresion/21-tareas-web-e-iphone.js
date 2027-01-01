@@ -378,7 +378,7 @@
       const key = await xdTablero([xdPub('i1', 'XD 2.1', '2027-01-05')]);
       await M.flush();
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [39, 44], 'las versiones');   // al día a propósito: v39 e IndexedDB 44 desde la 5.34 (D-858); v38 e IndexedDB 43 desde la 5.32 (D-836); v37 e IndexedDB 42 desde la 5.23 (D-783); v36 e IndexedDB 41 desde la 5.15 (D-732); v35 e IndexedDB 40 desde la 5.08 (D-645); v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
+      igual(d.v, V_ARCHIVO, 'la versión del archivo'); igual([V_ARCHIVO, M._in.xfer.IDB], [39, 45], 'las versiones');   // al día a propósito: IndexedDB 45 desde la 5.54 (D-1022); v39 e IndexedDB 44 desde la 5.34 (D-858); v38 e IndexedDB 43 desde la 5.32 (D-836); v37 e IndexedDB 42 desde la 5.23 (D-783); v36 e IndexedDB 41 desde la 5.15 (D-732); v35 e IndexedDB 40 desde la 5.08 (D-645); v34 e IndexedDB 39 desde la 5.07 (D-637); v33 e IndexedDB 38 desde la 5.00 (D-599); v32 e IndexedDB 37 desde la 4.99 (D-590); v31 e IndexedDB 36 desde la 4.77 (D-471); v30 e IndexedDB 35 desde la 4.73 (D-430)
       igual(d.boards.find(b => b.key === key).slots[0].name, 'XD 2.1 ENE', 'el archivo sin el sufijo');
       const v28 = JSON.parse(JSON.stringify(d)); v28.v = 28;
       v28.boards.forEach(b => (b.slots || []).forEach(s => { s.name = 'XD 2.1'; if (s.notionName != null) s.notionName = 'XD 2.1'; }));
@@ -1190,7 +1190,7 @@
     sesiones: [...sv.db.sesiones.filter(x => x.cliente_id === cli).map(x => ({ ...x })), ...mas], publicaciones: [], pagos: []
   });
   prueba('XG3', 'El portal dice de una sesión lo mismo que su «Vista cliente» (D-429), lado a lado con los mismos datos: el tipo («Sesión de vídeo», nunca dos veces si es su nombre) y la hora de fin, en la fila de un esporádico, en su hoja y en la lista de un cliente de solo contenido («Sesión de vídeo · 09:00 – 14:00», cada parte sin partir); el año si no es este; una reunión sin nombre y un fin antes de su inicio, igual; lo enviado antes (sin tipo y el fin a las 23:59) se lee como hasta la 4.72', async () => {
-    await tablero([pub(1)]); await sinTareas();   // with the real clock: its web (with the real today) and its «Vista cliente» read the same year
+    await tablero([pub(1)]); await sinTareas(); M._test.reloj(null);   // with the real clock: its web (with the real today) and its «Vista cliente» read the same year. Since 2027, said here: the battery's own clock is in 2026
     const S = () => M.sesiones._test, D1 = n => fxDia(n), M3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     const dc = d => `${+d.slice(8, 10)} ${M3[+d.slice(5, 7) - 1]}${d.slice(0, 4) !== M._in.hoy().slice(0, 4) ? ' ' + d.slice(0, 4) : ''}`, duro = x => x.replace(/ /g, '\u00a0');
     try {
@@ -1242,7 +1242,7 @@
       });
       await epFin();
       // a client of «Solo contenido»: its list of what comes, the same rows
-      await tableroContenido();
+      await tableroContenido(); M._test.reloj(null);   // epFin puts the battery's clock back
       const sc = [await S().crear({ txt: 'Vídeo SC XG3', clase: 'video', fecha: D1(10), hora: '09:00', fin: { fecha: D1(10), hora: '14:00' }, clientes: [CLIENTE], visible: true }),
         await S().crear({ txt: 'Foto SC XG3', clase: 'foto', fecha: D1(11), hora: '10:00', fin: { fecha: D1(12), hora: '18:00' }, clientes: [CLIENTE], visible: true }),
         await S().crear({ txt: 'Libre SC XG3', clase: 'libre', fecha: D1(13), fin: { fecha: D1(14) }, clientes: [CLIENTE], visible: true }),
@@ -1279,7 +1279,7 @@
           igual(diasP, [dc(D1(400))], 'el día de la del año que viene, con su año, como su «Vista cliente»');
         });
       });
-    } finally { await vistaCliente(false); await epFin(); }
+    } finally { M._test.reloj(RELOJ_PRUEBAS); await vistaCliente(false); await epFin(); }
   });
 
   // «Cómo fue» con los seguidores (D-430): las cuatro fichas, como las lee el cliente

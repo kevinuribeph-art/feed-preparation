@@ -60,7 +60,7 @@
       await jqCargar(jqCob('jq3-a', { cobrada: '2026-12-02', efectivo: true }), jqCob('jq3-b', { periodo: '2026-11', emitida: '2026-11-01', vence: '2026-11-20', cobrada: '2026-11-10' }));
       const antes = [await jqRec('jq3-a'), await jqRec('jq3-b')];
       const d = JSON.parse(await (await M.exportAll({ returnBlob: true })).text());
-      igual([d.v, M._in.xfer.IDB], [39, 44], 'las versiones');   // al día a propósito: v39 e IndexedDB 44 desde la 5.34 (D-858); v38 e IndexedDB 43 desde la 5.32 (D-836); v37 e IndexedDB 42 desde la 5.23 (D-783)
+      igual([d.v, M._in.xfer.IDB], [39, 45], 'las versiones');   // al día a propósito: IndexedDB 45 desde la 5.54 (D-1022); v39 e IndexedDB 44 desde la 5.34 (D-858); v38 e IndexedDB 43 desde la 5.32 (D-836); v37 e IndexedDB 42 desde la 5.23 (D-783)
       igual(d.cobros.find(r => r.id === 'jq3-a').efectivo, true, 'el archivo no lo lleva');
       await M._test.cobBorrarTodo(); let r = await M.importData(d, { confirm: false }); ok(r && !r.error, 'importar: ' + json(r)); await CB().leer(true);
       igual([await jqRec('jq3-a'), await jqRec('jq3-b')], antes, 'la vuelta no es la ida');

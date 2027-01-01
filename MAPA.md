@@ -27,7 +27,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   contraseña en cada ventana nueva, el código de la app a los 30 días, el alta, «¿Olvidaste?» y la pantalla de carga; guarda la
   sesión cifrada con la contraseña; va antes que la nube, que crea la sesión al cargar), `cambios.js` (el motor de cambios, D-1002 a D-1007,
   `window.NubeCambios`: qué cambió en un registro, campo a campo (`diferencia`), ponerlo en otro (`aplicar`) sumar lo de aquí a lo que llega (`fusionar`) y «me quedo la mía» (`insistir`), con las
-  reglas de cada almacén en `REGLAS`, `GRUPOS` y `CUELGAN`; puro, sin DOM, red, reloj ni `window.MESA`; todavía no lo llama nadie, y `movil.html` no lo carga), `nube.js` (la nube: sube
+  reglas de cada almacén en `REGLAS`, `GRUPOS` y `CUELGAN`; puro, sin DOM, red, reloj ni `window.MESA`; lo llama `nube.js`, en sombra, y `movil.html` no lo carga), `nube.js` (la nube: sube
   por detrás cada cambio del diario y, al abrir, baja lo último antes de dibujar; una Mesa a la vez entre ordenadores; apagada
   salvo que se active en un navegador, D-253 a D-257; con ella, las fotos suben y bajan con su worker `nube-fotos.js`, D-259), `arranque.js` (abre la Mesa) y `vigia.js` (marca los módulos que no
   cargan y avisa de lo que bloquea la CSP); y, en async, `kits/motor.js` (motor de
@@ -66,7 +66,8 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   propio esquema `mesa` y sus permisos, el servidor guarda también la Mesa (traspaso C, D-251): `servidor/mesa.sql`; el contrato,
   en `.claude/rediseno/traspaso/contrato.md`. Cada escritura en IndexedDB se apunta en el almacén `diario` (D-250) y, al completarse, se avisa a las otras pestañas por el canal `mesa-feed` de lo que escribió, por piezas (D-546); oírlas y repintar solo esa pieza (`MESA._in.piezas`: `oir`, `pintar`, `aLaVista`, D-547 a D-550) lo hace la ventana que mira (D-559). Con `nube.js`
   encendida (D-253), la Mesa de Kevin sube allí cada cambio y baja lo último al abrir; lo que sabe del servidor, en el almacén
-  `nube` (IndexedDB 23). Desde el esquema 5 (D-278), dos disparadores en `auth.sessions` y `auth.one_time_tokens` apuntan en la
+  `nube` (IndexedDB 23), y el último valor de cada registro que bajó o que el servidor confirmó, en `bases` (IndexedDB 45, D-1022), con el que
+  calcula por detrás, en sombra, los cambios que mandaría (D-1023 a D-1027; `MESA.nube.sombra()`, solo cuentas). Desde el esquema 5 (D-278), dos disparadores en `auth.sessions` y `auth.one_time_tokens` apuntan en la
   actividad las entradas y los códigos del portal, que la Mesa enseña en «Avisos»; nunca paran una entrada. Desde el esquema 6
   (D-298, D-299), «Es mío» / «No lo reconozco» de un aparato nuevo (el segundo cierra todas las sesiones) y el «Visto» de los
   avisos se guardan en el servidor; `es_dueno()` pide además que la sesión siga abierta en `auth.sessions` (`sesion_viva()`). Desde

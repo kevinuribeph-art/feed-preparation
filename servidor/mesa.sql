@@ -45,7 +45,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 15;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012). 14: el almacén `originales`, de quién es cada archivo y el espejo de la copia («varios aparatos», lote 5, D-1032). 15: quién hizo cada cambio y una sola puerta («varios aparatos», lote 6, D-1042, D-1043)
+  v_archivo constant integer := 16;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012). 14: el almacén `originales`, de quién es cada archivo y el espejo de la copia («varios aparatos», lote 5, D-1032). 15: quién hizo cada cambio y una sola puerta («varios aparatos», lote 6, D-1042, D-1043). 16: el timbre («varios aparatos», lote 7, D-1052)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -374,9 +374,44 @@ create or replace function mesa.turno_json(t mesa.turno, yo text) returns jsonb
     'hora', now());
 $$;
 
+-- El timbre (esquema 16, D-1052): avisa al momento de que hay algo nuevo a quien esté oyendo. Manda al canal privado `mesa` del tiempo
+-- real el suceso `cambio` con el último número de orden y nada más: ni un dato, ni un nombre, ni de qué aparato viene. Es un mensaje,
+-- nunca una tabla publicada, y sale cuando la escritura se confirma (si se deshace, no suena). Solo ahorra la espera: lo nuevo se baja
+-- con `mesa_bajar`, y quien se lo pierda lo baja igual la próxima vez. Quién lo oye: las políticas `mesa_timbre_…`, al final.
+--   · Nunca rompe ni frena una escritura: lo que falle se queda aquí, apuntado una vez al día (`timbre_fallo`), y no espera más de
+--     medio segundo por cada cosa.
+--   · `realtime.send` se calla sus propios fallos, así que se mira si el mensaje está (por su número: la hora la pone Supabase, y
+--     según su versión es la de ahora o la de cuando empezó la escritura).
+--   · Supabase guarda los mensajes por días, y el hueco de cada día lo abre cuando alguien se conecta. Sin el de hoy no hay nadie
+--     oyendo: no se manda y no es un fallo. Un hueco que no se entiende cuenta como bueno: ante la duda, suena.
+create or replace function mesa.timbre(p_orden bigint) returns void
+  language plpgsql volatile set search_path = '' set lock_timeout = '500ms' as $$
+declare
+  v_ya timestamp := timezone('utc', clock_timestamp());
+begin
+  if (select c.relkind = 'p' from pg_catalog.pg_class c where c.oid = 'realtime.messages'::regclass) and not exists (
+    select 1 from pg_catalog.pg_inherits i join pg_catalog.pg_class c on c.oid = i.inhrelid,
+      lateral regexp_match(pg_catalog.pg_get_expr(c.relpartbound, c.oid), '^FOR VALUES FROM \(''([0-9: .-]+)''\) TO \(''([0-9: .-]+)''\)$') d
+     where i.inhparent = 'realtime.messages'::regclass and (d is null or (v_ya >= d[1]::timestamp and v_ya < d[2]::timestamp))) then
+    return;
+  end if;
+  perform realtime.send(jsonb_build_object('orden', p_orden), 'cambio', 'mesa', true);
+  if not exists (select 1 from realtime.messages m where m.topic = 'mesa' and m.extension = 'broadcast' and m.private
+                    and m.inserted_at >= timezone('utc', now()) and m.payload ->> 'orden' = p_orden::text) then
+    raise exception 'realtime.send no ha dejado el mensaje';
+  end if;
+exception when others then
+  begin
+    if not exists (select 1 from mesa.actividad a where a.tipo = 'timbre_fallo' and a.hora > now() - interval '1 day') then
+      perform mesa.apuntar('timbre_fallo', null, jsonb_build_object('codigo', sqlstate, 'error', left(sqlerrm, 200)));
+    end if;
+  exception when others then null;
+  end;
+end $$;
+
 revoke all on function mesa.version_num(text), mesa.app_ok(text), mesa.epoca(), mesa.rechazo(text, integer, text, jsonb),
   mesa.apuntar(text, text, jsonb), mesa.rechazar(text, text, jsonb, jsonb), mesa.ajeno(text, text), mesa.sin_codigo(text, text), mesa.puerta(text, text), mesa.validar(text, text),
-  mesa.hace(timestamptz), mesa.turno_json(mesa.turno, text), mesa.actividad_fija() from public, anon, authenticated, service_role;
+  mesa.hace(timestamptz), mesa.turno_json(mesa.turno, text), mesa.timbre(bigint), mesa.actividad_fija() from public, anon, authenticated, service_role;
 
 -- ───────────────────────── El turno, en dos fases ─────────────────────────
 -- El que llega la pide (`mesa_turno_pedir`); el que la tiene lo ve en su latido (`mesa_turno_latido`), sube su cola y la
@@ -754,6 +789,8 @@ begin
   delete from mesa.actividad where id in (
     select a.id from mesa.actividad a where a.hora < now() - interval '90 days' order by a.hora limit 300);
   perform set_config('mesa.poda', '', true);
+  -- Lo último: avisar a quien esté oyendo, solo si de verdad hay algo nuevo (un lote repetido no avanza nada).
+  if v_ord > t.orden then perform mesa.timbre(v_ord); end if;
   return jsonb_build_object('ok', true, 'turno', v_turno, 'orden', v_ord, 'hora', now(), 'epoca', mesa.epoca(), 'resultados', to_jsonb(v_res));
 end $$;
 
@@ -3117,6 +3154,30 @@ end $$;
 
 revoke all on function public.mesa_archivos_apuntar(jsonb), public.mesa_archivos_ver(text[]) from public, anon, service_role;
 grant execute on function public.mesa_archivos_apuntar(jsonb), public.mesa_archivos_ver(text[]) to authenticated;
+
+-- ───────────────────────── Quién oye el timbre ─────────────────────────
+-- El canal privado `mesa` del tiempo real (D-1053): solo Kevin, con su sesión abierta y el código de su app, lo oye; y nadie lo toca
+-- desde fuera, ni él: solo la base (`mesa.timbre`). Las dos restrictivas lo cierran a cualquier otra política que venga, también de
+-- otra app del mismo proyecto, y no cambian nada en los demás canales. Son dos porque quien no tiene sesión no puede ni llamar a
+-- `es_dueno()`: nombrarla en la suya le cerraría todos los canales. Supabase mira esto al entrar en el canal y cada vez que se le
+-- da un pase nuevo: una sesión cerrada puede seguir oyendo números hasta que caduque su pase (una hora como mucho).
+-- Un proyecto recién creado puede no tener aún esa tabla (la pone Supabase): la Mesa entra igual, sin timbre, y queda apuntado.
+do $$ begin
+  if to_regclass('realtime.messages') is null or to_regprocedure('realtime.topic()') is null then
+    perform mesa.apuntar('timbre_fallo', null, jsonb_build_object('error', 'sin tiempo real al aplicar mesa.sql: aplícalo otra vez cuando esté'));
+    return;
+  end if;
+  drop policy if exists mesa_timbre_oir on realtime.messages;
+  create policy mesa_timbre_oir on realtime.messages for select to authenticated
+    using (extension = 'broadcast' and (select realtime.topic()) = 'mesa' and (select public.es_dueno()));
+  drop policy if exists mesa_timbre_solo_dueno on realtime.messages;
+  create policy mesa_timbre_solo_dueno on realtime.messages as restrictive for all to authenticated
+    using ((topic is distinct from 'mesa' and (select realtime.topic()) is distinct from 'mesa') or (select public.es_dueno()));
+  drop policy if exists mesa_timbre_cerrado on realtime.messages;
+  create policy mesa_timbre_cerrado on realtime.messages as restrictive for all to public
+    using ((topic is distinct from 'mesa' and (select realtime.topic()) is distinct from 'mesa') or current_user = 'authenticated')
+    with check (topic is distinct from 'mesa' and (select realtime.topic()) is distinct from 'mesa');
+end $$;
 
 -- La versión de este archivo, ya aplicado entero (el bloque del principio no deja aplicar uno más viejo).
 update mesa.ajustes set esquema = current_setting('mesa.esquema_archivo')::integer

@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { proyecto, rest, cab, pedir, gestion, tapar, clave, usuarioPorCorreo, Fallo } from '../tools/web.mjs';
 import { conCodigo, verificar } from './codigo-app.mjs';   // Kevin entra con el código de su app (D-262)
+import { oyente } from './oyente.mjs';   // el que oye el timbre (D-1052 a D-1054)
 
 const ARGS = process.argv.slice(2);
 if (ARGS.some(a => !['pruebas', '--sin-red'].includes(a))) { console.error('esta prueba solo corre contra el proyecto de pruebas (o --sin-red)'); process.exit(1); }
@@ -107,8 +108,8 @@ function pu1() {
   ok(hoy.length === (texto.match(/create or replace function/g) || []).length, 'PU1 se leen todas las funciones del archivo', `${hoy.length}`);
   ok([...DE_KEVIN, ...DE_LAS_TAREAS].every(f => nombres.includes('public.' + f)) && nombres.filter(x => /^public\./.test(x)).length === 29, 'PU1 las 22 de Kevin y las 7 de las tareas, y ninguna más', nombres.filter(x => /^public\./.test(x) && ![...DE_KEVIN, ...DE_LAS_TAREAS].includes(x.slice(7))).join(', '));
   const m0 = puertaMal(hoy); ok(!m0.length, 'PU1 las 22 entran por la puerta, lo primero, con su nombre y su aparato; las 7, no; y nadie más decide', m0.join(' · '));
-  const suelto = sinComentarios(texto).split('\n').filter(l => /\b(dueno_cuenta|es_dueno)\s*\(/.test(l) && !/to_regprocedure/.test(l)), enPoliticas = suelto.filter(l => /bucket_id/.test(l));
-  ok(enPoliticas.length === 8 && suelto.length === 10, 'PU1 fuera de la puerta solo lo miran las políticas de los dos almacenes', `${enPoliticas.length} de ${suelto.length}`);
+  const suelto = sinComentarios(texto).split('\n').filter(l => /\b(dueno_cuenta|es_dueno)\s*\(/.test(l) && !/to_regprocedure/.test(l)), enPoliticas = suelto.filter(l => /bucket_id/.test(l)), enTimbre = suelto.filter(l => /realtime\.topic\(\)/.test(l));
+  ok(enPoliticas.length === 8 && enTimbre.length === 2 && suelto.length === 12, 'PU1 fuera de la puerta solo lo miran las políticas de los dos almacenes y dos de las del timbre', `${enPoliticas.length} y ${enTimbre.length} de ${suelto.length}`);
   const ab = sinCerrar(texto); ok(!ab.length, 'PU1 todas las funciones internas se cierran a todos en el archivo, también donde son nuevas', ab.join(', '));
   ok(sinCerrar(texto.replace(' mesa.puerta(text, text),', '')).join() === 'mesa.puerta', 'PU1 caza la puerta abierta');
   // y la regla caza lo que tiene que cazar
@@ -132,6 +133,49 @@ function pu1() {
 }
 pu1();
 // ---- fin del lote 6 (sin red) ----
+// ---- varios-aparatos · lote 7 · el que oye el timbre, sin red (D-1054) ----
+async function ti1() {
+  console.log('TI1 · El que oye el timbre, sin red: con una conexión inventada y los tiempos cortos');
+  const pausa = ms => new Promise(f => setTimeout(f, ms));
+  const hasta = async (f, ms = 3000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await pausa(5); return !!f(); };
+  const todas = [], TEMA = 'realtime:mesa', SI = { status: 'ok', response: {} }, NO = r => ({ status: 'error', response: { reason: r } });
+  let responde = () => SI, late = true;
+  class Falsa {
+    constructor(dir) { this.dir = dir; this.dijo = []; todas.push(this); setTimeout(() => this.onopen && this.onopen(), 1); }
+    send(t) { const m = JSON.parse(t); this.dijo.push(m);
+      if (m.event === 'phx_join') setTimeout(() => { const p = responde(); if (p) this.da({ topic: TEMA, event: 'phx_reply', ref: m.ref, payload: p }); }, 1);
+      if (m.event === 'heartbeat' && late) setTimeout(() => this.da({ topic: 'phoenix', event: 'phx_reply', ref: m.ref, payload: SI }), 1); }
+    close() { this.cerrada = true; }
+    da(m) { this.onmessage && this.onmessage({ data: typeof m === 'string' ? m : JSON.stringify(m) }); }
+    suena(orden, event = 'cambio', topic = TEMA) { this.da({ topic, event: 'broadcast', payload: { type: 'broadcast', event, payload: { id: 'x', orden } } }); }
+  }
+  const abre = (mas = {}) => { const a = { oyo: [], entro: 0, pasos: [] }; todas.length = 0;
+    a.o = oyente({ url: 'https://prueba.invalid', publica: 'sb_publishable_x', pase: async () => 'pase-secreto', oye: n => a.oyo.push(n), entra: () => a.entro++, estado: e => a.pasos.push(e), WS: Falsa, tiempos: { latido: 40, responde: 120, primera: 20, maxima: 900, asentada: 100000 }, ...mas }); return a; };
+  const ult = () => todas[todas.length - 1], fuera = a => a.pasos.filter(x => x.que === 'fuera');
+
+  let a = abre(); await hasta(() => a.entro === 1);
+  const j = ult().dijo[0]; ok(a.entro === 1 && j.topic === TEMA && j.event === 'phx_join' && j.payload.config.private === true && j.payload.access_token === 'pase-secreto', 'TI1 entra en el canal privado con su pase', JSON.stringify(j));
+  ok(/^wss:\/\/prueba\.invalid\/realtime\/v1\/websocket\?/.test(ult().dir) && !ult().dir.includes('pase-secreto'), 'TI1 el pase no va en la dirección', ult().dir);
+  ult().suena(12); ult().suena(13); ult().suena(14, 'otro'); ult().suena(15, 'cambio', 'realtime:otro'); for (const x of [null, '16', 1.5, 0, -3, undefined]) ult().suena(x); ult().da('esto no es json'); ult().da({ topic: TEMA, event: 'broadcast' });
+  ok(JSON.stringify(a.oyo) === '[12,13]', 'TI1 oye cada número y nada más: ni otro suceso, ni otro canal, ni algo que no es un número', JSON.stringify(a.oyo));
+  await hasta(() => ult().dijo.filter(m => m.event === 'heartbeat').length >= 2); ok(a.entro === 1 && ult().dijo.filter(m => m.event === 'heartbeat').length >= 2, 'TI1 late mientras está dentro, y sigue');
+  await a.o.renovar(); ok(ult().dijo.some(m => m.event === 'access_token' && m.payload.access_token === 'pase-secreto'), 'TI1 `renovar` le da al canal el pase de ahora');
+  const vieja = ult(); vieja.onclose(); await hasta(() => a.entro === 2); ok(a.entro === 2 && ult() !== vieja, 'TI1 si se corta, vuelve a entrar y lo dice (para bajar lo que se perdió)');
+  vieja.suena(99); ult().suena(20); ok(JSON.stringify(a.oyo) === '[12,13,20]', 'TI1 lo que llegue tarde de la conexión vieja no cuenta', JSON.stringify(a.oyo));
+  late = false; await hasta(() => a.entro === 3, 4000); late = true; ok(a.entro === 3 && fuera(a).some(x => /latido/.test(x.motivo)), 'TI1 si no contesta al latido, la da por muerta y vuelve a entrar', JSON.stringify(fuera(a)));
+  for (const [que, m] of [['un error del canal', { topic: TEMA, event: 'system', payload: { status: 'error', message: 'Token has expired' } }], ['un canal que se cierra', { topic: TEMA, event: 'phx_close', payload: {} }]]) { const e = a.entro; await hasta(() => a.pasos[a.pasos.length - 1].que === 'dentro'); ult().da(m); await hasta(() => a.entro === e + 1, 4000); ok(a.entro === e + 1, `TI1 ${que}: vuelve a entrar`); }
+  const n0 = todas.length; a.o.cerrar(); ult().onclose && ult().onclose(); await pausa(150); ok(todas.length === n0 && ult().cerrada && a.pasos[a.pasos.length - 1].que === 'cerrado', 'TI1 cerrado es cerrado: no vuelve');
+
+  let veces = 0; responde = () => (++veces === 1 ? NO('MissingPartition: Realtime was unable to find the expected messages partition') : SI);
+  a = abre(); await hasta(() => a.entro === 1); ok(a.entro === 1 && fuera(a).length === 1 && fuera(a)[0].espera <= 20, 'TI1 el primero tras unos días sin nadie (`MissingPartition`): lo intenta enseguida y entra', JSON.stringify(fuera(a))); a.o.cerrar();
+  for (const r of ['Unauthorized: You do not have permissions to read from this Channel topic: mesa', 'MalformedJWT: x', 'RealtimeDisabledForTenant: x']) { responde = () => NO(r); a = abre(); await hasta(() => fuera(a).length); ok(fuera(a)[0].espera >= 600 && !a.entro, `TI1 «${r.split(':')[0]}»: no insiste, espera lo máximo`, JSON.stringify(fuera(a))); a.o.cerrar(); }
+  responde = () => null; a = abre({ tiempos: { latido: 40, responde: 30, primera: 10, maxima: 80, asentada: 100000 } }); await hasta(() => fuera(a).length >= 6, 4000); const es_ = fuera(a).map(x => x.espera);
+  ok(es_.length >= 6 && es_[0] <= 10 && es_[1] > es_[0] && es_.slice(3).every(x => x >= 60 && x <= 80), 'TI1 si no contesta, espera cada vez más, hasta el tope', JSON.stringify(es_)); a.o.cerrar();
+  responde = () => SI; a = abre({ pase: async () => null }); await hasta(() => fuera(a).length); ok(!todas.length && fuera(a)[0].motivo === 'sin sesión' && fuera(a)[0].espera >= 600, 'TI1 sin sesión ni lo intenta', JSON.stringify(fuera(a))); a.o.cerrar();
+  a = abre({ oye: () => { throw new Error('x'); }, entra: () => { throw new Error('x'); } }); await hasta(() => a.pasos.some(x => x.que === 'dentro')); ult().suena(1); await pausa(20); ok(!fuera(a).length, 'TI1 un fallo de quien escucha no lo tira'); a.o.cerrar();
+}
+await ti1();
+// ---- fin del lote 7 (sin red) ----
 const final = () => { console.log(fallos ? `\n${fallos} FALLO(S) de ${n}` : `\nTodo en orden: ${n} de ${n}`); process.exit(fallos ? 1 : 0); };
 if (ARGS.includes('--sin-red')) final();
 // ---- fin del lote M1 ----
@@ -1036,6 +1080,86 @@ async function main() {
   }
   // ---- fin del lote 6 ----
 
+  // ---- varios-aparatos · lote 7 · el timbre (esquema 16, D-1052, D-1053) ----
+  console.log('El timbre: quién lo oye, cuándo suena y qué pasa si se rompe');
+  {
+    const T7 = +(await sql('select numero from mesa.turno where id'))[0].numero, abiertos = [], ABIERTA = 'mesa_prueba_abierta';
+    const hasta = async (f, ms = 15000) => { const t = Date.now(); while (!(await f()) && Date.now() - t < ms) await espera(50); return !!(await f()); };
+    const oir = tk => { const x = { oyo: [], entro: 0, no: [] }; x.o = oyente({ url: P.url, publica: P.publica, pase: async () => tk, oye: n => x.oyo.push(n), entra: () => x.entro++, estado: e => { if (e.que === 'fuera') x.no.push(e.motivo); } }); abiertos.push(x.o); return x; };
+    const esc = (f, cs, mas = {}) => f('mesa_escribir', { dispositivo: DA, turno: T7, app: APP, cambios: cs, ...mas });
+    const fallosT = async () => (await sql(`select detalle from mesa.actividad where tipo = 'timbre_fallo' and id > ${A0} order by id`)).map(x => x.detalle);
+    const borraFallos = () => borrarAct(`a.tipo = 'timbre_fallo' and (a.id > ${A0} or a.hora > now() - interval '1 day')`);   // en pruebas; uno de hoy taparía los de aquí (uno al día)
+    // el canal, a mano: entra (o no), manda algo y dice lo que le contestan
+    const aMano = (tk, tema, { publico = false, manda = true } = {}) => new Promise(fin => {
+      const ws = new WebSocket(`${P.url.replace(/^http/, 'ws')}/realtime/v1/websocket?apikey=${encodeURIComponent(P.publica)}&vsn=1.0.0`), d = { entra: null, manda: null, oyo: [] }, ya = () => { clearTimeout(t); ws.close(); fin(d); }, t = setTimeout(ya, 8000);
+      const di = (event, payload, ref) => ws.send(JSON.stringify({ topic: 'realtime:' + tema, event, payload, ref, join_ref: '1' }));
+      ws.onerror = ya; ws.onopen = () => di('phx_join', { config: { private: !publico, broadcast: { self: true, ack: true }, presence: { enabled: false }, postgres_changes: [] }, ...(tk ? { access_token: tk } : {}) }, '1');
+      ws.onmessage = e => { const m = JSON.parse(e.data), p = m.payload || {}; if (m.event === 'broadcast') d.oyo.push(p.payload);
+        if (m.event !== 'phx_reply') return;
+        if (m.ref === '1') { d.entra = p.status === 'ok' ? 'sí' : String((p.response || {}).reason || 'no'); if (manda) di('broadcast', { type: 'broadcast', event: 'cambio', payload: { orden: 999999 } }, '2'); else ya(); }
+        if (m.ref === '2') { d.manda = p.status === 'ok' ? 'sí' : JSON.stringify(p.response); setTimeout(ya, 300); } };
+    });
+    const porHttp = tk => pedir(`${P.url}/realtime/v1/api/broadcast`, { method: 'POST', headers: { ...cab(P.publica, tk || undefined), 'Content-Type': 'application/json' }, body: { messages: [{ topic: 'mesa', event: 'cambio', payload: { orden: 999998 }, private: true }] } });
+    const EL_TIMBRE = (await sql(`select pg_get_functiondef('mesa.timbre(bigint)'::regprocedure) as d`))[0].d;
+    const conOtro = async (cambia, f) => { const d = cambia(EL_TIMBRE); if (d === EL_TIMBRE) throw new Fallo('la rotura no cambia nada'); await sql(d); try { await f(); } finally { await sql(EL_TIMBRE); } };
+    await borraFallos(); await exigir(true);
+    try {
+      const kcer = await otraSesionK(); await pedir(`${P.url}/auth/v1/logout?scope=local`, { method: 'POST', headers: { ...cab(P.publica, kcer), 'Content-Type': 'application/json' }, body: {} });
+      const ksin = await entrar(CORREO.k);   // la última: comprobar un código cierra las sesiones de la cuenta que no lo tienen
+      // dos de Kevin, y nadie más
+      const k1 = oir(kk), k2 = oir(kk); ok(await hasta(() => k1.entro && k2.entro, 30000), 'TI2 Kevin, con su código, entra (dos aparatos a la vez)', k1.no.join(' · '));
+      const otros = [['la clienta', ka], ['alguien que no es miembro de nada', kn], ['la clave pública, sin sesión', P.publica], ['Kevin sin el código de su app', ksin], ['Kevin con la sesión cerrada', kcer]].map(([q, tk]) => [q, oir(tk)]);
+      await hasta(() => otros.every(([, x]) => x.no.length)); for (const [q, x] of otros) ok(!x.entro && /Unauthorized|JWT/.test(x.no[0] || ''), `TI2 ${q}: no entra`, x.entro ? 'ENTRA' : x.no[0]);
+
+      // cuándo suena
+      let c0 = await contador(), t0 = Date.now(); r = await esc(K, [cambio('ti1', null, { nombre: SECRETO })]); const t1 = Date.now(); await hasta(() => k1.oyo.length && k2.oyo.length);
+      console.log(`   (suena ${Date.now() - t1} ms después de la respuesta; la escritura, ${t1 - t0} ms)`);
+      ok(bien(r) && r.json.orden === c0 + 1 && JSON.stringify([k1.oyo, k2.oyo]) === JSON.stringify([[c0 + 1], [c0 + 1]]), 'TI3 una escritura: suena una vez en cada uno, con su número', JSON.stringify([k1.oyo, k2.oyo, r.json && r.json.orden]));
+      const m = await sql(`select payload, private, event from realtime.messages where topic = 'mesa' and payload ->> 'orden' = '${c0 + 1}'`);
+      ok(m.length === 1 && Object.keys(m[0].payload).sort().join() === 'id,orden' && m[0].private === true && m[0].event === 'cambio', 'TI3 lleva el número de orden y el id del mensaje (lo pone Supabase), y nada más', JSON.stringify(m));
+      r = await esc(K, [cambio('ti2', null, 1), cambio('ti3', null, 1), cambio('ti4', null, 1)]); await hasta(() => k1.oyo.length >= 2); ok(bien(r) && JSON.stringify(k1.oyo.slice(1)) === JSON.stringify([c0 + 4]), 'TI3 un lote de tres: una vez, con el último número', JSON.stringify(k1.oyo));
+      // lo que no suena
+      r = await esc(K, [cambio('ti1', null, { nombre: SECRETO })]); const rep = porClave(r).ti1.estado; r = await esc(K, [cambio('ti1', 99, 'otro')]); ok(rep === 'igual' && porClave(r).ti1.estado === 'choque', 'TI3 (preparado: uno repetido y un choque)');
+      r = await esc(K, [cambio('ti5', null, 1)], { turno: T7 - 1 }); ok(r.json && r.json.ok === false, 'TI3 (y un rechazo)'); await esc(A, [cambio('ti5', null, 1)]);
+      await K('mesa_turno_latido', { dispositivo: DA, turno: T7, app: APP, cola: 0 }); await K('mesa_turno_pedir', { dispositivo: DB, app: APP }); await K('mesa_turno_no_pedir', { dispositivo: DB }); await K('mesa_bajar', { desde: 0, limite: 1 });
+      await sqlIntento(`do $c$ begin perform mesa.timbre(${c0 + 777}); raise exception 'se deshace'; end $c$`);
+      // desde fuera, con alguien oyendo
+      const [mk, ma, mn, mp] = await Promise.all([aMano(kk, 'mesa'), aMano(ka, 'mesa'), aMano(null, 'mesa'), aMano(ka, 'mesa', { publico: true })]), h = await Promise.all([kk, ka, null].map(porHttp));
+      ok(mk.entra === 'sí' && /unauthorized/.test(mk.manda || ''), 'TI4 ni Kevin lo toca desde fuera: solo la base', JSON.stringify(mk)); ok(ma.entra !== 'sí' && ma.manda !== 'sí' && mn.entra !== 'sí' && mn.manda !== 'sí', 'TI4 la clienta y quien no tiene sesión, tampoco', JSON.stringify([ma, mn]));
+      // se cierra con una escritura de verdad: lo último que suena es ella, y entre medias no ha sonado nada
+      c0 = await contador(); const pub = aMano(ka, 'mesa', { publico: true, manda: false }); await pub; r = await esc(K, [cambio('ti6', null, 1)]); await hasta(() => k1.oyo.length >= 3); await espera(700);
+      ok(bien(r) && JSON.stringify(k1.oyo.slice(2)) === JSON.stringify([c0 + 1]), 'TI3 no suenan un repetido, un choque, un rechazo, el turno, bajar ni una escritura deshecha; TI4 ni lo que se mande desde fuera, por el canal, por uno abierto o por HTTP', JSON.stringify([k1.oyo, c0 + 1, h.map(x => x.status), mp]));
+      ok(otros.every(([, x]) => !x.entro && !x.oyo.length), 'TI2 y nadie más ha oído nada en todo el rato');
+
+      // con una política abierta a todos al lado (la que alguien pondría en el panel, o la de otra app), sigue cerrado; y los demás canales, a lo suyo
+      await sql(`drop policy if exists ${ABIERTA} on realtime.messages; create policy ${ABIERTA} on realtime.messages for all to public using (true) with check (true)`);
+      try {
+        const [a1, n1, s1, a2, n2, k3] = await Promise.all([aMano(ka, 'mesa'), aMano(null, 'mesa'), aMano(ksin, 'mesa'), aMano(ka, 'prueba-otro'), aMano(null, 'prueba-otro'), aMano(kk, 'mesa')]);
+        ok([a1, n1, s1].every(x => /^Unauthorized/.test(x.entra || '') && x.manda !== 'sí') && k3.entra === 'sí' && k3.manda !== 'sí', 'TI4 con una política abierta a todos al lado: ni la clienta, ni sin sesión, ni Kevin sin su código entran; y nadie lo toca', JSON.stringify([a1, n1, s1, k3]));
+        ok([a2, n2].every(x => x.entra === 'sí' && x.manda === 'sí'), 'TI4 y otro canal funciona como si esto no estuviera', JSON.stringify([a2, n2]));
+      } finally { await sql(`drop policy if exists ${ABIERTA} on realtime.messages`); }
+
+      // se corta y vuelve; lo perdido se baja
+      c0 = await contador(); let e1 = k1.entro; const oy = k1.oyo.length; k1.o.cortar(); r = await esc(K, [cambio('ti7', null, { v: 'mientras no estaba' })]); ok(await hasta(() => k1.entro > e1), 'TI5 si se corta, vuelve a entrar solo', k1.no.join(' · '));
+      r = await K('mesa_bajar', { desde: c0 }); ok(bien(r) && r.json.filas.some(x => x.clave === PRE + 'ti7'), 'TI5 y lo que se perdió está al bajar desde donde se quedó');
+      c0 = await contador(); await esc(K, [cambio('ti8', null, 1)]); ok(await hasta(() => k1.oyo.includes(c0 + 1)), 'TI5 y vuelve a oír', JSON.stringify(k1.oyo.slice(oy)));
+      await k1.o.renovar(); c0 = await contador(); await esc(K, [cambio('ti9', null, 1)]); ok(await hasta(() => k1.oyo.includes(c0 + 1)), 'TI5 y con el pase renovado, también');
+
+      // roto, la escritura acaba bien y queda apuntado
+      ok(!(await fallosT()).length, 'TI6 hasta aquí, ni un fallo apuntado', JSON.stringify(await fallosT()));
+      const entera = async (c, txt) => { const o = await contador(), tt = Date.now(); r = await esc(K, [cambio(c, null, 1)]); const ms = Date.now() - tt, f = await fila(c); ok(bien(r) && r.json.orden === o + 1 && f && +f.orden === o + 1 && ms < 5000, `TI6 ${txt}: la escritura acaba bien (${ms} ms)`, r.text.slice(0, 200)); return o + 1; };
+      const callo = async n7 => { await espera(700); return !k1.oyo.includes(n7); };
+      const cerrojo = sql(`do $c$ begin lock table realtime.messages in access exclusive mode; perform pg_sleep(4); end $c$`); await espera(1200);
+      let n7 = await entera('tir1', 'con la tabla de mensajes cogida por otro'); await cerrojo; let fl = await fallosT(); ok((await callo(n7)) && fl.length === 1 && fl[0].codigo, 'TI6 no suena, y queda apuntado una vez', JSON.stringify(fl));
+      await conOtro(d => d.replace('realtime.send(', 'realtime.no_existe('), async () => { n7 = await entera('tir2', 'sin la función de Supabase'); ok((await callo(n7)) && (await fallosT()).length === 1, 'TI6 otro fallo el mismo día no llena la actividad'); await borraFallos(); await entera('tir3', 'igual, otro día'); fl = await fallosT(); ok(fl.length === 1 && fl[0].codigo === '42883', 'TI6 y dice qué pasó', JSON.stringify(fl)); });
+      await borraFallos(); await conOtro(d => d.replace(`, 'mesa', true)`, `, null, null)`), async () => { await entera('tir4', 'si Supabase no deja el mensaje y se lo calla'); fl = await fallosT(); ok(fl.length === 1 && /no ha dejado el mensaje/.test(fl[0].error), 'TI6 se nota y queda apuntado', JSON.stringify(fl)); });
+      await borraFallos(); await conOtro(d => d.replace('realtime.send(', 'realtime.no_existe(').replace('mesa.apuntar(', 'mesa.no_existe('), async () => { await entera('tir5', 'si tampoco se puede apuntar'); });
+      await conOtro(d => d.replace(`timezone('utc', clock_timestamp())`, `'1999-01-01'`), async () => { n7 = await entera('tir6', 'sin el hueco de hoy (nadie conectado en días)'); ok((await callo(n7)) && !(await fallosT()).length, 'TI6 no suena, y no es un fallo'); });
+      n7 = await entera('tir7', 'arreglado'); ok((await hasta(() => k1.oyo.includes(n7))) && !(await fallosT()).length, 'TI6 y vuelve a sonar');
+    } finally { for (const o of abiertos) o.cerrar(); await exigir(FOTO.exige === true); await borraFallos(); }
+  }
+  // ---- fin del lote 7 ----
+
   console.log('Catálogo (solo lectura)');
   const fns = await sql(`select p.proname, p.prosecdef, coalesce(p.proconfig::text, '') as conf, coalesce(p.proacl::text, '') as acl, count(*) over (partition by p.proname) as firmas
     from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname like 'mesa\\_%'`);
@@ -1075,6 +1199,8 @@ async function main() {
   const malPol = politicasMal(pols);
   ok(!malPol.length, 'en storage solo políticas archivos_*, mesa_*, videos_* (D-595) y finanzas_* (D-728), sin cambiar ni borrar en mesa ni en originales y con sus tres restrictivas', malPol.join(' · '));
   ok(!(await sql(`select 1 from pg_publication_tables where schemaname = 'mesa'`)).length, 'nada de mesa en las publicaciones de Realtime');
+  const polT = await sql(`select policyname, permissive, cmd, roles::text as roles from pg_policies where schemaname = 'realtime' order by policyname`), dice = x => polT.some(y => JSON.stringify(y) === JSON.stringify(x));
+  ok(dice({ policyname: 'mesa_timbre_oir', permissive: 'PERMISSIVE', cmd: 'SELECT', roles: '{authenticated}' }) && dice({ policyname: 'mesa_timbre_solo_dueno', permissive: 'RESTRICTIVE', cmd: 'ALL', roles: '{authenticated}' }) && dice({ policyname: 'mesa_timbre_cerrado', permissive: 'RESTRICTIVE', cmd: 'ALL', roles: '{public}' }) && polT.filter(y => /^mesa_/.test(y.policyname)).length === 3 && polT.every(y => /^(mesa|finanzas)_/.test(y.policyname)), 'TI7 las políticas del timbre son las tres, y en el tiempo real no hay otra sin nombre de nadie', JSON.stringify(polT));
 
   console.log('Almacén mesa');
   const SK = almacen(kk), SA = almacen(ka, true), SN = almacen(null, true);

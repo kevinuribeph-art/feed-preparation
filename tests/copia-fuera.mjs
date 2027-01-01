@@ -110,7 +110,7 @@ const CFG = join(DIR, 'copia.json'), PERDIDA = join(DIR, 'ya-no-esta');
 const cfg = x => writeFileSync(CFG, JSON.stringify({ repositorio: REPO, nube: { repositorio: REPO_NUBE }, rutas: [RAIZ, SSD], excluir: ['*.tmp', '.DS_Store'], ...x }));
 cfg();
 // Las órdenes en una carpeta sin `.env` encima: para probar qué pasa sin una clave (desde el repo encontraría la de verdad)
-const HERMANOS = ['copia-fuera.mjs', 'copia-base.mjs', 'web.mjs', 'correo.mjs'], SUELTO = join(DIR, 'suelto', 'tools', 'copia-fuera.mjs');
+const HERMANOS = ['copia-fuera.mjs', 'copia-base.mjs', 'copia-nube.mjs', 'web.mjs', 'correo.mjs'], SUELTO = join(DIR, 'suelto', 'tools', 'copia-fuera.mjs');
 mkdirSync(join(DIR, 'suelto', 'tools'), { recursive: true }); for (const x of HERMANOS) cpSync(join(GUION, '..', x), join(DIR, 'suelto', 'tools', x));
 const correr = (args, extra = {}, g = GUION) => {
   const r = spawnSync(process.execPath, [g, ...args], { encoding: 'utf8',

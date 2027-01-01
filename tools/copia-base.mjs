@@ -122,7 +122,7 @@ export function cadena(ordenes, { env, pasa, ultimo, antes, despues }) {
 }
 
 // Todo lo que hace falta de tools/copia-fuera.mjs llega en `h`: { Fallo, correr, restic, tapar, motivo, marcar, copias, gb, cuando, corto }.
-const conPg = (e, c) => ({ ...e, ocultar: [...(e.ocultar || []), ...c.ocultar], env: { ...e.env, ...c.env } });
+export const conPg = (e, c) => ({ ...e, ocultar: [...(e.ocultar || []), ...c.ocultar], env: { ...e.env, ...c.env } });
 // De lo que dice Postgres, solo la línea del error y sin el valor: las de al lado (CONTEXT, DETAIL) llevan la fila entera, y esto acaba en un registro
 const soloError = t => String(t || '').split('\n').filter(x => /\b(error|fatal|panic):/i.test(x)).map(x => x.trim().replace(/: "[^]*$/, ': […]')).slice(-3).join(' · ');
 const fallo = (h, e, r) => r.filter(x => x.code !== 0).map(x => `${x.orden}: ${soloError(h.tapar(x.err, e)) || 'terminó con ' + x.code}`).join(' / ').slice(0, 400);
@@ -134,13 +134,13 @@ export async function releer(h, e, id) {
   if (r.some(x => x.code !== 0)) throw new h.Fallo('no se pudo releer lo guardado: ' + fallo(h, e, r));
   return { ...l.fin(), sha: s.digest('hex'), bytes };
 }
-function psql(h, e, sql) {
+export function psql(h, e, sql) {
   const r = spawnSync('psql', ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-f', '-'], { env: e.env, encoding: 'utf8', input: sql, maxBuffer: 16 << 20 });
   if (r.error) throw new h.Fallo('psql no está instalado: esta orden corre en la máquina de la copia');
   if (r.status !== 0) throw new h.Fallo('la base no contestó bien: ' + (soloError(h.tapar(r.stderr, e)) || 'terminó con ' + r.status).slice(0, 300));
   return r.stdout.trim();
 }
-const comilla = t => `'${String(t).replace(/'/g, "''")}'`;
+export const comilla = t => `'${String(t).replace(/'/g, "''")}'`;
 
 export async function copiarBase(h, e0, cual, etiqueta) {
   const c = conexion(cual, h.Fallo), e = conPg(e0, c);

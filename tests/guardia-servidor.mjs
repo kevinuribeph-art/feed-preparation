@@ -476,7 +476,7 @@ const STUB = `
       const q = String(e.cuerpo && e.cuerpo.query);
       if (q.includes("to_regclass('mesa.guardia_pruebas')")) return J([{ hay: R.hay !== false, pruebas: !!R.pruebas }]);
       if (q.includes('jsonb_to_recordset')) return J([{ quitadas: 1, puestas: 2 }]);
-      if (q.includes('as hay_fn')) return J([{ hay_fn: true }]);
+      if (q.includes('as hay_fn')) return J([{ hay_fn: !R.sinFn }]);
       if (R.rol && q.includes('as no_lee')) return J([R.rol]);
       if (R.rol && q.includes("where rolname = 'copia_nube') as rol")) return J([{ rol: R.rol.rol }]);
       if (q.includes('en_vault')) return J([{ cron: true, en_vault: 2, encendida: true }]);
@@ -487,6 +487,7 @@ const STUB = `
       return J([]);
     }
     if (/\\/secrets$/.test(url) && e.metodo === 'GET') return J([{ name: 'GUARDIA_SMTP_USUARIO' }, { name: 'OTRO_SECRETO' }]);
+    if (/\\/functions\\/v1\\/copia-archivos$/.test(url)) return R.sinCopia ? J({ code: 'NOT_FOUND' }, 404) : R.abre ? J({ ok: true }) : J({ ok: false, error: { codigo: 'llave', http: 401 } }, 401);
     if (/\\/functions\\/v1\\/guardia\\/pasada$/.test(url)) return e.llave ? J({ ok: true, fuente: 'ok' }) : J({ ok: false, error: { codigo: 'llave', http: 401 } }, 401);
     return J({}, 201);
   };
@@ -617,6 +618,24 @@ function pruebaOrdenes() {
     ok(o.codigo === 0 && /"de_mas": "nada"/.test(o.out) && /net\.http_request_queue/.test(o.out) && !consultas(o).some(x => /nologin/.test(x)), 'GS96 lo que Supabase abre a cualquiera no frena, pero lo dice (D-1019)', o.out);
     o = orden(['copia-rol', 'pruebas'], {}, { rol: { rol: { entra: true, sin_filas: true, manda: false }, no_lee: [], escribe: ['mesa.registros'], de_supabase: ['net.http_request_queue'], crea: [], llama: [], es_de: [], apunta: true } });
     ok(o.codigo === 1 && /escribe en mesa\.registros/.test(o.out) && consultas(o).some(x => x === 'alter role copia_nube nologin') && leer().COPIA_BASE_PRUEBAS_CLAVE === kr, 'GS96 si puede escribir, falla y lo deja sin entrar; la contraseña es la misma', o.out);
+    // GS97 · el usuario de la copia apunta también los archivos (D-1084)
+    ok(consultas(o).some(x => /grant execute on function mesa\.copia_apuntar\(text, timestamptz, jsonb\), mesa\.copia_espejo\(jsonb\) to copia_nube;/.test(x)) && consultas(o).some(x => /p\.oid not in \('mesa\.copia_apuntar\(text, timestamptz, jsonb\)'::regprocedure, 'mesa\.copia_espejo\(jsonb\)'::regprocedure\)/.test(x)), 'GS97 copia-rol le da esas dos funciones, y mira que no pueda llamar a ninguna más');
+    o = orden(['copia-rol', 'pruebas'], {}, { sinFn: true });
+    ok(o.codigo === 1 && /falta el esquema 17/.test(o.out) && !consultas(o).some(x => /grant|create role/.test(x)), 'GS97 sin el esquema 17, lo dice y no toca nada', o.out);
+    // GS98 · copia-archivos (D-1083): su llave, una vez en .env; la función, sin JWT y solo si rechaza a quien no la lleva
+    o = orden(['copia-archivos', 'real']);
+    ok(o.codigo === 0 && /haria/.test(o.out) && nada(o) && !leer().COPIA_ARCHIVOS_REAL_LLAVE, 'GS98 copia-archivos real sin --si: dice lo que haría, sin pedir nada ni crear la llave', o.out);
+    o = orden(['copia-archivos', 'pruebas']);
+    const ka = leer().COPIA_ARCHIVOS_PRUEBAS_LLAVE || ''; OCULTAR.push(ka);
+    const puestos = (o.reg || []).filter(x => /\/secrets$/.test(x.url)), sube = (o.reg || []).filter(x => /functions\/deploy/.test(x.url));
+    ok(o.codigo === 0 && /^[A-Za-z0-9_-]{43}$/.test(ka) && puestos.length === 1 && JSON.stringify(puestos[0].cuerpo) === JSON.stringify([{ name: 'COPIA_ARCHIVOS_LLAVE', value: ka }]) && sube.length === 1 && sube[0].meta.name === 'copia-archivos' && sube[0].meta.verify_jwt === false && !o.out.includes(ka) && /rechazada \(401\)/.test(o.out),
+      'GS98 copia-archivos pruebas: crea la llave en .env, la pone de secreto, despliega y comprueba que sin ella no abre; no la enseña', o.out);
+    o = orden(['copia-archivos', 'pruebas']); ok(o.codigo === 0 && leer().COPIA_ARCHIVOS_PRUEBAS_LLAVE === ka && /sin cambios/.test(o.out), 'GS98 otra vez: la misma llave', o.out);
+    o = orden(['copia-archivos', 'pruebas', 'ver']); ok(o.codigo === 0 && /"funcion": "está"/.test(o.out) && (o.reg || []).length === 1 && !o.out.includes(ka), 'GS98 ver: está y rechaza; no cambia nada', o.out);
+    o = orden(['copia-archivos', 'real', 'quitar']); ok(o.codigo === 0 && /haria/.test(o.out) && nada(o), 'GS98 quitar en el real sin --si: solo lo dice', o.out);
+    o = orden(['copia-archivos', 'pruebas', 'quitar']);
+    ok(o.codigo === 0 && borrados(o).map(x => x.url.split('/').slice(-1)[0]).join() === 'copia-archivos,secrets' && JSON.stringify(borrados(o)[1].cuerpo) === '["COPIA_ARCHIVOS_LLAVE"]' && leer().COPIA_ARCHIVOS_PRUEBAS_LLAVE === ka, 'GS98 quitar: la función y su secreto, nada más; la llave se queda en .env', o.out);
+    o = orden(['copia-archivos', 'real', '--otra']); ok(o.codigo === 1 && nada(o), 'GS98 una opción que no conoce: no hace nada', o.out);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 

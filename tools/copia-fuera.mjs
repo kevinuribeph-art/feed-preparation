@@ -27,11 +27,13 @@
 //                                                  intenta dos veces): sale con 1 y no se apunta como copia buena
 //   node tools/copia-fuera.mjs comprobar [--n=3]   `restic check` y, de la última copia, N archivos al azar que siguen igual en este
 //                                                  Mac: los baja del repositorio y compara su SHA-256 con el de aquí. Sale con 1 si algo
-//                                                  no cuadra. Con --etiqueta=base, baja entera la última y la compara con su marca
+//                                                  no cuadra. Con --etiqueta=base, baja entera la última y la compara con su marca; con
+//                                                  --etiqueta=nube, N archivos al azar de cualquier tanda, contra la huella con la que se bajaron
 //   node tools/copia-fuera.mjs restaurar <destino> [--solo=/carpeta] [--copia=<id>] [--si]   trae la última copia buena, entera o una
 //                                                  carpeta (de la última buena que la tenga), a una carpeta nueva o vacía, con su ruta
 //                                                  entera dentro. Nunca encima de nada, y solo si cabe con holgura. Sin --si, lo que
-//                                                  traería. Si se corta, la misma orden sigue donde iba
+//                                                  traería. Si se corta, la misma orden sigue donde iba. Con --etiqueta=nube junta todas las
+//                                                  tandas y comprueba la huella de cada archivo (--solo=originales, un almacén)
 //   node tools/copia-fuera.mjs programar [--hora=03:30] [--si]   la copia de cada noche, con launchd (si el Mac duerme, al despertar).
 //                                                  Apunta a la carpeta base del repo, nunca a un worktree. Con --si la lanza ya una vez
 //                                                  y espera a verla arrancar (si macOS no la deja leer, lo dice). Sin --si, lo que haría
@@ -46,6 +48,14 @@
 //                                                  proyecto de Supabase nuevo y vacío (SUPABASE_ENSAYO_REF y SUPABASE_ENSAYO_CLAVE), en una
 //                                                  sola transacción, y compara cosa a cosa y fila a fila. Nunca al real, al de pruebas ni
 //                                                  a uno con algo dentro. Lo que falta después, en docs/volver-a-trabajar.md
+// Los archivos de la nube (D-1082 a D-1088; tools/copia-nube.mjs), en la máquina de la copia:
+//   node tools/copia-fuera.mjs nube <pruebas|real> [--si]   baja lo que aún no está en la copia (solo lee de la nube), lo guarda cifrado en
+//                                                  la caja, lo vuelve a leer de allí, archivo a archivo, y lo apunta. Va por tandas: si se
+//                                                  corta, la siguiente sigue donde iba. Sale con 1 si queda algo por copiar; con 3, si solo
+//                                                  faltó apuntar la fecha
+//   node tools/copia-fuera.mjs volver-archivos <carpeta> [--si]   sube lo que trajo `restaurar --etiqueta=nube` a un proyecto de Supabase
+//                                                  nuevo (SUPABASE_ENSAYO_REF y SUPABASE_ENSAYO_SECRETA), después de `volver-base`. Nunca al
+//                                                  real ni al de pruebas, y nunca encima de otro archivo (tools/copia-nube-vuelta.mjs)
 //   node tools/copia-fuera.mjs maquina [ver | poner <pruebas|real> [--si] | volver <pruebas|real> [--si]]   la máquina que hace esa
 //                                                  copia cada día en Fly.io (tools/copia-maquina.mjs, desde este Mac): cómo está, crearla o
 //                                                  ponerla al día, y una de un solo uso para `volver-base`
@@ -60,6 +70,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { clave, guardarEnv, proyecto, sqlDe } from './web.mjs';
 import { VOLCADO, copiarBase, volverBase } from './copia-base.mjs';
+import { comprobarNube, copiarNube, restaurarNube } from './copia-nube.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const TOPE = 200 * 1024 * 1024;                // un archivo de más de 200 MB no se baja para comprobarlo
@@ -74,7 +85,7 @@ const VIEJA = 48 * 3600e3;                     // con la tarea puesta, más que 
 const ESPERA = () => +(process.env.COPIA_ESPERA_MS || 60000);   // entre intentos de la noche (las pruebas lo acortan)
 export class Fallo extends Error {}
 
-const NUBE = ['base', 'base-pruebas', 'nube'];   // lo que copia la máquina: en su repositorio y con su clave
+const NUBE = ['base', 'base-pruebas', 'nube', 'nube-pruebas'], ARCHIVOS = t => t === 'nube' || t === 'nube-pruebas';   // lo que copia la máquina: en su repositorio y con su clave
 const REPO_OK = /^(sftp:|rest:|s3:|b2:|\/)[^\s'"`$;|&<>]{2,300}$/;
 // El archivo de la copia: COPIA_ARCHIVO o `.claude/copia.json`, subiendo carpetas desde el repo (vale desde un worktree).
 export function configuracion(etiqueta = 'mac') {
@@ -132,8 +143,8 @@ const tapar = (t, e) => {
   return s.replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '[ip]').replace(/(?<![\w:])(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{0,4}(?![\w:])/gi, '[ip]');
 };
 // `out`, tal cual, para leerlo (una ruta puede llevar cualquier cosa); lo que se enseña, siempre `err` o `dice`, tapados.
-function correr(e, args, { tope = 64 << 20, entrada } = {}) {
-  const r = spawnSync(restic(), [args[0], ...e.ssh, ...args.slice(1)], { env: e.env, encoding: 'utf8', maxBuffer: tope, ...(entrada === undefined ? {} : { input: entrada }) });
+function correr(e, args, { tope = 64 << 20, entrada, cwd } = {}) {
+  const r = spawnSync(restic(), [args[0], ...e.ssh, ...args.slice(1)], { env: e.env, cwd, encoding: 'utf8', maxBuffer: tope, ...(entrada === undefined ? {} : { input: entrada }) });
   if (r.error) throw new Fallo(r.error.code === 'ENOENT' ? 'restic no está instalado' : r.error.code === 'ENOBUFS' ? 'restic dijo demasiado y no lo pude leer entero' : 'restic no arrancó');
   return { code: r.status === null ? 130 : r.status, out: r.stdout || '', err: tapar(r.stderr, e), get dice() { return tapar(r.stdout, e); },
     get resumen() { return jsons(r.stdout || '').filter(x => x.message_type === 'summary').pop() || {}; } };
@@ -273,7 +284,7 @@ const plist = (guion, h, m) => `<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 `;
 const dormir = ms => new Promise(ok => setTimeout(ok, ms));
-const HERRAMIENTAS = { Fallo, correr, restic, tapar, motivo, marcar, gb, cuando, corto };   // lo que usa tools/copia-base.mjs
+const HERRAMIENTAS = { Fallo, correr, restic, tapar, motivo, marcar, gb, cuando, corto, copias, shaDump };   // lo que usan tools/copia-base.mjs y tools/copia-nube.mjs
 
 // Dice en el servidor cuándo fue la última copia buena de este Mac (D-1012), con lo apuntado aquí: si una noche no llega, lo dice la
 // siguiente. Solo la fecha, el identificador y los tamaños: ni una ruta. Nunca estropea la copia.
@@ -302,10 +313,10 @@ export const ORDENES = {
       ...(ap.intento && !ap.intento.bien ? { ultimo_intento: `${cuando(ap.intento.at)}: ${ap.intento.motivo}` } : {}) };
     if (!cfg || !(k && k.length >= 20) || instalado === 'no está instalado') return res;
     let l; try { l = copias(entorno(cfg), t); } catch (x) { return { ...res, copias: x.message, bien: false }; }
-    const buenas = l.filter(x => x.buena), rutas = [...new Set([...(t === 'mac' ? cfg.rutas : []), ...l.flatMap(x => x.paths || [])])];
+    const buenas = l.filter(x => x.buena), rutas = ARCHIVOS(t) ? [] : [...new Set([...(t === 'mac' ? cfg.rutas : []), ...l.flatMap(x => x.paths || [])])];   // las de la nube son carpetas de paso: no dicen nada
     const vieja = t === 'mac' && puesta && !(buenas[0] && Date.now() - Date.parse(buenas[0].time) < VIEJA);
     return { ...res, ultima_buena: buenas[0] ? `${cuando(buenas[0].time)} (${corto(buenas[0])})` : l.length ? 'ninguna: las que hay salieron a medias' : 'ninguna',
-      copias: l.length ? (op.includes('--todas') ? l : l.slice(0, 3)).map(x => `${cuando(x.time)} (${corto(x)}, ${(x.paths || []).length} rutas)${x.buena ? '' : ' · A MEDIAS'}`) : `ninguna todavía con la etiqueta «${t}»`,
+      copias: l.length ? (op.includes('--todas') ? l : l.slice(0, 3)).map(x => `${cuando(x.time)} (${corto(x)}, ${ARCHIVOS(t) ? ((x.summary || {}).total_files_processed || 0) + ' archivos' : (x.paths || []).length + ' rutas'})${x.buena ? '' : ' · A MEDIAS'}`) : `ninguna todavía con la etiqueta «${t}»`,
       ...(rutas.length ? { carpetas: rutas.map(p => { const c = buenas.find(x => (x.paths || []).some(q => nfc(q) === nfc(p))); return `${p} · ${c ? cuando(c.time) : 'nunca'}`; }) } : {}),
       ...(vieja ? { aviso: 'la tarea de cada noche está puesta, pero hace más de dos días de la última copia buena: mira ' + REGISTRO(), bien: false } : {}) };
   },
@@ -334,6 +345,7 @@ export const ORDENES = {
     // --no-lock: `check` cierra el repositorio entero y, si se corta, deja sin copia todas las noches siguientes
     const c = correr(e, ['check', '--no-lock']);
     const res = { check: c.code === 0 ? 'sin errores' : 'CON ERRORES: ' + ultimas(c.err + '\n' + c.dice).join(' · ').slice(0, 300), etiqueta: t };
+    if (ARCHIVOS(t)) try { const v = await comprobarNube(HERRAMIENTAS, e, t, n); return { ...res, ...v, bien: c.code === 0 && v.bien }; } catch (x) { return { ...res, archivos: x.message, bien: false }; }
     let ultima, todos;
     try { ultima = copias(e, t).find(x => x.buena); if (!ultima) return { ...res, archivos: `ninguna copia buena con la etiqueta «${t}»`, bien: false }; todos = archivosDe(e, ultima.id); }
     catch (x) { return { ...res, archivos: x.message, bien: false }; }
@@ -354,15 +366,16 @@ export const ORDENES = {
     const bien = c.code === 0 && vistos.length > 0 && vistos.every(v => v.igual);
     return { ...res, copia: cuando(ultima.time), archivos: vistos.length ? vistos : 'ningún archivo de la última copia sigue igual en este Mac', bien };
   },
-  restaurar(...op) {
+  async restaurar(...op) {
     const [dest, ...mas] = op.filter(o => !o.startsWith('--')), si = op.includes('--si');
     soloOpciones(op.filter(o => o.startsWith('--')), ['--si', '--solo=', '--etiqueta=', '--copia=']);
     if (!dest || mas.length) throw new Fallo('di una carpeta de destino, nueva o vacía: restaurar <destino> [--solo=/carpeta] [--copia=<id>] [--si]');
     const destino = resolve(dest), t = etiquetaDe(op), pedida = opcion(op, 'copia', '');
     let solo = opcion(op, 'solo', '');
-    if (op.some(o => o === '--solo=') || (solo && !solo.startsWith('/'))) throw new Fallo('«--solo»: la ruta entera de una carpeta de la copia, como estaba en el Mac');
+    if (op.some(o => o === '--solo=') || (solo && !ARCHIVOS(t) && !solo.startsWith('/'))) throw new Fallo('«--solo»: la ruta entera de una carpeta de la copia, como estaba en el Mac');
     if (op.some(o => o.startsWith('--copia=')) && !/^[0-9a-f]{8,64}$/.test(pedida)) throw new Fallo('«--copia»: el identificador de una copia (los da `estado --todas`)');
     solo = solo.length > 1 ? solo.replace(/\/+$/, '') : '';
+    if (ARCHIVOS(t)) { if (si) despierto(); return restaurarNube(HERRAMIENTAS, entorno(configuracion(t)), { destino, etiqueta: t, solo, copia: pedida, si, MARCA, HOLGURA }); }
     let hay = null; try { hay = lstatSync(destino); } catch { /* nueva */ }
     if (hay && !hay.isDirectory()) throw new Fallo('el destino ya existe y no es una carpeta: no escribo encima');
     // Con algo dentro, solo si es esta misma vuelta, que se cortó: su marca dice de qué copia era
@@ -477,6 +490,21 @@ export const ORDENES = {
     const van = copias(e, etiqueta).filter(c => c.buena && (!pedida || c.id.startsWith(pedida)));
     if (!van.length || (pedida && van.length !== 1)) throw new Fallo(pedida ? 'no hay una copia buena con ese identificador' : `ninguna copia buena con la etiqueta «${etiqueta}»`);
     return volverBase(HERRAMIENTAS, e, { copia: { ...van[0], etiqueta }, si: op.includes('--si') });
+  },
+  async nube(cual, ...op) {
+    soloOpciones(op, ['--si']);
+    if (!['pruebas', 'real'].includes(cual)) throw new Fallo('di de qué nube: nube <pruebas|real> [--si]');
+    const etiqueta = cual === 'real' ? 'nube' : 'nube-pruebas';
+    if (!op.includes('--si')) return { haria: `bajar los archivos de la nube de ${cual} que aún no están en la copia (solo lee), guardarlos en la caja con la etiqueta «${etiqueta}», releerlos de allí uno a uno y apuntarlos en su servidor`, siguiente: 'repite con --si' };
+    return copiarNube(HERRAMIENTAS, entorno(configuracion(etiqueta)), cual, etiqueta);
+  },
+  async 'volver-archivos'(...op) {
+    const [dir, ...mas] = op.filter(o => !o.startsWith('--'));
+    soloOpciones(op.filter(o => o.startsWith('--')), ['--si']);
+    if (!dir || mas.length) throw new Fallo('di la carpeta que trajo `restaurar --etiqueta=nube`: volver-archivos <carpeta> [--si]');
+    if (op.includes('--si')) despierto();
+    const { volverArchivos } = await import('./copia-nube-vuelta.mjs');
+    return volverArchivos({ Fallo, gb }, resolve(dir), op.includes('--si'));
   },
   async maquina(...op) {
     const cfg = configuracion('base');   // comprueba el archivo; la máquina necesita además lo suyo

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { clave } from './web.mjs';
 
 // Todo lo que entra en la imagen, archivo a archivo
-export const LLEVA = ['fly-copia/Dockerfile', 'fly-copia/entrar.sh', 'fly-copia/supabase-raiz-2021.crt', 'tools/copia-fuera.mjs', 'tools/copia-base.mjs', 'tools/web.mjs', 'tools/correo.mjs'];
+export const LLEVA = ['fly-copia/Dockerfile', 'fly-copia/entrar.sh', 'fly-copia/supabase-raiz-2021.crt', 'tools/copia-fuera.mjs', 'tools/copia-base.mjs', 'tools/copia-nube.mjs', 'tools/web.mjs', 'tools/correo.mjs'];
 const DE_LA_VUELTA = ['SUPABASE_ENSAYO_REF', 'SUPABASE_ENSAYO_CLAVE'];
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..'), NOMBRE = 'copia-base', REGION = 'fra';
 
@@ -25,6 +25,7 @@ export function maquina({ Fallo, nube, op }) {
   const secreto = n => { const v = clave(n); if (!v) throw new Fallo(`falta ${n} en .env`); return v; };
   const b64 = (n, f) => { if (typeof f !== 'string' || !f.startsWith('/') || !existsSync(f)) throw new Fallo(`falta «nube.${n}» en .claude/copia.json, o su archivo`); return readFileSync(f).toString('base64'); };
   const P = cual === 'real' ? ['SUPABASE_REF', 'COPIA_BASE_REAL_CLAVE'] : ['SUPABASE_PRUEBAS_REF', 'COPIA_BASE_PRUEBAS_CLAVE'];
+  if (que === 'poner') P.push(cual === 'real' ? 'COPIA_ARCHIVOS_REAL_LLAVE' : 'COPIA_ARCHIVOS_PRUEBAS_LLAVE');   // con la que se leen los archivos (D-1083)
   const dentro = () => ({ COPIA_NUBE_CLAVE: secreto('COPIA_NUBE_CLAVE'), COPIA_CAJA: m[1], COPIA_LLAVE_B64: b64('llave', nube.llave), COPIA_CONOCIDOS_B64: b64('conocidos', nube.conocidos), ...Object.fromEntries(P.map(k => [k, secreto(k)])),
     ...(que === 'volver' ? Object.fromEntries(['SUPABASE_REF', 'SUPABASE_PRUEBAS_REF', ...DE_LA_VUELTA].map(k => [k, secreto(k)])) : {}) });
   let tapo = [];
@@ -42,8 +43,8 @@ export function maquina({ Fallo, nube, op }) {
     const l = lista();
     return { aplicacion: l ? 'está' : 'no está', maquinas: (l || []).map(x => ({ nombre: x.name, estado: x.state, cada: (x.config || {}).schedule || 'nunca', orden: (((x.config || {}).init || {}).cmd || []).join(' '), region: x.region, puertos: ((x.config || {}).services || []).length })) };
   }
-  if (!si) return { haria: [`en Fly, en la aplicación «${nube.app}» (${REGION}), sin puertos ni dirección pública`, que === 'poner' ? `una máquina que cada día copia la base de ${cual} y se apaga (se lanza ya una vez)` : `una máquina de un solo uso que devuelve la última copia de ${cual} al proyecto vacío de SUPABASE_ENSAYO_REF y se borra sola`,
-    'sus secretos: la clave del repositorio de la nube, la llave que solo añade y la contraseña del usuario que solo lee' + (que === 'volver' ? ', y la del proyecto vacío' : '')], siguiente: 'repite con --si (con el OK de Kevin)' };
+  if (!si) return { haria: [`en Fly, en la aplicación «${nube.app}» (${REGION}), sin puertos ni dirección pública`, que === 'poner' ? `una máquina que cada día copia la base y los archivos de ${cual} y se apaga (se lanza ya una vez)` : `una máquina de un solo uso que devuelve la última copia de ${cual} al proyecto vacío de SUPABASE_ENSAYO_REF y se borra sola`,
+    'sus secretos: la clave del repositorio de la nube, la llave que solo añade y la contraseña del usuario que solo lee' + (que === 'volver' ? ', y la del proyecto vacío' : ', y la llave con la que se leen los archivos')], siguiente: 'repite con --si (con el OK de Kevin)' };
   const S = dentro();
   if (que === 'volver' && [S.SUPABASE_REF, S.SUPABASE_PRUEBAS_REF].includes(S.SUPABASE_ENSAYO_REF)) throw new Fallo('SUPABASE_ENSAYO_REF es el real o el de pruebas: solo se vuelve a un proyecto nuevo y vacío');
   tapo = [...Object.values(S), ...m[1].split('@')];
@@ -62,7 +63,7 @@ export function maquina({ Fallo, nube, op }) {
     // `fly` construye con lo que hay en la carpeta desde la que se le llama, no con la del Dockerfile: se le llama desde la preparada
     const desde = { cwd: join(dir, 'c') };
     const imagen = ['--dockerfile', join(dir, 'c', 'fly-copia', 'Dockerfile'), '--build-depot=false'], talla = ['--region', REGION, '--vm-size', 'shared-cpu-1x', '--vm-memory', '512', '--restart', 'no', '--skip-dns-registration', '--detach'];
-    const orden = que === 'poner' ? ['base', cual, '--si'] : ['volver-base', '--de=' + cual, '--si'], ya = que === 'poner' ? (lista() || []).find(x => x.name === NOMBRE) : null;
+    const orden = que === 'poner' ? ['dia', cual, '--si'] : ['volver-base', '--de=' + cual, '--si'], ya = que === 'poner' ? (lista() || []).find(x => x.name === NOMBRE) : null;
     if (ya) {
       corre(['machine', 'update', ya.id, '-a', nube.app, ...imagen, '--command', orden.join(' '), '--schedule', 'daily', '--yes'], desde);
       // A una máquina parada, `update` la deja parada hasta mañana: se lanza ya, que es cuando se ve si va bien

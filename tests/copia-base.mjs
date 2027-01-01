@@ -22,12 +22,12 @@ const { LLEVA } = CON ? {} : await import(pathToFileURL(join(RAIZ, 'tools', 'cop
 const { scram } = await import(pathToFileURL(join(dirname(GUION), 'web.mjs')).href);
 const DIR = realpathSync(mkdtempSync(join(tmpdir(), 'copia-base-')));
 const azar = p => p + randomBytes(16).toString('hex');
-const K = { nube: azar('nube-'), pruebas: azar('pruebas-'), real: azar('real-'), ensayo: azar('ensayo-') };
+const K = { nube: azar('nube-'), pruebas: azar('pruebas-'), real: azar('real-'), ensayo: azar('ensayo-'), archivos: azar('archivos-') };
 const REF = { SUPABASE_REF: 'r'.repeat(20), SUPABASE_PRUEBAS_REF: 'p'.repeat(20), SUPABASE_ENSAYO_REF: 'e'.repeat(20) };
 let n = 0, fallos = 0; const TODO = [];
 const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else { fallos++; console.log('  FALLO ' + txt + (extra ? ' · ' + String(extra).slice(0, 900) : '')); } };
 const CFG = join(DIR, 'copia.json'), REPO = join(DIR, 'caja');
-const claves = { COPIA_NUBE_CLAVE: K.nube, COPIA_BASE_PRUEBAS_CLAVE: K.pruebas, COPIA_BASE_REAL_CLAVE: K.real, SUPABASE_ENSAYO_CLAVE: K.ensayo, ...REF };
+const claves = { COPIA_NUBE_CLAVE: K.nube, COPIA_BASE_PRUEBAS_CLAVE: K.pruebas, COPIA_BASE_REAL_CLAVE: K.real, SUPABASE_ENSAYO_CLAVE: K.ensayo, COPIA_ARCHIVOS_PRUEBAS_LLAVE: K.archivos, COPIA_ARCHIVOS_REAL_LLAVE: K.archivos, ...REF };
 // Las órdenes se lanzan desde una copia sin ningún .env por encima (si no, lo que aquí falta saldría del de verdad), con su propio git
 const SUELTO = CON ? GUION : join(DIR, 'suelto', 'tools', 'copia-fuera.mjs');
 if (!CON) {
@@ -217,15 +217,15 @@ fs.writeFileSync(F, JSON.stringify(d));`);
   MV(['poner', 'real', '--si'], { FLY_CAE: 'secrets import' }); ok(r.code === 1 && /secrets import falló/.test(r.out) && !r.out.includes('SECRETA') && !flys('machine run').length, 'CB52 si fly falla al recibir los secretos: no los repite y no sigue', r.out);
   rmSync(join(REPO, 'fly.json'), { force: true });
   MV(['poner', 'real', '--si']); const correm = flys('machine run')[0], sec = Object.fromEntries(((flys('secrets import')[0] || {}).entrada || '').trim().split('\n').map(x => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)]));
-  ok(r.code === 0 && flys('apps create').length === 1 && correm.args.slice(-4).join(' ') === '-- base real --si' && ['--schedule daily', '--restart no', '--region fra', '--build-depot=false', '--skip-dns-registration'].every(x => correm.args.join(' ').includes(x)) && !correm.args.some(x => /^(-p|--port|--env|-e)$/.test(x)), 'CB53 poner real: su aplicación y una máquina diaria, sin puertos', r.out + JSON.stringify(correm));
-  ok(Object.keys(sec).sort().join() === 'COPIA_BASE_REAL_CLAVE,COPIA_CAJA,COPIA_CONOCIDOS_B64,COPIA_LLAVE_B64,COPIA_NUBE_CLAVE,SUPABASE_REF' && sec.COPIA_CAJA === 'nadie@caja-pruebas.test' && Buffer.from(sec.COPIA_LLAVE_B64, 'base64').toString() === 'LLAVE-SECRETA-DE-PRUEBA' && flys('secrets import')[0].args.includes('--stage'), 'CB53 solo sus seis secretos, por la entrada: ni la clave del repositorio del Mac ni la de Supabase', Object.keys(sec).join());
+  ok(r.code === 0 && flys('apps create').length === 1 && correm.args.slice(-4).join(' ') === '-- dia real --si' && ['--schedule daily', '--restart no', '--region fra', '--build-depot=false', '--skip-dns-registration'].every(x => correm.args.join(' ').includes(x)) && !correm.args.some(x => /^(-p|--port|--env|-e)$/.test(x)), 'CB53 poner real: su aplicación y una máquina diaria, sin puertos', r.out + JSON.stringify(correm));
+  ok(Object.keys(sec).sort().join() === 'COPIA_ARCHIVOS_REAL_LLAVE,COPIA_BASE_REAL_CLAVE,COPIA_CAJA,COPIA_CONOCIDOS_B64,COPIA_LLAVE_B64,COPIA_NUBE_CLAVE,SUPABASE_REF' && sec.COPIA_CAJA === 'nadie@caja-pruebas.test' && Buffer.from(sec.COPIA_LLAVE_B64, 'base64').toString() === 'LLAVE-SECRETA-DE-PRUEBA' && flys('secrets import')[0].args.includes('--stage'), 'CB53 solo sus siete secretos, por la entrada: ni la clave del repositorio del Mac ni la de Supabase', Object.keys(sec).join());
   ok(JSON.stringify(correm.trae) === JSON.stringify([...LLEVA].sort()), 'CB54 a la imagen va solo lo de la lista, sacado de git', JSON.stringify(correm.trae));
   MV(['poner', 'real', '--si']); ok(r.code === 0 && !flys('machine run').length && flys('machine update').length === 1 && flys('machine update')[0].args.join(' ').includes('m1 -a copia-de-prueba') && !flys('apps create').length && flys('machine start').length === 1 && flys('machine start')[0].args.includes('m1'), 'CB55 otra vez: la pone al día y la lanza, no crea otra', r.out);
   MV(['volver', 'pruebas', '--si'], { SUPABASE_ENSAYO_REF: REF.SUPABASE_ENSAYO_REF }); const vu = flys('machine run')[0], sv = flys('secrets import')[0].entrada; ok(r.code === 0 && /SUPABASE_REF=r/.test(sv) && /SUPABASE_PRUEBAS_REF=p/.test(sv) && vu.args.includes('--rm') && !vu.args.includes('--schedule') && vu.args.slice(-4).join(' ') === '-- volver-base --de=pruebas --si', 'CB56 volver: una máquina de un solo uso', r.out + JSON.stringify(vu && vu.args));
-  const s6 = 'COPIA_BASE_REAL_CLAVE,COPIA_CAJA,COPIA_CONOCIDOS_B64,COPIA_LLAVE_B64,COPIA_NUBE_CLAVE,SUPABASE_REF', quedan = () => JSON.parse(readFileSync(join(REPO, 'fly.json'), 'utf8')).s.sort().join();
+  const s6 = 'COPIA_ARCHIVOS_REAL_LLAVE,COPIA_BASE_REAL_CLAVE,COPIA_CAJA,COPIA_CONOCIDOS_B64,COPIA_LLAVE_B64,COPIA_NUBE_CLAVE,SUPABASE_REF', quedan = () => JSON.parse(readFileSync(join(REPO, 'fly.json'), 'utf8')).s.sort().join();
   const antes6 = quedan(); MV(['poner', 'real', '--si']); ok(antes6.includes('SUPABASE_ENSAYO_CLAVE') && antes6.includes('COPIA_BASE_PRUEBAS_CLAVE') && r.code === 0 && quedan() === s6, 'CB56 después, poner quita de Fly la contraseña del proyecto devuelto y la de la otra base', antes6 + ' → ' + quedan());
   for (const k of ['SUPABASE_REF', 'SUPABASE_PRUEBAS_REF']) { MV(['volver', 'real', '--si'], { SUPABASE_ENSAYO_REF: REF[k] }); ok(r.code === 1 && /es el real o el de pruebas/.test(r.out) && !flys('secrets import').length && !flys('machine run').length, 'CB56 volver a ' + k + ': se niega antes de mandar nada', r.out); }
-  MV(['ver']); ok(r.code === 0 && r.j.maquinas.length === 1 && r.j.maquinas[0].cada === 'daily' && r.j.maquinas[0].orden === 'base real --si', 'CB57 ver: la de cada día', r.out);
+  MV(['ver']); ok(r.code === 0 && r.j.maquinas.length === 1 && r.j.maquinas[0].cada === 'daily' && r.j.maquinas[0].orden === 'dia real --si', 'CB57 ver: la de cada día', r.out);
   ok(!TODO.join('\n').includes('LLAVE-SECRETA') && !JSON.stringify(HISTORIA.map(x => x.args)).includes(Buffer.from('LLAVE-SECRETA-DE-PRUEBA').toString('base64')) && !readdirSync(TMP).length, 'CB58 la llave no sale en nada, y no queda nada en la carpeta temporal');
   // ---- El arranque de la máquina, con un `node` que solo apunta y sale con lo que se le pide ----
   {
@@ -236,6 +236,10 @@ fs.writeFileSync(F, JSON.stringify(d));`);
     ok(v.join(' ') === '0,1 0,2 1,3 3,1 1,1', 'CB60 el arranque: repite `base` hasta tres veces, no si solo faltó apuntarla, y sale con lo que dijo', v.join(' '));
     const cj = JSON.parse(readFileSync(join(MEM, 'copia', 'copia.json'), 'utf8')).nube, G = spawnSync('ssh', ['-G', '-F', join(MEM, 'copia', 'ssh'), 'caja'], { encoding: 'utf8' }).stdout;
     ok(!cj.programa.includes('caja-pruebas') && ['hostname caja-pruebas.test', 'user nadie', 'port 23', 'batchmode yes', 'identitiesonly yes', 'stricthostkeychecking true'].every(x => G.includes(x)) && readFileSync(VISTO + '.env', 'utf8').trim() === '0', 'CB61 la dirección va en la configuración de ssh, no en los argumentos, y la llave no queda en el entorno', cj.programa + G.slice(0, 300));
+    // Lo de cada día: la base y, salga como salga, los archivos; acaba con el primer fallo
+    const dia = s => { const x = arranca(s, ['dia', 'real', '--si']); return x + ':' + readFileSync(VISTO, 'utf8').trim().split('\n').map(y => y.replace(/^\S+ (\w+) real --si$/, '$1')).join('>'); };
+    const d = [dia('0,0'), dia('1,1,1,0'), dia('0,1,0'), dia('0,1,1,1'), dia('3,0'), dia('0,3'), dia('3,1,1,1')];
+    ok(d.join(' ') === '0,2:base>nube 1,4:base>base>base>nube 0,3:base>nube>nube 1,4:base>nube>nube>nube 3,2:base>nube 3,2:base>nube 3,4:base>nube>nube>nube', 'CB62 `dia`: la base y después los archivos, cada uno con sus intentos, aunque la base falle; y sale con el primer fallo', d.join(' '));
     writeFileSync(CFG, readFileSync(join(MEM, 'copia', 'copia.json'))); r = va(['base', 'pruebas', '--si']); const rs = L('restic').filter(x => x.args[0] !== 'version'); HISTORIA.push(...L());
     ok(r.code === 0 && rs.length >= 3 && rs.every(x => x.args.some(y => /^rclone\.program=ssh -F \S+ caja$/.test(y)) && x.repo === 'rclone:caja'), 'CB61 y con ese archivo, la copia sale, siempre por ese ssh', r.out + JSON.stringify(rs.map(x => x.args)));
   }

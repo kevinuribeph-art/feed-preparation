@@ -114,10 +114,17 @@
 //                                                     quedan). En el real, sin --si solo dice lo que haría. Antes, `mesa` con el esquema 10
 //   node tools/web.mjs copia-rol <pruebas|real> [ver|quitar] [--si]   el usuario de la base con el que entra la máquina de la copia
 //                                                     (D-1014): `copia_nube`, que lee todo y no escribe nada; lo único que puede llamar es
-//                                                     mesa.copia_apuntar (esquema 13). Su contraseña se crea una vez en .env
+//                                                     mesa.copia_apuntar y mesa.copia_espejo (esquema 17). Su contraseña se crea una vez en .env
 //                                                     (COPIA_BASE_PRUEBAS_CLAVE o COPIA_BASE_REAL_CLAVE) y a la base solo llega su huella
 //                                                     (SCRAM). Mira lo que puede y, si puede de más, lo deja sin entrar. «ver», solo lee.
 //                                                     En el real, sin --si solo dice lo que haría
+//   node tools/web.mjs copia-archivos <pruebas|real> [ver|quitar] [--si]   la función con la que la máquina de la copia lee los
+//                                                     archivos (D-1083): despliega servidor/funciones/copia-archivos.ts (sin JWT: la
+//                                                     llama la máquina con su llave), que solo firma lecturas de los cuatro almacenes
+//                                                     que se copian; ni borra, ni sube, ni lista. Su llave, creada una vez en .env
+//                                                     (COPIA_ARCHIVOS_PRUEBAS_LLAVE o COPIA_ARCHIVOS_REAL_LLAVE), va como secreto
+//                                                     COPIA_ARCHIVOS_LLAVE. «ver», si está y si rechaza a quien no la lleva (solo lee);
+//                                                     «quitar», la función y su secreto. En el real, sin --si solo dice lo que haría
 //   node tools/web.mjs videos-tarea <pruebas|real> si|no [--si]   el borrado de cada día (servidor/videos-tarea.sql): su dirección y
 //                                                     su llave en Vault y la tarea `mesa-videos` (02:00 y 03:00 UTC; la función solo actúa
 //                                                     a las 04:00 de Madrid); «no» la quita (las extensiones se quedan). Antes, `videos` y
@@ -159,7 +166,8 @@ export function releerEnv() { ENV = null; ENV_RUTA = null; leerEnv(); }
 
 const SECRETOS = () => ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_REAL_TOKEN', 'SUPABASE_PRUEBAS_SECRETA', 'SUPABASE_SECRETA', 'SMTP_CLAVE', 'ZERNIO_API_KEY', 'ZERNIO_PRUEBAS_CLAVE',
   ...['PRUEBAS', 'REAL'].flatMap(p => ['VAPID_PRIVADA', 'ZERNIO_SECRETO', 'TIC'].map(k => `AVISOS_${p}_${k}`)), 'GUARDIA_PRUEBAS_LLAVE', 'GUARDIA_REAL_LLAVE',
-  'VIDEOS_PRUEBAS_LLAVE', 'VIDEOS_REAL_LLAVE', 'COPIA_CLAVE', 'COPIA_NUBE_CLAVE', 'COPIA_BASE_PRUEBAS_CLAVE', 'COPIA_BASE_REAL_CLAVE', 'SUPABASE_ENSAYO_CLAVE'].map(clave).filter(Boolean);
+  'VIDEOS_PRUEBAS_LLAVE', 'VIDEOS_REAL_LLAVE', 'COPIA_CLAVE', 'COPIA_NUBE_CLAVE', 'COPIA_BASE_PRUEBAS_CLAVE', 'COPIA_BASE_REAL_CLAVE', 'SUPABASE_ENSAYO_CLAVE',
+  'COPIA_ARCHIVOS_PRUEBAS_LLAVE', 'COPIA_ARCHIVOS_REAL_LLAVE', 'SUPABASE_ENSAYO_SECRETA'].map(clave).filter(Boolean);
 // El token de gestión de cada proyecto: el real puede tener el suyo (cada token, limitado a un proyecto).
 const tokenDe = ref => (ref && ref === clave('SUPABASE_REF') && clave('SUPABASE_REAL_TOKEN')) || clave('SUPABASE_ACCESS_TOKEN');
 // Toda salida pasa por aquí antes de recortarse (lección 121).
@@ -437,7 +445,7 @@ export function scram(c, sal = randomBytes(16), vueltas = 4096) {
   const salada = pbkdf2Sync(c, sal, vueltas, 32, 'sha256');
   return `SCRAM-SHA-256$${vueltas}:${b(sal)}$${b(createHash('sha256').update(h(salada, 'Client Key')).digest())}:${b(h(salada, 'Server Key'))}`;
 }
-const COPIA_ROL = 'copia_nube', COPIA_FN = 'mesa.copia_apuntar(text, timestamptz, jsonb)';
+const COPIA_ROL = 'copia_nube', COPIA_FN = 'mesa.copia_apuntar(text, timestamptz, jsonb)', COPIA_FN2 = 'mesa.copia_espejo(jsonb)';   // lo único que puede llamar (D-1014, D-1084)
 // Lo que puede ese usuario, mirado en la base: si lee todo y, en `de_mas`, cualquier cosa que no sea leer (solo nombres). Las
 // funciones de disparador no se pueden llamar. Aparte, en `de_supabase`, las tablas internas de sus extensiones (pg_cron, pg_net)
 // que Supabase abre a cualquier usuario de la base y nadie más puede cerrar (D-1019): solo si son de una extensión, de Supabase, y el
@@ -457,10 +465,10 @@ export const copiaRolSql = (rol = 'copia_nube') => {
     (select coalesce(jsonb_agg(n.nspname), '[]') from pg_namespace n where ${suyos} and has_schema_privilege('${rol}', n.oid, 'create')) as crea,
     (select coalesce(jsonb_agg(p.oid::regprocedure::text), '[]') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where p.prosecdef and ${suyos} and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
-        and p.oid <> '${COPIA_FN}'::regprocedure and has_function_privilege('${rol}', p.oid, 'execute')) as llama,
+        and p.oid not in ('${COPIA_FN}'::regprocedure, '${COPIA_FN2}'::regprocedure) and has_function_privilege('${rol}', p.oid, 'execute')) as llama,
     (select coalesce(jsonb_agg(g.rolname), '[]') from pg_auth_members m join pg_roles g on g.oid = m.roleid join pg_roles u on u.oid = m.member
       where u.rolname = '${rol}' and g.rolname <> 'pg_read_all_data') as es_de,
-    has_function_privilege('${rol}', '${COPIA_FN}', 'execute') as apunta`;
+    has_function_privilege('${rol}', '${COPIA_FN}', 'execute') and has_function_privilege('${rol}', '${COPIA_FN2}', 'execute') as apunta`;
 };
 async function copiaRolVer(P) {
   const [r] = await sqlDe(P, `select (select jsonb_build_object('entra', rolcanlogin, 'sin_filas', rolbypassrls, 'manda', rolsuper or rolcreaterole or rolcreatedb or rolreplication)
@@ -1216,28 +1224,67 @@ const ORDENES = {
     if (que === 'ver') return { proyecto: P.ref, ...(await copiaRolVer(P)) };
     if (real && !op.includes('--si'))
       return { proyecto: P.ref, haria: que === 'quitar' ? [`quitar de la base el usuario ${COPIA_ROL}: la máquina de la copia deja de entrar`]
-        : [`crear en la base el usuario ${COPIA_ROL}: lee todo, no escribe nada y solo puede llamar a ${COPIA_FN}`, `su contraseña, en .env (${K}); a la base va solo su huella`],
+        : [`crear en la base el usuario ${COPIA_ROL}: lee todo, no escribe nada y solo puede llamar a ${COPIA_FN} y a ${COPIA_FN2}`, `su contraseña, en .env (${K}); a la base va solo su huella`],
       siguiente: 'repite con --si (con el OK de Kevin)' };
     if (que === 'quitar') {
       await sqlDe(P, `do $q$ begin if exists (select 1 from pg_roles where rolname = '${COPIA_ROL}') then
-        revoke all on function ${COPIA_FN} from ${COPIA_ROL}; revoke pg_read_all_data from ${COPIA_ROL}; drop role ${COPIA_ROL}; end if; end $q$`);
+        revoke all on function ${COPIA_FN}, ${COPIA_FN2} from ${COPIA_ROL}; revoke pg_read_all_data from ${COPIA_ROL}; drop role ${COPIA_ROL}; end if; end $q$`);
       return { proyecto: P.ref, ...(await copiaRolVer(P)) };
     }
-    const [h] = await sqlDe(P, `select to_regprocedure('${COPIA_FN}') is not null as hay_fn`);
-    if (!h || !h.hay_fn) throw new Fallo(`falta el esquema 13: antes, node tools/web.mjs mesa ${cual}${real ? ' --si' : ''}`);
+    const [h] = await sqlDe(P, `select to_regprocedure('${COPIA_FN}') is not null and to_regprocedure('${COPIA_FN2}') is not null as hay_fn`);
+    if (!h || !h.hay_fn) throw new Fallo(`falta el esquema 17: antes, node tools/web.mjs mesa ${cual}${real ? ' --si' : ''}`);
     if (!clave(K)) guardarEnv({ [K]: randomBytes(32).toString('base64url') });
     if (!LLAVE.test(clave(K))) throw new Fallo(`${K} en .env no tiene buena forma (de 32 a 128 letras, cifras, _ o -)`);
     await sqlDe(P, `do $q$ begin if not exists (select 1 from pg_roles where rolname = '${COPIA_ROL}') then create role ${COPIA_ROL}; end if; end $q$;
       alter role ${COPIA_ROL} with login bypassrls connection limit 5 password '${scram(clave(K))}';
       alter role ${COPIA_ROL} set default_transaction_read_only = on;
       grant pg_read_all_data to ${COPIA_ROL};
-      grant execute on function ${COPIA_FN} to ${COPIA_ROL};`);
+      grant execute on function ${COPIA_FN}, ${COPIA_FN2} to ${COPIA_ROL};`);
     const v = await copiaRolVer(P);
     if (v.lee_todo !== 'sí' || v.apunta !== 'sí' || v.de_mas !== 'nada') {
       await sqlDe(P, `alter role ${COPIA_ROL} nologin`);
       throw new Fallo('ese usuario no puede justo lo que tiene que poder, y lo dejo sin entrar: ' + JSON.stringify(v));
     }
     return { proyecto: P.ref, ...v, clave: `en .env (${K}), no se enseña` };
+  },
+  // La función con la que la máquina de la copia lee los archivos (D-1083). Solo firma lecturas: la clave que puede borrar no sale de Supabase.
+  async 'copia-archivos'(cual, ...op) {
+    const P = proyecto(cual), que = op.find(x => x === 'ver' || x === 'quitar') || 'poner', real = cual === 'real';
+    if (op.some(x => x !== que && x !== '--si')) throw new Fallo('di «ver», «quitar», «--si» o nada');
+    if (real && P.ref === clave('SUPABASE_PRUEBAS_REF')) throw new Fallo('el proyecto real es el de pruebas: no sigo');
+    if (!real && P.ref === clave('SUPABASE_REF')) throw new Fallo('el proyecto de pruebas es el real: no sigo');
+    const K = `COPIA_ARCHIVOS_${real ? 'REAL' : 'PRUEBAS'}_LLAVE`, S = 'COPIA_ARCHIVOS_LLAVE', slug = 'copia-archivos', url = `${P.url}/functions/v1/${slug}`;
+    // Sin llave tiene que contestar 401 con su código: es que está, con su secreto puesto, y no le abre a cualquiera
+    const sinLlave = async (veces = 1) => {
+      let r = null;
+      for (let i = 0; i < veces; i++) {
+        if (i) await new Promise(f => setTimeout(f, 2000));
+        r = await pedir(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: {} });
+        if (r.status === 401 && r.json && r.json.error && r.json.error.codigo === 'llave') return 'rechazada (401)';
+      }
+      return r.status === 404 ? 'no está' : `contestó ${r.status}`;
+    };
+    if (que === 'ver') { const x = await sinLlave(); return { proyecto: P.ref, funcion: x === 'no está' ? x : 'está', sin_llave: x, llave: clave(K) ? `en .env (${K}), no se enseña` : `falta ${K} en .env` }; }
+    if (real && !op.includes('--si'))
+      return { proyecto: P.ref, haria: que === 'quitar' ? [`borrar la función ${slug} y su secreto ${S}: la máquina de la copia deja de leer archivos (lo copiado se queda)`]
+        : [clave(K) ? `usar ${K} de .env` : `crear y guardar en .env ${K} (una sola vez)`, `poner el secreto ${S}`, `desplegar servidor/funciones/${slug}.ts sin JWT: solo firma lecturas`, 'comprobar que sin la llave contesta 401'],
+      siguiente: 'repite con --si (con el OK de Kevin)' };
+    if (que === 'quitar') {
+      const f = await gestion(`projects/${P.ref}/functions/${slug}`, { method: 'DELETE' });
+      if (!f.ok && f.status !== 404) throw new Fallo(`la función no se borró (${f.status}): ${f.text}`);
+      const d = await gestion(`projects/${P.ref}/secrets`, { method: 'DELETE', body: [S] });
+      if (!d.ok && d.status !== 404) throw new Fallo(`el secreto no se quitó (${d.status})`);
+      return { proyecto: P.ref, funcion: f.status === 404 ? 'no estaba' : 'borrada', env: `${K} se queda en .env, por si vuelve` };
+    }
+    let nueva = false;
+    if (!clave(K)) { guardarEnv({ [K]: randomBytes(32).toString('base64url') }); nueva = true; }
+    if (!LLAVE.test(clave(K))) throw new Fallo(`${K} en .env no tiene buena forma (de 32 a 128 letras, cifras, _ o -)`);
+    const s = await gestion(`projects/${P.ref}/secrets`, { method: 'POST', body: [{ name: S, value: clave(K) }] });
+    if (!s.ok) throw new Fallo(`el secreto no entró (${s.status}): ${s.text}`);
+    await desplegar(P, slug, false);
+    const x = await sinLlave(15), bien = x === 'rechazada (401)';
+    if (!bien) throw new Fallo(`la función está desplegada, pero sin llave ${x}: tenía que rechazarla. Repite la orden; si sigue igual, \`quitar\``);
+    return { proyecto: P.ref, funcion: `${slug} desplegada (sin JWT)`, secreto: `${S}: sí (no se enseña)`, env: nueva ? `nueva en .env: ${K}` : 'la de .env, sin cambios', sin_llave: x };
   },
   // Las claves heredadas de Supabase (S10, D-280): las claves anon y service_role (JWT) y el secreto JWT viejo (HS256) que las
   // firma. Sin op, enseña cómo están (nunca un valor). `apagar` apaga anon y service_role (se puede deshacer con `encender`);

@@ -13896,7 +13896,8 @@ ${TK_FUENTES}
     // ['o', store, key] → {t, g?, donde?, sha?, dicho?}: a photo that came in and whose original hasn't been noted up there. g: it goes up
     // whole (its record only took a working copy). donde and sha: an upload by parts under way. Written by txCon as the photo comes in; «olvidar»
     // leaves it alone. t tells an entry from a later one of the same photo: what answers late never touches the new one.
-    originales: async () => { const out = []; await txSinDiario(NUBE_ST, 'readonly', s => { const r = s.openCursor(nubeTodas('o')); r.onsuccess = () => { const c = r.result; if (!c) return; out.push({ ...c.value, a: c.key[1], k: c.key[2] }); c.continue(); }; }); return out; },
+    // The list carries `mudanza`, the header of the move, read in the same transaction: one without the other would look finished (D-1072)
+    originales: async () => { const out = []; out.mudanza = null; await txSinDiario(NUBE_ST, 'readonly', s => { const h = s.get('mudanza'); h.onsuccess = () => { out.mudanza = h.result || null; }; const r = s.openCursor(nubeTodas('o')); r.onsuccess = () => { const c = r.result; if (!c) return; out.push({ ...c.value, a: c.key[1], k: c.key[2] }); c.continue(); }; }); return out; },
     ponerOriginal: (e, parcial) => txSinDiario(NUBE_ST, 'readwrite', s => { const c = ['o', e.a, e.k], g = s.get(c); g.onsuccess = () => { const v = g.result; if (!v || v.t !== e.t) return; const n = { ...v, ...parcial }; for (const p of Object.keys(n)) if (n[p] == null) delete n[p]; s.put(n, c); }; }),
     // cuenta: 'subidos' | 'estaban' | 'tal', only for one of the move: it goes up in the header in the same transaction that takes the entry out,
     // so a cut or a reload never leaves one without the other (D-1073). Gives the header if it changed
@@ -13908,8 +13909,11 @@ ${TK_FUENTES}
     // 'mudanza' → {desde, total, subidos, peso, estaban, tal, sin, parada, fin, cuenta?}: its header. Its entries in the queue carry m (and p, their weight)
     mudanza: async () => (await txSinDiario(NUBE_ST, 'readonly', s => s.get('mudanza'))) || null,
     ponerMudanza: async parcial => { let m = null; await txSinDiario(NUBE_ST, 'readwrite', s => { const g = s.get('mudanza'); g.onsuccess = () => { if (!g.result) return; m = { ...g.result, ...parcial }; s.put(m, 'mudanza'); }; }); return m; },
-    // the header and every entry, all or nothing. One that was in the queue already keeps where it was; said again if it fails
-    encolarOriginales: (lista, cabecera) => txSinDiario(NUBE_ST, 'readwrite', s => { s.put(cabecera, 'mudanza'); for (const { k, t, g: grande, p } of lista) { const c = ['o', 'files', k], g = s.get(c); g.onsuccess = () => { const v = g.result ? { ...g.result } : { t, ...(grande ? { g: 1 } : {}) }; delete v.dicho; s.put({ ...v, m: 1, p }, c); }; } }).then(() => cabecera),
+    // the header and every entry, all or nothing. One that was in the queue already keeps where it was; said again if it fails. What an earlier
+    // move left in the queue and this one doesn't take goes on as any other photo: this header doesn't count it
+    encolarOriginales: (lista, cabecera) => txSinDiario(NUBE_ST, 'readwrite', s => { s.put(cabecera, 'mudanza');
+      const van = new Set(lista.map(x => String(x.k))), r = s.openCursor(nubeTodas('o')); r.onsuccess = () => { const c = r.result; if (!c) return; if (c.value.m && !van.has(String(c.key[2]))) { const v = { ...c.value }; delete v.m; delete v.p; c.update(v); } c.continue(); };
+      for (const { k, t, g: grande, p } of lista) { const c = ['o', 'files', k], g = s.get(c); g.onsuccess = () => { const v = g.result ? { ...g.result } : { t, ...(grande ? { g: 1 } : {}) }; delete v.dicho; s.put({ ...v, m: 1, p }, c); }; } }).then(() => cabecera),
     // every photo's record here, one by one and without keeping it: mira(key, value) → what is kept of it, or null
     fotosDe: async mira => { const out = []; await txSinDiario('files', 'readonly', st => { const r = st.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; const x = mira(c.key, c.value); if (x) out.push({ k: c.key, ...x }); c.continue(); }; }); return out; },
     // ['r', store, key, path] → {sha256}: the original's hash up there in that place of that record (from the last download)

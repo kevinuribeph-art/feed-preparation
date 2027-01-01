@@ -1459,21 +1459,22 @@
   // Cada foto que entra deja su entrada en la cola, en la misma transacción que la guarda (mesa.js, txEntra). Esto la lleva a la nube
   // por detrás: una a una, por partes, sin que su registro la espere, y apunta en el servidor dónde quedó. Nada recorre lo que ya había.
   // Como el núcleo: sin DOM, sin IndexedDB y sin la hora del aparato. o: {
-  //   almacen: { originales() → [{a, k, t, g?, donde?, sha?, dicho?}], ponerOriginal(e, parcial), quitarOriginal(e) },
+  //   almacen: { originales() → [{a, k, t, g?, donde?, sha?, dicho?}], con `mudanza` (su cabecera o null) leída a la vez, ponerOriginal(e, parcial), quitarOriginal(e) },
   //   servidor: { rpc }, partes: lo de partes.js o null si no ha llegado, reloj: { ahora },
   //   original(e) → null (ya no está, o no es un original) | { espera: true } (su registro va primero)
   //     | { blob, sha256, tam, tipo, almacen: 'originales'|'mesa', ruta|null, clientes },
   //   puede(): esta ventana tiene la Mesa · libre(): no hay nada más urgente subiendo · cambia(): algo que enseñar · dice(e, codigo) }
   // La mudanza de las que ya estaban (D-1072 a D-1076) va por la misma cola, con `m` en su entrada y detrás de las nuevas. Pide además:
-  //   almacen: { mudanza() → la cabecera o null, ponerMudanza(parcial) → la cabecera, encolarOriginales([{k, g, p}], cabecera) → la cabecera;
+  //   almacen: { ponerMudanza(parcial) → la cabecera, encolarOriginales([{k, g, p}], cabecera) → la cabecera;
   //     quitarOriginal(e, cuenta) → la cabecera si esa entrada era suya: la cuenta sube en la transacción que la quita },
   //   censo() → [{k, clase: 'original'|'reducida'|'copia'|'apartada'|'porBajar'|'otro', g, p, sha?}], huella(k) → sha256, acaba(estado)
+  const SESION_RX = /jwt|jws|unauthori|token|signature|row-level security/i;   // el almacén dice a veces con un 400 que la sesión no vale
   const ORIGINAL = Object.freeze({ tope: 200 * 1048576, espera: 15000, mira: 30000, veces: 6, reintento: Object.freeze([5000, 10000, 20000, 40000, 60000, 300000]) });
   function originales(o) {
     // MEM, por entrada y hasta recargar: n, veces que se dejó para luego; desde, no antes de; parada, por qué se queda aquí; y lo que
     // lleva contado para no repetir sin fin: subidas creadas, enteras que no llegaron, noes al crear, fallos del servidor y lecturas que no
     const A = o.almacen, R = o.reloj, MEM = new Map();
-    let lista = [], leida = false, leido = 0, sucia = true, va = null, u = null, corte = false, proximo = 0, malas = 0, seguidas = 0, sinMesa = false;
+    let lista = [], leida = false, leido = 0, sucia = true, va = null, u = null, corte = false, proximo = 0, malas = 0, sinMesa = false; const RACHA = new Map();   // RACHA: las que el servidor ha rechazado seguidas, sin un «ok» en medio
     let MU = null, empieza = null, uE = null, hito = 0, exitos = 0; const RITMO = [];   // MU: la cabecera de la mudanza; RITMO: los últimos trozos, [bytes, ms]
     const cl = e => e.a + '\u0001' + e.k + '\u0001' + e.t;
     const mem = e => { const c = cl(e); if (!MEM.has(c)) MEM.set(c, { n: 0, desde: 0, parada: '', creadas: 0, enteras: 0, noes: 0, fallos: 0, lee: 0, otra: 0, ex: 0 }); return MEM.get(c); };
@@ -1484,11 +1485,12 @@
     async function leer() {
       sucia = false;
       // las que entran ahora, delante; de las de la mudanza, primero las que solo hay que apuntar
-      try { const m = A.mudanza ? await A.mudanza() : null; lista = (await A.originales()).sort((x, y) => (x.m || 0) - (y.m || 0) || (x.m ? (x.g || 0) - (y.g || 0) : 0) || x.t - y.t); MU = m; leida = true; leido = R.ahora(); } catch (e) { sucia = true; throw e; }
+      try { const l = await A.originales(); MU = l.mudanza || null; lista = l.sort((x, y) => (x.m || 0) - (y.m || 0) || (x.m ? (x.g || 0) - (y.g || 0) : 0) || x.t - y.t); leida = true; leido = R.ahora(); } catch (e) { sucia = true; throw e; }
       const vivas = new Set(lista.map(cl)); for (const c of MEM.keys()) if (!vivas.has(c)) MEM.delete(c);
       toca();
     }
-    async function fuera(e, cuenta) { const m = await A.quitarOriginal(e, cuenta); if (m) MU = m; lista = lista.filter(x => x !== e); MEM.delete(cl(e)); toca(); }
+    // una cabecera que la lista aún no conoce (la mudanza se pidió mientras esta subía) no se estrena aquí: se leen las dos juntas
+    async function fuera(e, cuenta) { const m = await A.quitarOriginal(e, cuenta), c = cl(e); if (m && MU && MU.desde === m.desde) MU = m; else if (m) sucia = true; lista = lista.filter(x => cl(x) !== c); MEM.delete(c); toca(); }
     // otra vez más tarde, sin avisar: esta, o todas (sin red, sin sesión: la siguiente fallaría igual)
     // Una de la mudanza no se deja para luego sin fin, o no acabaría nunca: seis veces mientras otras llegan, o doce, y se cuenta como que no pudo
     const luego = e => {
@@ -1497,8 +1499,14 @@
       return ++m.otra >= 2 * ORIGINAL.veces || (m.otra >= ORIGINAL.veces && exitos > m.ex) ? queda(e, 'llega') : false;
     };
     const todas = () => { malas++; proximo = R.ahora() + pausa(malas); return false; };
-    // el servidor falla con esta (un 5xx): se aparta un rato y pasan las demás; con tres seguidas es él, y esperan todas
-    const falla = e => { const r = luego(e); if (++seguidas < 3) return r; seguidas = 0; todas(); return r; };
+    // el servidor falla con esta (un 5xx): se aparta un rato y pasan las demás. Con tres distintas seguidas es él: esperan todas, y ese
+    // intento no les cuenta (con el almacén caído una hora se darían por perdidas), salvo que dure un día entero (300 esperas de 5 min)
+    const falla = e => {
+      RACHA.set(cl(e), e); if (RACHA.size < 3) return luego(e);
+      const tres = [...RACHA.values()]; RACHA.clear(); todas();
+      for (const y of tres) { const m = mem(y); m.caidas = (m.caidas || 0) + 1; if (y !== e) { m.n = Math.max(0, m.n - 1); m.otra = Math.max(0, m.otra - 1); m.desde = 0; } }
+      return Promise.all(tres.filter(y => y.m && mem(y).caidas >= 300 && !mem(y).parada).map(y => queda(y, 'llega'))).then(() => false);
+    };
     const ilegible = e => (++mem(e).lee >= ORIGINAL.veces ? queda(e, 'lee') : luego(e));
     // se queda aquí: se dice una vez, y se vuelve a mirar al recargar
     async function queda(e, codigo) {
@@ -1511,7 +1519,7 @@
       let r; try { r = await o.servidor.rpc('mesa_archivos_apuntar', { archivos: [{ sha256: x.sha256, tam: x.tam, almacen: x.almacen, ruta: x.ruta, clientes: x.clientes || [] }] }); } catch (e) { return e && e.status >= 500 ? 'falla' : 'luego'; }
       if (!r || r.ok !== true || !Array.isArray(r.archivos)) return r && r.error && ['permiso', 'sesion', 'verificacion'].includes(r.error.codigo) ? 'luego' : 'falla';   // la sesión es de todas; lo demás, de esta
       const f = r.archivos.find(y => y && y.sha256 === x.sha256);
-      if (f && f.ok === true) { malas = 0; seguidas = 0; exitos++; return 'ok'; }
+      if (f && f.ok === true) { malas = 0; RACHA.clear(); exitos++; return 'ok'; }
       return f && ['no_esta', 'peso', 'forma'].includes(f.codigo) ? f.codigo : 'falla';
     }
     async function trasApuntar(e, r, x) {
@@ -1519,7 +1527,7 @@
       return r === 'peso' || r === 'forma' ? queda(e, r) : r === 'luego' ? todas() : r === 'falla' ? falla(e) : luego(e);
     }
     async function subir(e, x) {   // true: los bytes están arriba
-      const P = o.partes && o.partes(); if (!P) return luego(e);
+      const P = o.partes && o.partes(); if (!P) return todas();
       u = { ruta: x.ruta, tipo: x.tipo, peso: x.tam, blob: x.blob, enviado: 0, donde: e.donde && e.sha === x.sha256 ? e.donde : null };
       uE = e; const m = mem(e); let dudoso = !!u.donde, vueltas = 0, trozos = 0;
       const olvida = async () => { u.donde = null; dudoso = false; delete e.donde; await A.ponerOriginal(e, { donde: null, sha: null }); };
@@ -1536,7 +1544,7 @@
             }
             let buf; try { buf = await P.trozo(u); } catch (err) { return ilegible(e); }
             if (!sigue(e)) return false;
-            const de = u.enviado; u.enviado = await P.mandar(u, buf); marca(u.enviado - de); malas = 0; seguidas = 0; m.fallos = 0; toca();   // ni `vueltas` ni `creadas`: una que falla siempre más adelante no puede repetirse sin fin
+            const de = u.enviado; u.enviado = await P.mandar(u, buf); marca(u.enviado - de); malas = 0; RACHA.clear(); m.fallos = 0; toca();   // ni `vueltas` ni `creadas`: una que falla siempre más adelante no puede repetirse sin fin
           } catch (err) {
             if (corte || !o.puede() || parado(e)) return false;   // se cortó a propósito: sigue por donde iba al volver
             if (err && err.existe) return true;             // ya estaba, o acabó y su respuesta no llegó: lo dirá el servidor al apuntarla
@@ -1545,6 +1553,7 @@
             if (err && err.caducada) { await olvida(); if (++vueltas > 2) return luego(e); continue; }
             if (err && err.dudoso) { dudoso = true; if (++vueltas > 2) { await olvida(); return luego(e); } continue; }   // no se ponen de acuerdo en por dónde va: desde el principio
             if (err && (err.estado === 400 || err.estado === 415)) {
+              if (!u.donde && SESION_RX.test(String(err.message))) return todas();   // un permiso o la sesión, dicho con un 400: es de todas
               if (u.donde) { await olvida(); return luego(e); }              // empezada: esa subida no vale, desde el principio
               return ++m.noes >= ORIGINAL.veces ? queda(e, 'forma') : luego(e);   // al crearla: no la admite, dicho seis veces
             }
@@ -1578,6 +1587,7 @@
       for (const e of lista.slice()) {
         if (!sigue(0) || R.ahora() < proximo) return;
         const m = mem(e); if (m.parada || m.desde > R.ahora() || parado(e)) continue;
+        if (e.g && !(o.partes && o.partes())) continue;     // sin partes.js no puede subir: ni se pregunta por ella ni le cuenta
         await una(e);
         if (sucia) return;                                  // entró otra foto: se lee la cola otra vez
       }
@@ -1609,8 +1619,8 @@
         const c = await o.censo(), de = c.filter(x => x.clase === 'original'), filas = await verArriba(de.filter(x => x.sha).map(x => x.sha));
         if (!o.puede()) return { error: 'esta ventana no tiene la Mesa' };
         const n = { tal: 0, estaban: 0 }, van = de.filter(x => { const f = x.sha && filas.get(x.sha); if (!entera(f, x)) return true; n[f.almacen === 'mesa' ? 'tal' : 'estaban']++; return false; });
-        MU = await A.encolarOriginales(van.map(x => ({ k: x.k, g: x.g, p: x.p, t: R.ahora() })), { desde: R.ahora(), total: de.length, subidos: 0, peso: 0, ...n, sin: sinOriginal(c), parada: 0, fin: 0 });
-        MEM.clear(); RITMO.length = 0; proximo = 0; malas = 0; await leer();
+        await A.encolarOriginales(van.map(x => ({ k: x.k, g: x.g, p: x.p, t: R.ahora() })), { desde: R.ahora(), total: de.length, subidos: 0, peso: 0, ...n, sin: sinOriginal(c), parada: 0, fin: 0 });
+        MEM.clear(); RACHA.clear(); RITMO.length = 0; proximo = 0; malas = 0; await leer();   // la cabecera y la cola, a la vez: con una sin la otra parecería acabada
         return { ok: true, encoladas: van.length, ...estado() };
       })().finally(() => { empieza = null; });
       return empieza;
@@ -1623,15 +1633,16 @@
     async function seguir() { if (!MU || MU.fin || !MU.parada) return false; MU = await A.ponerMudanza({ parada: 0 }); proximo = 0; toca(); return true; }
     // Cada original de aquí, mirado arriba: apuntado, en su almacén y con su peso. Solo lee; cada foto de aquí cae en una sola cuenta
     async function comprobar() {
-      const c = await o.censo(), de = c.filter(x => x.clase === 'original'), cola = new Map(lista.map(e => [String(e.k), e]));
-      const out = { fotos: c.length, aqui: de.length, originales: 0, mesa: 0, faltan: 0, porque: {}, sin: sinOriginal(c), otros: c.filter(x => x.clase === 'otro').length, muestra: [] };
+      const c = await o.censo(), de = c.filter(x => x.clase === 'original');
+      const out = { fotos: c.length, aqui: de.length, originales: 0, mesa: 0, faltan: 0, sueltas: 0, porque: {}, sin: sinOriginal(c), otros: c.filter(x => x.clase === 'otro').length, muestra: [] };
       const falta = (x, q) => { out.faltan++; out.porque[q] = (out.porque[q] || 0) + 1; if (out.muestra.length < 10) out.muestra.push(x.k + ' (' + q + ')'); };
       for (const x of de) { if (!o.puede()) throw new Error('esta ventana ya no tiene la Mesa'); if (!x.sha) try { x.sha = await o.huella(x.k); } catch (e) { x.sha = null; } }
+      const cola = new Map((await A.originales()).map(e => [String(e.k), e]));   // la de ahora, tras el censo: una que acaba de entrar está en ella
       const filas = await verArriba(de.filter(x => x.sha).map(x => x.sha));
       for (const x of de) {
         const f = x.sha && filas.get(x.sha), e = cola.get(String(x.k));
         if (entera(f, x)) out[f.almacen === 'mesa' ? 'mesa' : 'originales']++;
-        else falta(x, e ? mem(e).parada || e.dicho || 'cola' : !x.sha ? 'lee' : f ? 'peso' : 'no_consta');
+        else { if (!e) out.sueltas++; falta(x, e ? mem(e).parada || e.dicho || 'cola' : !x.sha ? 'lee' : f ? 'peso' : 'no_consta'); }   // sueltas: ni arriba ni en la cola
       }
       return { ...out, verde: out.faltan === 0 };
     }
@@ -2000,7 +2011,7 @@
     cambia: () => pintar(),
     dice: (e, codigo) => { const x = M.files && M.files[e.k]; X().toast(`El original de ${x && x.name ? `«${x.name}»` : 'una foto'} se queda solo en este Mac: ${QUEDA[codigo]}.${CON_FOTO.has(e.k) ? ' La foto está en la nube.' : ''}`, { ms: 9000 }); },
     censo: censoOriginales, huella: async k => { const v = await X().idbGet('files', k); return huellaLocal('files', k, 'el valor.blob', v.blob); },
-    acaba: m => X().toast(`${resumenMudanza(m)}${m.fallan ? ` ${nOrig(m.fallan)} ${m.fallan === 1 ? 'se queda' : 'se quedan'} solo en este Mac: mira «Nube».` : ''}`, { ms: 12000 })
+    acaba: m => X().toast(`${resumenMudanza(m)}${noAparecen(m)}${m.fallan ? ` ${nOrig(m.fallan)} ${m.fallan === 1 ? 'se queda' : 'se quedan'} solo en este Mac: mira «Nube».` : ''}`, { ms: 12000 })
   }));
   let N_RPC = null, FASE_O = '';
   function ticOriginales() {
@@ -2045,9 +2056,12 @@
     if (m.parada) return corta ? `En pausa: ${van}` : `Originales en pausa: ${van}`;
     const t = corta ? '' : quedaTiempo(m.segundos); return `Originales: ${van}${t ? ' · ' + t : ''}`;
   }
+  // los que la comprobación no encontró arriba ni estaban en la cola: los de la cola ya se dicen aparte, y pueden subir después
+  const sueltasDe = m => (m.cuenta && m.cuenta.sueltas) || 0;
+  const noAparecen = m => { const n = sueltasDe(m); return n ? ` Al comprobarlo, ${nMil(n)} no ${n === 1 ? 'aparece' : 'aparecen'} arriba.` : ''; };
   function resumenMudanza(m) {
-    const ya = m.estaban + m.tal; if (!m.subidos && !ya) return 'No había originales que subir.';
-    return `Tus originales están en la nube: ${[m.subidos ? `${nMil(m.subidos)} ${m.subidos === 1 ? 'subió' : 'subieron'} ahora` : '', ya ? `${nMil(ya)} ya ${ya === 1 ? 'estaba' : 'estaban'}` : ''].filter(Boolean).join(' y ')}.`;
+    const ya = m.estaban + m.tal; if (!m.subidos && !ya) return m.fallan ? 'Ningún original ha podido subir.' : 'No había originales que subir.';
+    return `${m.fallan || sueltasDe(m) ? 'De tus originales, ' : 'Tus originales están en la nube: '}${[m.subidos ? `${nMil(m.subidos)} ${m.subidos === 1 ? 'subió' : 'subieron'} ahora` : '', ya ? `${nMil(ya)} ya ${ya === 1 ? 'estaba' : 'estaban'}` : ''].filter(Boolean).join(' y ')}.`;
   }
   // ---- bajar ----
   let bajando = 0; const ESPERAN = [], BAJ = new Map();
@@ -2364,8 +2378,8 @@
     }
     if (Date.now() - m.fin > 30 * 864e5) return null;
     const x = m.sin || {}, sin = [[x.reducidas, 'entró ya reducida', 'entraron ya reducidas'], [x.copias, 'es solo la copia de trabajo', 'son solo la copia de trabajo'], [x.apartadas, 'está apartada', 'están apartadas'], [x.porBajar, 'está en la nube sin bajar', 'están en la nube sin bajar']].filter(y => y[0]);
-    const n = sin.reduce((t, y) => t + y[0], 0), c = m.cuenta, mal = c ? Math.max(0, c.faltan - m.fallan) : 0;
-    return { k: 'fin', boton: '', t: `${resumenMudanza(m)}${mal ? ` Al comprobarlo, ${nMil(mal)} no ${mal === 1 ? 'aparece' : 'aparecen'} arriba.` : ''}${n ? ` De ${n === 1 ? 'una foto' : `${nMil(n)} fotos`} no hay original en este Mac: ${sin.map(y => `${nMil(y[0])} ${y[0] === 1 ? y[1] : y[2]}`).join(', ')}.` : ''}` };
+    const n = sin.reduce((t, y) => t + y[0], 0);
+    return { k: 'fin', boton: '', t: `${resumenMudanza(m)}${noAparecen(m)}${n ? ` De ${n === 1 ? 'una foto' : `${nMil(n)} fotos`} no hay original en este Mac: ${sin.map(y => `${nMil(y[0])} ${y[0] === 1 ? y[1] : y[2]}`).join(', ')}.` : ''}` };
   }
   const mudanzaHTML = p => (p ? `<p class="nubep" data-mudanza="${p.k}"><span>${esc(p.t)}</span>${p.boton ? ` <button type="button" class="lnk" data-nube="originales-${p.boton}">${p.boton === 'parar' ? 'Parar' : 'Seguir'}</button>` : ''}</p>` : '');
   async function pausaMudanza(para) {

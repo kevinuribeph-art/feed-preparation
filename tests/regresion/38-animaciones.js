@@ -493,6 +493,9 @@
           await M.movil.releer(); await irMovil('#tareas/hoy', '#movil .mv-nb [data-nueva]'); gdEscribe('Quién JT618'); let l = await vkDedo('para quién', l8Quien, '[data-de="listo"]', 'corta', { hecho: async () => (await cuántas('Quién JT618')) === 1 }); await jvListo();
           await irMovil('#esp/' + esp, '#movil [data-a="espnuevo"]'); l = await vkDedo('crear una sesión', async () => { clicCara('#movil [data-a="espnuevo"]'); (await hasta(() => vkHoja('[data-en="sesion"]'), 4000, '«Nuevo»')); await espera(360); vkHoja('[data-en="sesion"]').click(); }, '[data-ct-a]:not([data-ct-a="no"])', 'larga', { antes: h => vkPon(h.querySelector('[data-ct="txt"]'), 'Sesión JT618'), hecho: async () => (await cuántas('Sesión JT618')) === 1 });
           await espera(600); igual([await cuántas('Quién JT618'), await cuántas('Sesión JT618')], [1, 1], 'dos toques crean más de una');
+          // un enlace que llega mientras la hoja se recoge (un aviso tocado) lleva a su sitio
+          const t = (await vkTarea('Quién JT618')).id, ver = `#movil [data-a="tver"][data-id="${t}"]`; await hasta(() => !M.movil._ST.guardando, 15000, 'guardando'); await irMovil('#tareas/hoy', ver); clicCara(ver); const h = await hojaCara('[data-ed-a="guardar"]', 'su hoja'); await espera(360); vkPon(h.querySelector('[data-ed="txt"]'), 'Enlace JT618');
+          await vkOye(async x => { mvClic(h.querySelector('[data-ed-a="guardar"]')); ok(x[0].forma === 'larga', 'sin visto'); W.location.hash = `#pub/${key}/r1`; await hasta(() => W.document.querySelector('#movil [data-a="fecha"]'), 6000, 'el enlace se pierde'); await vkNada('el enlace'); ok(!vkVer() && !vkHoja(), 'queda algo encima'); }); await hasta(() => cuántas('Enlace JT618').then(n => n === 1), 15000, 'lo que se guardaba se pierde');
         } finally { await C.fin(); }
       });
     } finally { relojVuelve(); await sinTareas(); }
@@ -516,6 +519,18 @@
       await vkPulsa('mover', () => filaV('r2').querySelector('[data-cal="v-rep-ok"]'), 'sola', () => String(slot('r2').date).startsWith('2026-11-12')); ok(/\+01:00$/.test(slot('r2').date), 'no vuelve a la suya: ' + slot('r2').date); await hasta(() => /pasa al/.test(coToast()), 2000, 'su mensaje se pierde'); M._in.closeDetail();
     } finally { M._in.clearToasts(); relojVuelve(); await M._test.campBorrarTodo(); }
   })));
+
+  prueba('JT621', 'Lo de siempre, igual mientras se va el visto (D-1202): ⌘Z nada más confirmar deshace eso y no sale su mensaje; el foco queda donde con un clic de la Mesa; Esc cierra la ventana de verdad; y la copia no pasa por encima de la barra de Finanzas', MV(async () => {
+    await tablero([pub(1), pub(2)]); await hasta(() => M.calendario, 8000, 'calendario.js'); M.setEstado('r2', 'aprobado'); const de = M._in.madridISO('2026-11-03', '18:00'), tec = (key, o) => (D.activeElement || D.body).dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...o })); M._test.setDate('r2', de); await M.flush(); reloj('2026-11-05', '10:00');
+    const abre = async () => { (await hasta(() => q('.side > .cal .cvenc'), 3000, '«N vencidas»')).click(); await hasta(() => filaV('r2'), 3000, 'su fila'); enFilaV('r2', 'v-rep'); await espera(60); M._in.clearToasts(); vkPon(filaV('r2').querySelector('input[data-v="dia"]'), '2026-11-12'); return filaV('r2').querySelector('[data-cal="v-rep-ok"]'); };
+    try {
+      await revisarV(); let b = await abre(); await vkOye(async x => { mvClic(b); ok(x[0].forma === 'sola' && String(slot('r2').date).startsWith('2026-11-12'), 'no se mueve'); tec('z', { metaKey: true }); await hasta(() => slot('r2').date === de, 1500, '⌘Z no deshace lo que se acaba de confirmar'); await vkNada('⌘Z'); await espera(60); ok(!/pasa al/.test(coToast()), 'dice que pasa y ya se ha deshecho: ' + coToast()); });
+      M._in.closeDetail(); await espera(450); b = await abre(); await vkOye(async x => { mvClic(b); ok(vkCopias().length === 1, 'sin copia'); tec('Escape'); await hasta(() => !vkDetalle(), 600, 'Esc no cierra la de verdad', true); await vkNada('Esc'); });
+    } finally { M._in.closeDetail(); M._in.clearToasts(); relojVuelve(); }
+    const quién = () => { const a = D.activeElement; return a === D.body ? 'nada' : a.tagName + '.' + a.className + '#' + a.id; }, foco = async pulsa => { await espera(450); await vkCliente(); vkPon(q('#ec-metricas'), 'https://ejemplo.test/' + (pulsa === mvClic ? 'raton' : 'mesa')); q('#ec-metricas').focus(); pulsa(vkGuardar()); await hasta(() => !vkDetalle(), 3000, 'no cierra'); await vkNada('foco'); await espera(60); return quién(); };
+    const f0 = await foco(b => b.click()); igual(await foco(mvClic), f0, 'el foco');
+    const A = M._in.anchura, b0 = A.barra(); try { A.poner(60); await espera(450); await vkCliente(); vkPon(q('#ec-metricas'), 'https://ejemplo.test/barra'); mvClic(vkGuardar()); const c = await hasta(() => vkCopias()[0], 3000, 'la copia'); ok(/^inset\(0(px)? 0(px)? 0(px)? 60px\)$/.test(W.getComputedStyle(c).clipPath), 'se pinta encima de la barra: ' + W.getComputedStyle(c).clipPath); await vkNada('la barra'); } finally { A.poner(b0); }
+  }));
   // ---- /movimientos-tarjeta-filtros · lote 4 ----
 
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

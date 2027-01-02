@@ -282,11 +282,20 @@
       clic = { d: e.detail, t, x: e.clientX, y: e.clientY };
     }, true);
     const mano = e => !!e && (e.type === 'submit' ? !MVT.tecla() && clic.d > 0 && performance.now() - clic.t < 80 : e.type === 'click' && e.detail > 0);
+    // What visto.js reads of a button, read with this on, and off again before anything is painted: its icons with their size written on
+    // them (the rule that gives it hangs from the button, and its copy is none), and one with an edge as one of only text: its circle
+    // is the color of its letter. With its own background, the panel's, there would be a tick and no circle
+    const leido = (boton, f) => {
+      const l = [boton, ...boton.querySelectorAll('svg')], era = l.map(n => n.getAttribute('style')), s = getComputedStyle(boton), hueco = s.columnGap;
+      const van = l.map((n, i) => { const z = getComputedStyle(n); return i ? `;width:${z.width};height:${z.height};fill:${z.fill};stroke:${z.stroke};stroke-width:${z.strokeWidth};stroke-linecap:${z.strokeLinecap};stroke-linejoin:${z.strokeLinejoin};display:inline-block;vertical-align:-.2em;margin-right:${/^normal|^0px/.test(hueco) ? z.marginRight : hueco}` : parseFloat(s.borderTopWidth) > 0 && !/transparent|, 0\)$/.test(s.borderTopColor) ? ';transition:none;background:none' : ''; });
+      l.forEach((n, i) => { if (van[i]) n.setAttribute('style', (era[i] || '') + van[i]); });
+      try { return f(); } finally { l.forEach((n, i) => { if (!van[i]) return; if (era[i] == null) n.removeAttribute('style'); else n.setAttribute('style', era[i]); }); }
+    };
     function confirma(boton, o = {}) {
       if (!boton || !MVT.si() || !window.VistoComun || !mano(o.e || window.event) || boton.closest('[inert]')) return null;
       for (const x of vivos) if (x.boton === boton && !x.dicho) return null;   // it is already saving
       const det = boton.closest('.detail'), hoja = o.hoja || (det && det.firstElementChild) || null, velo = o.velo || det, en = o.en || root; let v;
-      try { v = window.VistoComun.prepara({ hoja, velo, boton, en, quieto: MVT.poco() }); } catch (e) { console.error(e); return null; }
+      try { v = leido(boton, () => window.VistoComun.prepara({ hoja, velo, boton, en, quieto: MVT.poco() })); } catch (e) { console.error(e); return null; }
       const prueba = f => { try { f(); } catch (e) { console.error(e); c.quitar(); } }, z = hoja && hoja.parentElement === en ? getComputedStyle(hoja).zIndex : '';
       // its drawing, just put: hidden for whoever looks for an open window (as detSale's), at the height of what it copies and without
       // darkening the bar of Finanzas, which is out of the Mesa (D-816)

@@ -45,7 +45,7 @@
 
 do $$
 declare
-  v_archivo constant integer := 16;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012). 14: el almacén `originales`, de quién es cada archivo y el espejo de la copia («varios aparatos», lote 5, D-1032). 15: quién hizo cada cambio y una sola puerta («varios aparatos», lote 6, D-1042, D-1043). 16: el timbre («varios aparatos», lote 7, D-1052)
+  v_archivo constant integer := 17;   -- la versión de este archivo (súbela en cada cambio). 3: mesa_turno_ver (lote 3). 4: el código de la app y `total` (D-262). 5: el portal en «Avisos» (D-278). 6: «Es mío» / «No lo reconozco», la sesión cerrada y «Visto» en el servidor (D-298, D-299). 7: los avisos del iPhone (lote 5 de «Mesa 6.0»). 8: la guardia de LaLiga y las caducidades (lote 6 de «Mesa 6.0», D-481, D-482). 9: el latido dice si el editor tiene cambios sin aplicar y «Cancelar» retira la petición (varias ventanas, lote 5, D-566, D-567). 10: el borrado de los vídeos de los reels (lote 7 de «Mesa 7.0», D-597). 11: los avisos por lo que son: «publicado» de Zernio y lo que avisa cada casilla (lote 7b de «Mesa 8.0», D-648). 12: el buzón, lo que Finanzas y Personal pide a la Mesa («Sin frontera», lote 4, D-846). 13: la última copia buena de cada origen y el correo si una lleva días sin hacerse («varios aparatos», lote 3, D-1012). 14: el almacén `originales`, de quién es cada archivo y el espejo de la copia («varios aparatos», lote 5, D-1032). 15: quién hizo cada cambio y una sola puerta («varios aparatos», lote 6, D-1042, D-1043). 16: el timbre («varios aparatos», lote 7, D-1052). 17: lo que entra en la copia de los archivos («varios aparatos», lote 10, D-1084)
   v_aplicada integer := 0;
 begin
   if to_regprocedure('public.es_dueno()') is null or to_regprocedure('public.dueno_cuenta()') is null
@@ -2008,7 +2008,8 @@ end $$;
 -- ───────────────────────── La copia fuera de casa (esquema 13, lote 3 de «varios aparatos», D-1012, D-1013) ─────────────────────────
 -- La última copia buena de cada origen (`tools/copia-fuera.mjs`): `mac`, lo de este Mac; `base`, esta base de datos; `nube`, los
 -- archivos del almacén. La apunta quien la hizo, justo después de comprobarla: el Mac, por la API de gestión; la máquina de la nube,
--- con su propio rol (`copia_nube`, de `tools/web.mjs copia-rol`), que solo lee y solo puede llamar a `mesa.copia_apuntar`. Un origen
+-- con su propio rol (`copia_nube`, de `tools/web.mjs copia-rol`), que solo lee y solo puede llamar a `mesa.copia_apuntar` y a
+-- `mesa.copia_espejo` (esquema 17, junto al espejo). Un origen
 -- sin fila no cuenta: empieza a contar con su primera copia. La guardia mira (paso 5): más de 3 días sin una buena, un correo al día.
 create table if not exists mesa.copias (
   origen   text primary key check (origen in ('mac', 'base', 'nube')),
@@ -3155,6 +3156,71 @@ end $$;
 
 revoke all on function public.mesa_archivos_apuntar(jsonb), public.mesa_archivos_ver(text[]) from public, anon, service_role;
 grant execute on function public.mesa_archivos_apuntar(jsonb), public.mesa_archivos_ver(text[]) to authenticated;
+
+-- Lo que acaba de entrar en la copia de fuera (esquema 17, lote 10 de «varios aparatos», D-1084). La llama solo la máquina de la copia,
+-- con su rol (`copia_nube`), después de bajar cada archivo, guardarlo, volver a leerlo de la caja y ver que es el mismo. Cada uno:
+-- `{almacen, ruta, tam, sha256, visto}`, con la huella calculada al bajarlo y `visto`, la hora del archivo (`updated_at`) cuando se
+-- listó. No se fía: el archivo tiene que seguir en su almacén, pesar eso y ser el que se vio; en `originales` y en `mesa`, donde el
+-- nombre es la huella de los bytes, tiene que ser la suya. Solo los cuatro almacenes que se copian (D-1082).
+--   · Uno que no vale no tira a los demás: salen en `no`, con su `codigo`: `forma`, `no_esta`, `peso`, `cambio` (se cambió mientras se
+--     copiaba: se copia otra vez en la siguiente) o `huella` (el archivo de la nube no es el que dice su nombre).
+--   · `copiado` es siempre de después de `visto`: así, un archivo cambiado más tarde vuelve a salir como pendiente.
+create or replace function mesa.copia_espejo(p_archivos jsonb) returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  c_cuantos constant integer := 500;   -- por llamada
+  p jsonb;
+  v_sha text;
+  v_visto timestamptz;
+  v_hora timestamptz;
+  v_hay boolean;
+  v_pesa bigint;
+  v_codigo text;
+  v_bien integer := 0;
+  v_no jsonb[] := '{}';
+begin
+  if jsonb_typeof(p_archivos) is distinct from 'array' or p_archivos = '[]'::jsonb then return mesa.rechazo('forma', 400, 'archivos: una lista con alguno'); end if;
+  if jsonb_array_length(p_archivos) > c_cuantos then return mesa.rechazo('tope', 413, format('como mucho %s archivos por llamada', c_cuantos)); end if;
+  for p in select e from jsonb_array_elements(p_archivos) e loop
+    v_codigo := null; v_visto := null; v_hora := null; v_hay := false; v_pesa := null;
+    v_sha := case when jsonb_typeof(p) = 'object' and p ->> 'sha256' ~ '^[0-9a-f]{64}$' then p ->> 'sha256' end;
+    if not coalesce(v_sha is not null and p ->> 'almacen' in ('originales', 'mesa', 'facturas', 'finanzas')
+        and jsonb_typeof(p -> 'ruta') = 'string' and char_length(p ->> 'ruta') between 1 and 1024
+        and jsonb_typeof(p -> 'tam') = 'number' and p ->> 'tam' ~ '^[0-9]{1,15}$'
+        and jsonb_typeof(p -> 'visto') = 'string' and p ->> 'visto' ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}:\d{2}|Z)$', false) then
+      v_codigo := 'forma';
+    else
+      begin
+        v_visto := (p ->> 'visto')::timestamptz;
+      exception when others then
+        v_codigo := 'forma';   -- una fecha que no existe no tira a las demás
+      end;
+    end if;
+    if v_codigo is null then
+      select true, o.updated_at into v_hay, v_hora from storage.objects o where o.bucket_id = p ->> 'almacen' and o.name = p ->> 'ruta';
+      v_pesa := mesa.archivo_pesa(p ->> 'almacen', p ->> 'ruta');
+      v_codigo := case
+        when v_hay is not true or v_pesa is null then 'no_esta'
+        when v_hora is distinct from v_visto then 'cambio'
+        when v_pesa <> (p ->> 'tam')::bigint then 'peso'
+        when p ->> 'almacen' in ('originales', 'mesa') and p ->> 'ruta' !~ ('(^|/)' || v_sha || '\.[a-z]+$') then 'huella' end;
+    end if;
+    if v_codigo is not null then
+      v_no := v_no || jsonb_build_object('almacen', p ->> 'almacen', 'ruta', p ->> 'ruta', 'codigo', v_codigo);
+      continue;
+    end if;
+    insert into mesa.espejo as e (almacen, ruta, tam, sha256, copiado) values (p ->> 'almacen', p ->> 'ruta', v_pesa, v_sha, clock_timestamp())
+      on conflict (almacen, ruta) do update set tam = excluded.tam, sha256 = excluded.sha256, copiado = excluded.copiado;
+    v_bien := v_bien + 1;
+  end loop;
+  return jsonb_build_object('ok', true, 'apuntados', v_bien, 'no', to_jsonb(v_no));
+end $$;
+revoke all on function mesa.copia_espejo(jsonb) from public, anon, authenticated, service_role;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'copia_nube') then
+    grant execute on function mesa.copia_espejo(jsonb) to copia_nube;
+  end if;
+end $$;
 
 -- ───────────────────────── Quién oye el timbre ─────────────────────────
 -- El canal privado `mesa` del tiempo real (D-1053): solo Kevin, con su sesión abierta y el código de su app, lo oye; y nadie lo toca

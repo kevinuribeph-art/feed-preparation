@@ -1,17 +1,18 @@
 # Volver a trabajar
 
-Cinco guiones para cuando algo se rompe: **restaurar una copia de Supabase**, **un Mac nuevo** (o un navegador que perdió sus
-datos), **un proyecto de Supabase nuevo** **traer archivos desde la copia de Hetzner** (uno borrado, o todo a un Mac nuevo) y
-**devolver la base de datos desde esa misma caja**. Son para Kevin con Claude al lado. Cada orden de `tools/web.mjs` contra el real
+Seis guiones para cuando algo se rompe: **restaurar una copia de Supabase**, **un Mac nuevo** (o un navegador que perdió sus
+datos), **un proyecto de Supabase nuevo**, **traer archivos desde la copia de Hetzner** (uno borrado, o todo a un Mac nuevo),
+**devolver la base de datos desde esa misma caja** y **las fotos, las facturas y los papeles que estaban en la nube**. Son para Kevin con Claude al lado. Cada orden de `tools/web.mjs` contra el real
 necesita el OK de Kevin en ese momento. Los tiempos están calculados con un Mac de casa: no son una promesa. Sale de la revisión
 del 16/12/2026 (3.1, 3.6 y 3.9) y de D-705.
 
 Lo que hay que saber antes:
 - La Mesa del Mac abre siempre con lo suyo, aunque no haya servidor (D-255): se puede seguir trabajando mientras se arregla.
 - La copia diaria de Supabase (plan Pro: siete días, sin volver a una hora concreta) es **solo de la base**. Una foto o un vídeo
-  borrados de Storage no vuelven con ella. Las fotos se suben otra vez desde el Mac; los vídeos, desde el SSD o desde Edits.
+  borrados de Storage no vuelven con ella. Las fotos, las facturas y los papeles de Finanzas vuelven de la caja de Hetzner (guion 6) o, las
+  fotos, desde el Mac; los vídeos, desde el SSD o desde Edits.
 - Lo que solo vive en el servidor (lo que dicen los clientes en su web, quién leyó qué, la actividad y el historial) tiene una segunda
-  copia, la que hace cada día una máquina de Fly en la caja de Hetzner (D-1015): guion 5. Sin las fotos ni los vídeos.
+  copia, la que hace cada día una máquina de Fly en la caja de Hetzner (D-1015): guion 5. Esa misma máquina copia los archivos (D-1082): guion 6.
 - Finanzas y Personal comparte la base: sus gastos vuelven con la copia, pero no las fotos de sus tiques. Su propia copia (Ajustes ›
   «Descargar copia», con contraseña) sí las lleva.
 
@@ -189,7 +190,7 @@ Sin probar: 4b entero, en un Mac nuevo de verdad.
 Cuándo: el proyecto de Supabase ya no está, o sus propias copias no sirven (para volver a una de sus siete, el guion 1 es más corto). La
 copia la hace cada día una máquina de Fly (D-1015 a D-1017), en otra carpeta de la caja y con otra contraseña, `COPIA_NUBE_CLAVE`, que
 vive en `.env`. **Lleva** la base entera: la Mesa, la web de los clientes, Finanzas y Personal, y las cuentas con su contraseña y su
-código. **No lleva** las fotos ni los vídeos, las funciones, los secretos, los ajustes de entrada, las sesiones abiertas ni las tareas
+código. **No lleva** las fotos ni los demás archivos (guion 6), los vídeos, las funciones, los secretos, los ajustes de entrada, las sesiones abiertas ni las tareas
 programadas, ni los permisos del timbre (D-1053): eso lo ponen las órdenes de siempre.
 
 Nunca devuelve nada a un proyecto con algo dentro, ni al real ni al de pruebas: solo a uno nuevo y vacío. Ensayado el 01/01/2027 con la base
@@ -205,12 +206,42 @@ de pruebas: la vuelta tardó un minuto y salió igual.
    entera y coincide cosa a cosa y fila a fila con la copia (no mira de quién es cada cosa, ni las extensiones). Si la copia se corta o algo
    no entra, no se queda nada a medias y se puede repetir. Si dice `"igual": false`, enseña en qué: con Claude, antes de seguir; para
    repetirla hace falta otro proyecto vacío.
-4. **Lo que la copia no lleva:** guion 3, pasos 2 a 5 (ahora sí, las claves del proyecto nuevo en `.env`). Y la época nueva de la Mesa y de
-   Finanzas antes de abrir nada (guion 1, pasos 3 y 4).
-5. **Seguir** por el guion 3, pasos 7, 8, 9, 12 y 13. En el Mac, lo más nuevo que la copia va a «Quedó sin subir» (guion 1, pasos 5 a 7), y las
-   fotos se suben otra vez con `MESA.nube.subirTodo()`.
-6. **La copia de cada día** apunta al proyecto que ya no está: `node tools/web.mjs copia-rol real --si` y `node tools/copia-fuera.mjs maquina
-   poner real --si`, que además quita de Fly la contraseña del proyecto nuevo. Quita de `.env` las dos líneas `SUPABASE_ENSAYO_…` y, al acabar,
+4. **Los archivos,** con `SUPABASE_REF` todavía sin cambiar: guion 6, B. **Después, lo que la copia no lleva:** guion 3, pasos 2 a 5 (ahora sí, las claves
+   del proyecto nuevo en `.env`). Y la época nueva de la Mesa y de Finanzas antes de abrir nada (guion 1, pasos 3 y 4).
+5. **Seguir** por el guion 3, pasos 7, 8, 9, 12 y 13. En el Mac, lo más nuevo que la copia va a
+   «Quedó sin subir» (guion 1, pasos 5 a 7), y las fotos que falten se suben con `MESA.nube.subirTodo()`.
+6. **La copia de cada día** apunta al proyecto que ya no está: `node tools/web.mjs copia-archivos real --si`, `node tools/web.mjs copia-rol
+   real --si` y `node tools/copia-fuera.mjs maquina poner real --si`, que además quita de Fly la contraseña del proyecto nuevo. Quita de `.env` las líneas `SUPABASE_ENSAYO_…` y, al acabar,
    `fly auth logout`.
 
 Se pierde, como mucho, lo del último día que solo estaba en el servidor.
+
+## 6 · Las fotos, las facturas y los papeles que estaban en la nube
+
+Cuándo: falta un archivo en la nube, se perdió el SSD con los originales, o hay que llenar un proyecto de Supabase nuevo. La máquina de Fly
+copia cada día lo nuevo de cuatro almacenes (D-1082): `originales` (las fotos enteras), `mesa` (las que usa la Mesa), `facturas` y
+`finanzas`. **No lleva** las fotos de la web de los clientes (se mandan otra vez con «Enviar todo») ni los vídeos (SSD o Edits). Lo que se
+borró en la nube sigue en la copia. Todo esto solo lee de la caja, y se hace desde el Mac, sin Fly y sin Supabase.
+
+Qué hay: `node tools/copia-fuera.mjs estado --etiqueta=nube`. Que está bien: `comprobar --etiqueta=nube --n=20` baja 20 al azar y compara su huella.
+
+**A · A una carpeta:**
+1. `node tools/copia-fuera.mjs restaurar ~/Vuelta-nube --etiqueta=nube` dice cuántos archivos son y cuánto ocupan; con `--solo=originales`, solo un
+   almacén, y con `--solo=/originales/<huella>.jpg`, solo uno. Con `--si`, los trae: junta las copias de todos los días, del que cambió deja el
+   último y al acabar comprueba la huella de cada uno: `iguales` tiene que ser `comprobados`. Si se corta, la misma orden sigue.
+2. Los archivos se llaman por su huella, no por su nombre: qué foto es cada una lo sabe la Mesa (`mesa.archivos` en la base). Para devolver los
+   originales a la Mesa con su nombre, el «Exportar todo» es más corto; esto es para cuando no lo hay.
+
+**B · A un proyecto de Supabase nuevo**, después de devolver la base (guion 5, paso 3) y antes de cambiar `SUPABASE_REF` en `.env`: si
+los dos son el mismo, se niega.
+1. En `.env`, además de `SUPABASE_ENSAYO_REF`, `SUPABASE_ENSAYO_SECRETA`: la clave secreta (`sb_secret_…`) de ese proyecto. La pone Kevin.
+2. Tráelos a una carpeta (A). Si alguno no llega igual, la orden dice cuál, y el paso 3 sube los demás y ese no: búscalo en el Mac o en el SSD.
+3. `node tools/copia-fuera.mjs volver-archivos ~/Vuelta-nube` dice cuántos subiría; con `--si`, los sube. Solo a ese proyecto, nunca al real ni al de
+   pruebas, y nunca encima de otro: si se corta, la misma orden sigue. Al acabar todo, comprueba en la Mesa con
+   `MESA.nube.comprobar()`.
+4. La primera copia de cada día en el proyecto nuevo los vuelve a bajar todos una vez (su hora es nueva); en la caja no ocupan el doble.
+
+Un cliente que se va y pide que se borre lo suyo también de la copia: aún no hay orden. Con la llave del Mac (la de la máquina no puede borrar),
+`restic rewrite --tag nube --exclude "/originales/<huella>.jpg" --forget` y `restic prune`. Probado una vez con una caja de prueba; antes de hacerlo de
+verdad, con Claude: la tanda reescrita pierde su marca, y hasta ponerle otra (con su lista sin ese archivo) y quitar su fila de `mesa.espejo`, la copia
+de cada día se para y los archivos de esa tanda no vuelven con `restaurar`.

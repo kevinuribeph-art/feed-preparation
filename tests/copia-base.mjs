@@ -7,9 +7,10 @@
 //   node tests/copia-base.mjs --con-postgres  con las herramientas de verdad y dos Postgres 17 en 127.0.0.1 (los de la Action, .github/
 //                                             workflows/copia.yml): los esquemas de este repo, una copia, su lectura, la vuelta y la
 //                                             comparación. PG_ORIGEN y PG_VACIO, sus puertos; PG_CLAVE, la de su `postgres`.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,12 +23,12 @@ const { LLEVA } = CON ? {} : await import(pathToFileURL(join(RAIZ, 'tools', 'cop
 const { scram } = await import(pathToFileURL(join(dirname(GUION), 'web.mjs')).href);
 const DIR = realpathSync(mkdtempSync(join(tmpdir(), 'copia-base-')));
 const azar = p => p + randomBytes(16).toString('hex');
-const K = { nube: azar('nube-'), pruebas: azar('pruebas-'), real: azar('real-'), ensayo: azar('ensayo-') };
+const K = { nube: azar('nube-'), pruebas: azar('pruebas-'), real: azar('real-'), ensayo: azar('ensayo-'), archivos: azar('archivos-') };
 const REF = { SUPABASE_REF: 'r'.repeat(20), SUPABASE_PRUEBAS_REF: 'p'.repeat(20), SUPABASE_ENSAYO_REF: 'e'.repeat(20) };
 let n = 0, fallos = 0; const TODO = [];
 const ok = (c, txt, extra) => { n++; if (c) console.log('  ok   ' + txt); else { fallos++; console.log('  FALLO ' + txt + (extra ? ' · ' + String(extra).slice(0, 900) : '')); } };
 const CFG = join(DIR, 'copia.json'), REPO = join(DIR, 'caja');
-const claves = { COPIA_NUBE_CLAVE: K.nube, COPIA_BASE_PRUEBAS_CLAVE: K.pruebas, COPIA_BASE_REAL_CLAVE: K.real, SUPABASE_ENSAYO_CLAVE: K.ensayo, ...REF };
+const claves = { COPIA_NUBE_CLAVE: K.nube, COPIA_BASE_PRUEBAS_CLAVE: K.pruebas, COPIA_BASE_REAL_CLAVE: K.real, SUPABASE_ENSAYO_CLAVE: K.ensayo, COPIA_ARCHIVOS_PRUEBAS_LLAVE: K.archivos, COPIA_ARCHIVOS_REAL_LLAVE: K.archivos, ...REF };
 // Las órdenes se lanzan desde una copia sin ningún .env por encima (si no, lo que aquí falta saldría del de verdad), con su propio git
 const SUELTO = CON ? GUION : join(DIR, 'suelto', 'tools', 'copia-fuera.mjs');
 if (!CON) {
@@ -146,6 +147,7 @@ if (t.includes('copia_apuntar')) process.stdout.write(E.NO_APUNTA ? '{"ok": fals
 
   const mal = (x, re, txt, cual = 'pruebas', deja = 0) => { const antes = medida(), q = va(['base', cual, '--si'], x), d = medida(); ok(q.code === 1 && re.test(q.out) && d.marcas === antes.marcas && d.total === antes.total + deja && !apuntadas().length, txt, q.out + JSON.stringify([antes, d])); };
   mal({ CAE: '1' }, /no hay copia: el volcado de la base falló: .*pg_dump: error: connection to server/, 'CB14 si el volcado falla: ni copia, ni marca, ni apuntada');
+  ok(l.some(x => x.que === 'restic' && x.args[0] === 'dump' && x.args.includes('--no-cache')), 'CB15 relee de la caja, no de lo que restic se guardó aquí');
   mal({ CORTA: '1' }, /no se pudo releer lo guardado/, 'CB15 guardado cortado: al releer lo ve; sin marca y sin apuntar', 'pruebas', 1);
   for (const q of ['auth.users', 'public.duenos', 'mesa.registros', 'mesa.historial']) mal({ VUELCA: volcado('sin.dump', Object.fromEntries(Object.entries(TABLAS).filter(([t]) => t !== q))) }, new RegExp('no trae ' + q.replace('.', '\\.')), `CB15 sin ${q}, que tiene que estar: no es buena`, 'pruebas', 1);
   mal({ VUELCA: volcado('cortada.dump', TABLAS, undefined, false) }, /el volcado está cortado/, 'CB15 un volcado que no llega a su final: no es buena', 'pruebas', 1);
@@ -217,15 +219,15 @@ fs.writeFileSync(F, JSON.stringify(d));`);
   MV(['poner', 'real', '--si'], { FLY_CAE: 'secrets import' }); ok(r.code === 1 && /secrets import falló/.test(r.out) && !r.out.includes('SECRETA') && !flys('machine run').length, 'CB52 si fly falla al recibir los secretos: no los repite y no sigue', r.out);
   rmSync(join(REPO, 'fly.json'), { force: true });
   MV(['poner', 'real', '--si']); const correm = flys('machine run')[0], sec = Object.fromEntries(((flys('secrets import')[0] || {}).entrada || '').trim().split('\n').map(x => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)]));
-  ok(r.code === 0 && flys('apps create').length === 1 && correm.args.slice(-4).join(' ') === '-- base real --si' && ['--schedule daily', '--restart no', '--region fra', '--build-depot=false', '--skip-dns-registration'].every(x => correm.args.join(' ').includes(x)) && !correm.args.some(x => /^(-p|--port|--env|-e)$/.test(x)), 'CB53 poner real: su aplicación y una máquina diaria, sin puertos', r.out + JSON.stringify(correm));
-  ok(Object.keys(sec).sort().join() === 'COPIA_BASE_REAL_CLAVE,COPIA_CAJA,COPIA_CONOCIDOS_B64,COPIA_LLAVE_B64,COPIA_NUBE_CLAVE,SUPABASE_REF' && sec.COPIA_CAJA === 'nadie@caja-pruebas.test' && Buffer.from(sec.COPIA_LLAVE_B64, 'base64').toString() === 'LLAVE-SECRETA-DE-PRUEBA' && flys('secrets import')[0].args.includes('--stage'), 'CB53 solo sus seis secretos, por la entrada: ni la clave del repositorio del Mac ni la de Supabase', Object.keys(sec).join());
+  ok(r.code === 0 && flys('apps create').length === 1 && correm.args.slice(-4).join(' ') === '-- dia real --si' && ['--schedule daily', '--restart no', '--region fra', '--build-depot=false', '--skip-dns-registration'].every(x => correm.args.join(' ').includes(x)) && !correm.args.some(x => /^(-p|--port|--env|-e)$/.test(x)), 'CB53 poner real: su aplicación y una máquina diaria, sin puertos', r.out + JSON.stringify(correm));
+  ok(Object.keys(sec).sort().join() === 'COPIA_ARCHIVOS_REAL_LLAVE,COPIA_BASE_REAL_CLAVE,COPIA_CAJA,COPIA_CONOCIDOS_B64,COPIA_LLAVE_B64,COPIA_NUBE_CLAVE,SUPABASE_REF' && sec.COPIA_CAJA === 'nadie@caja-pruebas.test' && Buffer.from(sec.COPIA_LLAVE_B64, 'base64').toString() === 'LLAVE-SECRETA-DE-PRUEBA' && flys('secrets import')[0].args.includes('--stage'), 'CB53 solo sus siete secretos, por la entrada: ni la clave del repositorio del Mac ni la de Supabase', Object.keys(sec).join());
   ok(JSON.stringify(correm.trae) === JSON.stringify([...LLEVA].sort()), 'CB54 a la imagen va solo lo de la lista, sacado de git', JSON.stringify(correm.trae));
   MV(['poner', 'real', '--si']); ok(r.code === 0 && !flys('machine run').length && flys('machine update').length === 1 && flys('machine update')[0].args.join(' ').includes('m1 -a copia-de-prueba') && !flys('apps create').length && flys('machine start').length === 1 && flys('machine start')[0].args.includes('m1'), 'CB55 otra vez: la pone al día y la lanza, no crea otra', r.out);
   MV(['volver', 'pruebas', '--si'], { SUPABASE_ENSAYO_REF: REF.SUPABASE_ENSAYO_REF }); const vu = flys('machine run')[0], sv = flys('secrets import')[0].entrada; ok(r.code === 0 && /SUPABASE_REF=r/.test(sv) && /SUPABASE_PRUEBAS_REF=p/.test(sv) && vu.args.includes('--rm') && !vu.args.includes('--schedule') && vu.args.slice(-4).join(' ') === '-- volver-base --de=pruebas --si', 'CB56 volver: una máquina de un solo uso', r.out + JSON.stringify(vu && vu.args));
-  const s6 = 'COPIA_BASE_REAL_CLAVE,COPIA_CAJA,COPIA_CONOCIDOS_B64,COPIA_LLAVE_B64,COPIA_NUBE_CLAVE,SUPABASE_REF', quedan = () => JSON.parse(readFileSync(join(REPO, 'fly.json'), 'utf8')).s.sort().join();
+  const s6 = 'COPIA_ARCHIVOS_REAL_LLAVE,COPIA_BASE_REAL_CLAVE,COPIA_CAJA,COPIA_CONOCIDOS_B64,COPIA_LLAVE_B64,COPIA_NUBE_CLAVE,SUPABASE_REF', quedan = () => JSON.parse(readFileSync(join(REPO, 'fly.json'), 'utf8')).s.sort().join();
   const antes6 = quedan(); MV(['poner', 'real', '--si']); ok(antes6.includes('SUPABASE_ENSAYO_CLAVE') && antes6.includes('COPIA_BASE_PRUEBAS_CLAVE') && r.code === 0 && quedan() === s6, 'CB56 después, poner quita de Fly la contraseña del proyecto devuelto y la de la otra base', antes6 + ' → ' + quedan());
   for (const k of ['SUPABASE_REF', 'SUPABASE_PRUEBAS_REF']) { MV(['volver', 'real', '--si'], { SUPABASE_ENSAYO_REF: REF[k] }); ok(r.code === 1 && /es el real o el de pruebas/.test(r.out) && !flys('secrets import').length && !flys('machine run').length, 'CB56 volver a ' + k + ': se niega antes de mandar nada', r.out); }
-  MV(['ver']); ok(r.code === 0 && r.j.maquinas.length === 1 && r.j.maquinas[0].cada === 'daily' && r.j.maquinas[0].orden === 'base real --si', 'CB57 ver: la de cada día', r.out);
+  MV(['ver']); ok(r.code === 0 && r.j.maquinas.length === 1 && r.j.maquinas[0].cada === 'daily' && r.j.maquinas[0].orden === 'dia real --si', 'CB57 ver: la de cada día', r.out);
   ok(!TODO.join('\n').includes('LLAVE-SECRETA') && !JSON.stringify(HISTORIA.map(x => x.args)).includes(Buffer.from('LLAVE-SECRETA-DE-PRUEBA').toString('base64')) && !readdirSync(TMP).length, 'CB58 la llave no sale en nada, y no queda nada en la carpeta temporal');
   // ---- El arranque de la máquina, con un `node` que solo apunta y sale con lo que se le pide ----
   {
@@ -236,6 +238,10 @@ fs.writeFileSync(F, JSON.stringify(d));`);
     ok(v.join(' ') === '0,1 0,2 1,3 3,1 1,1', 'CB60 el arranque: repite `base` hasta tres veces, no si solo faltó apuntarla, y sale con lo que dijo', v.join(' '));
     const cj = JSON.parse(readFileSync(join(MEM, 'copia', 'copia.json'), 'utf8')).nube, G = spawnSync('ssh', ['-G', '-F', join(MEM, 'copia', 'ssh'), 'caja'], { encoding: 'utf8' }).stdout;
     ok(!cj.programa.includes('caja-pruebas') && ['hostname caja-pruebas.test', 'user nadie', 'port 23', 'batchmode yes', 'identitiesonly yes', 'stricthostkeychecking true'].every(x => G.includes(x)) && readFileSync(VISTO + '.env', 'utf8').trim() === '0', 'CB61 la dirección va en la configuración de ssh, no en los argumentos, y la llave no queda en el entorno', cj.programa + G.slice(0, 300));
+    // Lo de cada día: la base y, salga como salga, los archivos; acaba con el primer fallo
+    const dia = s => { const x = arranca(s, ['dia', 'real', '--si']); return x + ':' + readFileSync(VISTO, 'utf8').trim().split('\n').map(y => y.replace(/^\S+ (\w+) real --si$/, '$1')).join('>'); };
+    const d = [dia('0,0'), dia('1,1,1,0'), dia('0,1,0'), dia('0,1,1,1'), dia('3,0'), dia('0,3'), dia('3,1,1,1')];
+    ok(d.join(' ') === '0,2:base>nube 1,4:base>base>base>nube 0,3:base>nube>nube 1,4:base>nube>nube>nube 3,2:base>nube 3,2:base>nube 3,4:base>nube>nube>nube', 'CB62 `dia`: la base y después los archivos, cada uno con sus intentos, aunque la base falle; y sale con el primer fallo', d.join(' '));
     writeFileSync(CFG, readFileSync(join(MEM, 'copia', 'copia.json'))); r = va(['base', 'pruebas', '--si']); const rs = L('restic').filter(x => x.args[0] !== 'version'); HISTORIA.push(...L());
     ok(r.code === 0 && rs.length >= 3 && rs.every(x => x.args.some(y => /^rclone\.program=ssh -F \S+ caja$/.test(y)) && x.repo === 'rclone:caja'), 'CB61 y con ese archivo, la copia sale, siempre por ese ssh', r.out + JSON.stringify(rs.map(x => x.args)));
   }
@@ -273,7 +279,7 @@ insert into public.clientes (id, nombre) select 'cliente-' || i, 'Cliente ' || i
 insert into mesa.registros (almacen, clave, valor, version, orden, app, dispositivo) select 'tareas', 'tk' || i, jsonb_build_object('t', repeat(E'línea \\\\. con\\ttab\\n', i % 50), 'n', i), 1, i, '5.53', 'aparato-de-prueba' from generate_series(1, 3000) i;
 insert into mesa.historial (almacen, clave, valor, version, orden, app, dispositivo, hora) select almacen, clave, valor, version, orden, app, dispositivo, hora from mesa.registros limit 500;
 insert into vault.secrets (name, secret) values ('llave', 'esto-no-sale-de-aqui');
-create role copia_nube with login bypassrls connection limit 5 password '${scram(K.pruebas)}'; alter role copia_nube set default_transaction_read_only = on; grant pg_read_all_data to copia_nube; grant execute on function mesa.copia_apuntar(text, timestamptz, jsonb) to copia_nube;`);
+create role copia_nube with login bypassrls connection limit 5 password '${scram(K.pruebas)}'; alter role copia_nube set default_transaction_read_only = on; grant pg_read_all_data to copia_nube; grant execute on function mesa.copia_apuntar(text, timestamptz, jsonb), mesa.copia_espejo(jsonb) to copia_nube;`);
   // En el vacío se entra como `postgres`, con su contraseña de siempre
   const env = { COPIA_PG_LOCAL_PRUEBAS: '127.0.0.1:' + process.env.PG_ORIGEN, COPIA_PG_LOCAL_ENSAYO: '127.0.0.1:' + process.env.PG_VACIO, SUPABASE_ENSAYO_CLAVE: process.env.PG_CLAVE, PGOPTIONS: '' };
   writeFileSync(CFG, JSON.stringify({ nube: { repositorio: REPO } }));
@@ -297,5 +303,21 @@ create role copia_nube with login bypassrls connection limit 5 password '${scram
   const lee = async e => { const q = new Lector(), v = await cadena([VOLCAR, ['pg_restore', '--no-owner', '-f', '-']], { env: e, ultimo: d => q.trozo(d) }); return v.every(z => z.code === 0) ? q.fin() : null; };
   const [a, b] = [await lee({ ...O, PGOPTIONS: '' }), await lee({ ...D, PGOPTIONS: '' })], c = comparar(a, b, ['1; 0 1 TABLE DATA mesa registros postgres', '2; 0 1 TABLE DATA auth mfa_factors postgres', '3; 0 1 TABLE DATA auth users postgres', '4; 0 1 TABLE mesa registros postgres']);
   ok(!c.igual && c.diferencias.length === 2 && c.comparado.tablas === 3, 'CP8 una fila cambiada y otra borrada a propósito: las ve', JSON.stringify(c));
+  // Los archivos de la nube (tools/copia-nube.mjs; lo demás, en tests/copia-nube.mjs), con el usuario de la copia y un almacén de mentira en este aparato
+  const H = b => createHash('sha256').update(b).digest('hex'), fotos = [1, 2, 3].map(() => randomBytes(5000)), F = new Map([...fotos.map(b => [`originales/${H(b)}.jpg`, b]), [`facturas/c/F-1.pdf`, randomBytes(900)]]); let pedidos = 0;
+  const srv = createServer(async (q, x) => {
+    const t = []; for await (const y of q) t.push(y);
+    const aqui = `http://127.0.0.1:${srv.address().port}`; if (q.method === 'GET') { pedidos++; const b = F.get(q.url.split('?')[0].replace('/storage/v1/object/sign/', '')); x.writeHead(b ? 200 : 404); return x.end(b); }
+    x.writeHead(q.headers['x-copia-llave'] === K.archivos ? 200 : 401); x.end(JSON.stringify({ ok: true, urls: JSON.parse(Buffer.concat(t)).archivos.map(y => `${aqui}/storage/v1/object/sign/${y.almacen}/${y.ruta}?token=x`) }));
+  });
+  await new Promise(f => srv.listen(0, '127.0.0.1', f));
+  const nube = () => new Promise(f => { const h = spawn(process.execPath, [SUELTO, 'nube', 'pruebas', '--si'], { env: { ...process.env, COPIA_CERTIFICADO: '', HOME: DIR, COPIA_ARCHIVO: CFG, ...claves, ...env, COPIA_ALMACEN_LOCAL: `http://127.0.0.1:${srv.address().port}`, COPIA_ESPERA_MS: '5' } }); let o = ''; for (const z of [h.stdout, h.stderr]) z.on('data', d => { o += d; }); h.on('close', code => { TODO.push(o); f({ code, out: o }); }); });
+  p(O, [...F].map(([k, b]) => `insert into storage.objects (bucket_id, name, metadata) values ('${k.split('/')[0]}', '${k.slice(k.indexOf('/') + 1)}', '{"size": ${b.length}}');`).join('\n') + ` insert into storage.objects (bucket_id, name, metadata) values ('fotos', 'web.jpg', '{"size": 9}');`);
+  r = await nube(); const esp = () => p(O, `select string_agg(almacen || '/' || ruta || ' ' || sha256, ',' order by almacen, ruta) from mesa.espejo`), debe = [...F].map(([k, b]) => `${k} ${H(b)}`).sort().join();
+  ok(r.code === 0 && esp() === debe && p(O, `select datos ->> 'archivos' from mesa.copias where origen = 'nube'`) === '4', 'CP10 los archivos de la nube: con el usuario que solo lee, listados, copiados, releídos y apuntados en la base de verdad', r.out + esp());
+  pedidos = 0; r = await nube(); ok(r.code === 0 && !pedidos, 'CP10 otra vez: no baja ninguno', r.out);
+  p(O, `update storage.objects set updated_at = clock_timestamp() where bucket_id = 'facturas'`); r = await nube(); ok(r.code === 0 && pedidos === 1, 'CP10 uno que cambió: solo ese', r.out); srv.close();
+  const sin = spawnSync('psql', ['-X', '-v', 'ON_ERROR_STOP=1', '-c', `begin read write; insert into mesa.espejo (almacen, ruta, tam, sha256, copiado) values ('mesa', 'x', 1, '${'0'.repeat(64)}', now()); commit;`], { env: { ...O, PGUSER: 'copia_nube', PGPASSWORD: K.pruebas, PGOPTIONS: '' }, encoding: 'utf8' });
+  ok(sin.status !== 0 && /permission denied for (table|schema)/.test(sin.stderr), 'CP10 y ese usuario no puede escribir en el espejo por su cuenta', sin.stderr);
   ok(!Object.values(K).some(k => TODO.join('\n').includes(k)) && !TODO.join('\n').includes(process.env.PG_CLAVE), 'CP9 ninguna contraseña en lo impreso');
 }

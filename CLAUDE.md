@@ -60,9 +60,9 @@ Aquí, el mapa y las reglas.
   pruebas) y sus tareas de pg_cron. Las órdenes, solo en local y sin dependencias: `tools/web.mjs` (servidor, entrada, altas,
   cuentas, avisos, guardia, vídeos; lo del real sin vuelta atrás pide `--si`, D-707, D-708), `tools/zernio.mjs` (la API de Zernio,
   por la v2 con la v1 de reserva, D-717 a D-719) y `tools/correo.mjs`. Las copias: `tools/huellas.mjs`, `tools/copia-fuera.mjs`
-  (la base, con `copia-base.mjs`; su máquina de Fly, `copia-maquina.mjs` y `fly-copia/`, D-1012 a D-1018) y `docs/volver-a-trabajar.md` (D-484, D-705).
+  (la base, con `copia-base.mjs`; los archivos de la nube, con `copia-nube.mjs`, D-1082 a D-1088; su máquina de Fly, `copia-maquina.mjs` y `fly-copia/`, D-1012 a D-1018) y `docs/volver-a-trabajar.md` (D-484, D-705).
 - **Los originales (D-1032 a D-1036, esquema 14):** el almacén `originales` y, en `mesa`, de quién es cada archivo y qué hay en la copia. `mesa.espejo` lo escribe solo la orden de la
-  copia: ninguna función que se pueda llamar por la API lo toca (AO19). El contrato, en `contrato.md`.
+  copia, con `mesa.copia_espejo` (esquema 17, D-1084): ninguna función que se pueda llamar por la API lo toca (AO19). El contrato, en `contrato.md`.
 - **Subir el original (D-1062 a D-1067):** cada foto que entra deja su entrada `['o', …]` en `nube`, en la misma transacción (`idbEntra`, nunca `idbPut`, si escribes una foto que entra), y su original sube por
   partes y por detrás. Nada lo espera, y solo cuenta con el «ok» de `mesa_archivos_apuntar`. Las de antes, solo con `MESA.nube.mudarOriginales()`
   (D-1072 a D-1076): la misma cola con `m`, detrás de las nuevas; sus cuentas, en `mudanza` (almacén `nube`), y la comprobación, en `comprobar().originales`.
@@ -203,6 +203,8 @@ Aquí, el mapa y las reglas.
   una copia y una vuelta con el restic de verdad en una carpeta temporal. Antes de cada PR que toque `tools/copia-fuera.mjs`, con las dos.
 - La copia de la base (D-1015 a D-1018), sin red: `node tests/copia-base.mjs` (restic, Postgres y `fly` inventados). Con Postgres 17 de verdad y la imagen de
   la máquina, la Action `copia.yml` en cada PR que la toque. Antes de cada PR que toque `tools/copia-*.mjs`, `fly-copia/`, `servidor/mesa.sql` o `servidor/esquema.sql`, en verde.
+- La copia de los archivos de la nube (D-1082 a D-1088), sin red y con el restic de verdad: `node tests/copia-nube.mjs` (Node 22.18 o más). Lo que habla con el almacén no sabe subir ni borrar
+  (JT383): lo que sube, solo `copia-nube-vuelta.mjs`, que la máquina no lleva. Antes de cada PR que toque `tools/copia-*.mjs`, `fly-copia/` o `servidor/funciones/copia-archivos.ts`, en verde.
 - Las órdenes de `tools/web.mjs` que tocan el real sin vuelta atrás (`borrar-cliente`, `mesa-version`, `quitar`, la inactividad de
   `entrada`), sin red: `node tests/ordenes-real.mjs`. Antes de cada PR que toque `tools/web.mjs`, en verde.
 - No sirvas la carpeta del repo: expondría `.env`, y el servidor de preview no puede leer carpetas
@@ -226,7 +228,7 @@ Aquí, el mapa y las reglas.
 - La llave de la guardia (`GUARDIA_PRUEBAS_LLAVE`, `GUARDIA_REAL_LLAVE`) y la de los vídeos (`VIDEOS_PRUEBAS_LLAVE`, `VIDEOS_REAL_LLAVE`)
   las crean igual, una vez, `tools/web.mjs guardia` y `tools/web.mjs videos`; `COPIA_CLAVE` (la
   del repositorio de las copias) la pone Kevin y la guarda también en su app Contraseñas: sin ella la copia no se puede leer. Las de la copia de la base (`COPIA_NUBE_CLAVE`,
-  `COPIA_BASE_PRUEBAS_CLAVE`, `COPIA_BASE_REAL_CLAVE`) las crea una vez cada orden; `SUPABASE_ENSAYO_…`, las pone Kevin, solo para devolverla.
+  `COPIA_BASE_PRUEBAS_CLAVE`, `COPIA_BASE_REAL_CLAVE`) y las de leer los archivos (`COPIA_ARCHIVOS_PRUEBAS_LLAVE`, `COPIA_ARCHIVOS_REAL_LLAVE`) las crea una vez cada orden; `SUPABASE_ENSAYO_…`, las pone Kevin, solo para devolverla.
 - Las de Supabase (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_REAL_TOKEN`, `SUPABASE_PRUEBAS_*`, `SUPABASE_*`) y las del buzón de los códigos (`SMTP_*`) viven igual, solo en `.env`; las lee
   `tools/web.mjs`. Solo la clave «publishable» puede ir en una página (está hecha para eso, con los permisos por fila). Solo claves
   nuevas (`sb_publishable_…`, `sb_secret_…`): las heredadas (anon, service_role) están apagadas y revocadas (D-280); `tools/web.mjs` no

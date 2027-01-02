@@ -900,6 +900,9 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1196 · 02/01/2027 · La campana de un aviso lleva dos ondas a los lados cuando hay aviso y ninguna cuando no; al ponerlo, las ondas salen (0,24 s)
 - D-1197 · 02/01/2027 · Al copiar, el visto se dibuja en el propio botón y a los dos segundos vuelve el de antes: en «Copiar recordatorio», delante del texto y sin cambiar de ancho; en el caption del iPhone, en lugar de las hojas
 - D-1198 · 02/01/2027 · En el iPhone todo botón se hunde igual al pulsarlo, a 0,96; las filas, las pestañas y los interruptores, no. En el Mac se hunden también los que no lo hacían
+- D-1212 · 02/01/2027 · Safari: una foto leída del disco se copia a memoria antes de volver a guardar su ficha (si no, se queda en gris o se pierde); en Chrome no se copia nada
+- D-1213 · 02/01/2027 · Una miniatura guardada que ya no se puede leer vuelve a bajar de la nube en vez de quedarse en gris, tres veces como mucho
+- D-1214 · 02/01/2027 · Safari: una tarea con foto se cambia, se borra y vuelve con ⌘Z sin perder la foto ni el cambio
 
 ## Sustituidas
 

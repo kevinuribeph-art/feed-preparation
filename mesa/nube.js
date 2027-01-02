@@ -9,7 +9,7 @@
 // Apagada (lo normal hasta la mudanza, lote 5) no hace nada: ni red ni temporizadores.
 (function (G) {
   'use strict';
-  const VERSION = '1.27';   // 1.27: bringing an original: where it is, in pieces, checked and lent (D-1092). 1.26: the move of the originals that were here before: its order, its progress, «Parar» and «Seguir», its accounts and its check, each original looked at up there (D-1072 to D-1076). 1.25: the originals: each photo that comes in goes up whole too, by parts and behind (D-1062 to D-1068). 1.24: the shadow: what each upload would be as changes, worked out and checked behind, `MESA.nube.sombra()` (D-1022 to D-1027). 1.23: its titles for the line over Avisos, `avisosTit` (D-935). 1.22: the mailbox of Finanzas, taken with the turn (D-847, D-848). 1.21: its reloads are said first, so Finanzas doesn't ask (D-821). 1.19: the server that doesn't answer with the network fine, said so (D-683). 1.18: another epoch sets aside what's newer here before going down, like «traer» (D-705). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
+  const VERSION = '1.28';   // 1.28: a thumbnail kept here that can't be read any more comes down again (D-1213). 1.27: bringing an original: where it is, in pieces, checked and lent (D-1092). 1.26: the move of the originals that were here before: its order, its progress, «Parar» and «Seguir», its accounts and its check, each original looked at up there (D-1072 to D-1076). 1.25: the originals: each photo that comes in goes up whole too, by parts and behind (D-1062 to D-1068). 1.24: the shadow: what each upload would be as changes, worked out and checked behind, `MESA.nube.sombra()` (D-1022 to D-1027). 1.23: its titles for the line over Avisos, `avisosTit` (D-935). 1.22: the mailbox of Finanzas, taken with the turn (D-847, D-848). 1.21: its reloads are said first, so Finanzas doesn't ask (D-821). 1.19: the server that doesn't answer with the network fine, said so (D-683). 1.18: another epoch sets aside what's newer here before going down, like «traer» (D-705). 1.17: «Avisos» says when the server couldn't delete the old videos of the reels (videos_fallo, D-603). 1.16: with the Mesa on another device the Mac looks instead of pausing under a cover: it downloads every 10 s in front, on coming back, on pageshow and with the network back, without taking it; ceding uploads and looks; «no contesta» gains «Cancelar» (mesa_turno_no_pedir); the beat says whether the editor has unapplied changes, only with a server that knows it (varias ventanas, lote 5, D-565 to D-567). 1.15: in a window that only looks, its buttons that write (Visto, a device's answer, what stayed unsent, bring the Mesa) do nothing (varias ventanas, lote 3, D-555). 1.14: what an R2 or zernio.com block stops is only what goes from this Mac: the skills program through the server (D-489). 1.13: la guardia de LaLiga del servidor en «Avisos» (laliga, laliga_fin, guardia_ciega, guardia_vuelve, guardia_parada, guardia_correo; D-483). 1.12: the avisos' calls (the list, what Zernio said, this iPhone's subscription; D-471, D-472, D-474). 1.11: asking for a thumbnail says whether a new ask began (D-457). 1.10: the store 'campanas' goes up and comes down as the others (D-391). 1.9: los estilos y lo enviado a la web (D-356, D-355). 1.8: the agreements and the packages, two stores more (D-305, D-307). 1.7: «Es mío» y «No lo reconozco» en el aviso de aparato nuevo, que dice cuál es; una sesión cerrada en el servidor lleva a entrar otra vez (D-298); «Visto» de los avisos en el servidor (D-299). 1.6: las entregas de un cliente de solo contenido, un almacén más (D-290). 1.5: los avisos del portal (portal_aparato_nuevo, portal_no_miembro, portal_codigos, portal_fallo; D-278). 1.4: las fotos de tareas y sesiones bajan al verlas (M.nube.archivo), mira cada 10 s, el avance para el monograma (D-271). 1.3: el iPhone (D-268): mira sin coger la Mesa, la coge sin recargar para cada cambio y la suelta en cuanto sube; «no contesta» al momento; «aparato nuevo». 1.2: la entrada (D-262): «falta el código» (`verificacion`), el avance de la bajada para la pantalla de carga, sin «Entrar y traer tu Mesa»
 
   // ================= el núcleo =================
   const TOPES = Object.freeze({ cambios: 500, valor: 1950000, lote: 3600000, masivo: 20, sombra: 20, siembra: 200, enorme: 1500 });   // como jsonb; los del servidor: 500 / 2 MB / 4 MB
@@ -2183,6 +2183,22 @@
     })().catch(() => { /* se vuelve a pedir la próxima vez que se vea */ }).finally(() => MINIS.delete(id)));
     return true;
   }
+  // A thumbnail that is here but can't be read any more (WebKit, D-1213): it comes down again and takes its place. It is asked when its
+  // <img> is left grey: at most 3 times each, and none if it isn't up there (the grey stays, as always)
+  const REPON = new Map();
+  function reponerMini(id) {
+    if (!X().NUBE.activa || MINIS.has(id) || (REPON.get(id) || 0) >= 3) return false;
+    REPON.set(id, (REPON.get(id) || 0) + 1);
+    MINIS.set(id, (async () => {
+      const rec = await X().idbGet('files', id), t = rec && rec.thumb, falta = X().esRefNube(t); if (!falta && !(t instanceof Blob)) return;
+      if (!falta && await t.arrayBuffer().then(x => x.byteLength === t.size, () => false)) { if (MOVIL_G) X().fotoLlego(id, { ...rec, blob: undefined }); return; }   // what is stored can be read: on the phone, the one in memory was the old one
+      const ref = falta ? t : await X().nubeAlmacen.refDe('files', id, 'el valor.thumb', t, rec, true); if (!ref || !ref.ruta) return;
+      const b = await contarBajada(bajarArchivo(ref)); if (!falta && b.size !== t.size) return;   // another photo's
+      const n = await X().nubeAlmacen.ponerArchivo('files', id, 'el valor.thumb', ref.sha256, b, null, falta ? null : t);
+      if (n) X().fotoLlego(id, (await X().idbGet('files', id)) || n);
+    })().catch(() => { /* the next time it is left grey */ }).finally(() => MINIS.delete(id)));
+    return true;
+  }
   // the photo of a task or a session on the phone (D-271, point 1): it comes down when it is seen, one at a time (never all at once,
   // never traerResto, D-268): the 1.600 px photo (`blob`; the 160 px `mini` is not enough at 3×, and sesiones.js wants the `blob`).
   // What is already here is given as it is; the same photo asked twice is one download. Without the cloud or on a failure: null.
@@ -2237,6 +2253,7 @@
       const b = await bajarArchivo(ref, true), n = await X().nubeAlmacen.ponerArchivo('files', id, 'el valor.blob', ref.sha256, b, ref.trabajo ? { w: ref.trabajo.w, h: ref.trabajo.h } : null);
       const r2 = n ? (await X().idbGet('files', id)) || n : null;   // releído: un Blob en disco, no el de la red en memoria
       if (r2) X().fotoLlego(id, r2);
+      if (r2 && X().esRefNube(r2.thumb)) pedirMini(id);   // its thumbnail could no longer be read: it comes down again (D-1213)
       return r2 ? r2.blob : b;
     })();
     FOTOS_EN.set(id, p); p.then(() => FOTOS_EN.delete(id), () => FOTOS_EN.delete(id));
@@ -2298,6 +2315,7 @@
     return malos;
   }
   X().NUBE.pedirMini = id => pedirMini(id);
+  X().NUBE.reponerMini = id => reponerMini(id);
   X().NUBE.repintar = () => pintar();
   X().NUBE.huellaDe = b => trabajo({ op: 'huella', blob: b }).then(r => r.sha256);
   // ---- el original de una foto de la que aquí solo está su copia (varios-aparatos · lote 11, D-1092): se presta, no se guarda ----

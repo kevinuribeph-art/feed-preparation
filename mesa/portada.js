@@ -6,7 +6,7 @@
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.10', M = window.MESA, D = document;
+  const VERSION = '1.11', M = window.MESA, D = document;   // 1.11: a tick is drawn when a charge or an overdue thing is marked, and «Copiar recordatorio» says so in itself (D-1194, D-1197)
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
@@ -1266,7 +1266,7 @@
 #mesa .pt-ef .pt-pf{flex:none;width:64px;height:80px;border-radius:9px}
 #mesa .pt-ex{flex:1;min-width:0;overflow-wrap:anywhere}#mesa .pt-ex :is(h4,p){margin:0;font-size:14.5px;font-weight:400;line-height:1.35;color:var(--ink)}
 #mesa .pt-ex h4{font-size:17px;font-weight:800;letter-spacing:-.01em}#mesa .pt-ex .s{font-size:13px;color:var(--mute)}#mesa .pt-ex .amb{color:var(--chg)}#mesa .pt-ex .mot{white-space:pre-line;color:var(--acc-ink)}
-#mesa .pt-eb{flex:none;display:flex;flex-wrap:wrap;gap:8px}#mesa .pt-eb :is(.btn,.btn2){min-height:36px;padding:0 14px;font-size:13.5px;white-space:nowrap}#mesa [data-pp="pt-vcop"]{position:relative}#mesa [data-pp="pt-vcop"]>span{display:inline-block}#mesa .pt-cv{position:absolute;left:5px;top:50%;width:15px;height:15px;margin-top:-7.5px}#mesa .pt-cv svg{display:block;width:15px;height:15px;stroke-width:2.6}#mesa [data-pp="pt-vcop"].ya>span{transform:translateX(7px)}#mesa .pt-eb .btn2{border-color:transparent;background:var(--bg-2)}#mesa .pt-eb .btn2:hover{border-color:transparent;background:var(--bg-3)}
+#mesa .pt-eb{flex:none;display:flex;flex-wrap:wrap;gap:8px}#mesa .pt-eb :is(.btn,.btn2){min-height:36px;padding:0 14px;font-size:13.5px;white-space:nowrap}#mesa [data-pp="pt-vcop"]{position:relative}#mesa [data-pp="pt-vcop"]>span{display:inline-block}#mesa .pt-cv{position:absolute;left:5px;top:50%;width:14px;height:14px;margin-top:-7px}#mesa .btn .pt-cv svg{display:block;width:14px;height:14px;stroke-width:2.2}#mesa [data-pp="pt-vcop"].ya>span{transform:translateX(7px)}#mesa .pt-eb .btn2{border-color:transparent;background:var(--bg-2)}#mesa .pt-eb .btn2:hover{border-color:transparent;background:var(--bg-3)}
 #mesa .pt-vb .pt-ev{margin:0;padding:16px 0 14px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 #mesa .pt-vb .pt-en{margin:0 0 12px;padding:10px 13px;border-radius:10px;background:var(--bg-2);font-size:13.5px;line-height:1.4;color:var(--ink-2)}
 #mesa .pt-vl{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 19px;min-height:24px;margin:12px 0 0;font-size:13px;color:var(--mute)}#mesa .pt-vl span{display:inline-flex;align-items:center;gap:7px}

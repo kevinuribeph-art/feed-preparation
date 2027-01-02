@@ -2608,6 +2608,68 @@ await grupo('JT349b una que falla siempre no para a las demás, ni gasta red sin
   { const [S, M] = nuevo(), f0 = S.fetch, g = fotoN(50000, 293), g2 = fotoN(9000, 294); let n = 0; S.fetch = async (u, o) => { if (o.method === 'PATCH' && ++n === 10) M.fotos.set('f1', { blob: g2, g: true }); return f0(u, o); }; M.entra('f1', { blob: g, g: true }); await M.vivir(20); ok(S.objetos.size === 1 && S.filas.has(await shaB(g2)) && !M.cola.size, 'JT349.25 cambiada a mitad: sube la nueva', [n, S.objetos.size, M.cola.size]); }
 });
 
+// ── traer un original (varios-aparatos, lote 11: D-1092): `NubeNucleo.prestar`, con el servidor y el almacén de arriba y un reloj de mentira ──
+async function quePresta({ trozo = 0, almacen = 'originales' } = {}) {
+  const S = nubeDeArchivos(), R = { t: 1e12, colgados: [] }, P = { S, R, pedidos: [], puede: '', estado: null, cambia: null, sinRango: false };
+  P.sube = async (b, { tam = b.size, sinArchivo = false } = {}) => { const h = await shaB(b), ruta = (almacen === 'mesa' ? 'files/' : '') + h + '.jpg'; if (!sinArchivo) S.objetos.set(`${almacen}/${ruta}`, Buffer.from(await b.arrayBuffer())); S.filas.set(h, { sha256: h, tam, almacen, ruta }); return { sha256: h, tam: b.size, tipo: b.type }; };
+  P.pasa = async ms => { R.t += ms; for (const c of R.colgados.splice(0)) { if (c.a <= R.t) c.f(); else R.colgados.push(c); } for (let i = 0; i < 20; i++) await tick(); };
+  P.vive = async p => { let y = null; p.then(v => { y = { v }; }, e => { y = { e }; }); for (let i = 0; i < 400 && !y; i++) { for (let k = 0; k < 20 && !y; k++) await tick(); if (!y) await P.pasa(1000); } return y || { e: new Error('no acaba') }; };
+  P.T = N.prestar({ reloj: { ahora: () => R.t, esperar: ms => new Promise(f => R.colgados.push({ a: R.t + ms, f })) }, servidor: S.servidor, huella: shaB, puede: () => P.puede, trozo: () => trozo,
+    pide: async x => {
+      P.pedidos.push(x.entero ? 'entero' : `${x.desde}-${x.hasta}`); if (!S.red) throw new TypeError('Failed to fetch');
+      const e = P.estado && P.estado(P.pedidos.length, x); if (e === 'red') throw new TypeError('Failed to fetch'); if (e && e.codigo) throw Object.assign(new Error('x'), e); if (e) return { estado: e };
+      const o = S.objetos.get(x.almacen + '/' + x.ruta); if (!o) return { estado: 404 };
+      const b = P.cambia ? P.cambia(x.entero || P.sinRango ? o : o.subarray(x.desde, x.hasta), P.pedidos.length) : x.entero || P.sinRango ? o : o.subarray(x.desde, x.hasta); return { estado: x.entero || P.sinRango ? 200 : 206, blob: new Blob([b]) };
+    } });
+  return P;
+}
+const dicePor = y => (y.e ? `${y.e.codigo}|${!!y.e.original}` : 'llegó');
+await grupo('JT403 Traer el original de una foto de la que solo está su copia (D-1092): entero o a trozos, comprobado, una bajada para todos', async () => {
+  ok(typeof N.prestar === 'function', 'JT403.1 el núcleo sabe traer un original'); if (!N.prestar) return;
+  const g = fotoN(50003, 403);
+  { const P = await quePresta(), ref = await P.sube(g), y = await P.vive(P.T.original(ref)); ok(y.v && (await shaB(y.v)) === ref.sha256 && y.v.type === 'image/jpeg' && P.pedidos.join() === 'entero', 'JT403.2 uno que cabe, de una vez, con su tipo', [dicePor(y), P.pedidos]); }
+  { const P = await quePresta({ trozo: 20000 }), ref = await P.sube(g), van = [], y = await P.vive(P.T.original(ref, x => van.push(+x.toFixed(2))));
+    ok(y.v && (await shaB(y.v)) === ref.sha256 && P.pedidos.join() === '0-20000,20000-40000,40000-50003' && van.join() === '0.4,0.8,1', 'JT403.3 uno que no cabe, a trozos y en orden; juntos, el mismo, y dice por dónde va', [dicePor(y), P.pedidos, van]); }
+  { const P = await quePresta({ trozo: 20000 }), ref = await P.sube(g); P.sinRango = true; const y = await P.vive(P.T.original(ref)); ok(y.v && (await shaB(y.v)) === ref.sha256, 'JT403.4 si el almacén no hace caso del trozo y lo manda entero, sale el mismo', dicePor(y)); }
+  { const P = await quePresta({ almacen: 'mesa' }), ref = await P.sube(g), y = await P.vive(P.T.original(ref)); ok(y.v && (await shaB(y.v)) === ref.sha256, 'JT403.5 el que está en el almacén `mesa`, de allí', dicePor(y)); }
+  { const P = await quePresta(), ref = await P.sube(g), a = P.T.original(ref), b = P.T.original(ref), y = await P.vive(Promise.all([a, b])); ok(y.v && y.v[0] === y.v[1] && P.pedidos.length === 1 && P.S.ver.length === 1, 'JT403.6 dos que lo piden a la vez: una bajada', P.pedidos);
+    const z = await P.vive(P.T.original(ref)); ok(z.v === y.v[0] && P.pedidos.length === 1, 'JT403.7 y enseguida otra vez: el mismo, sin pedir nada'); }
+  { const P = await quePresta(), rs = []; for (let i = 0; i < 6; i++) rs.push(await P.sube(fotoN(3000, 410 + i))); let a = 0, mas = 0; const o0 = P.S.servidor.rpc; P.S.servidor.rpc = async (...x) => { a++; mas = Math.max(mas, a); await tick(); await tick(); const r = await o0(...x); a--; return r; };
+    const y = await P.vive(Promise.all(rs.map(r => P.T.original(r)))); ok(y.v && y.v.length === 6 && mas <= 2, 'JT403.8 seis a la vez: llegan todos, de dos en dos', [dicePor(y), mas]); }
+});
+await grupo('JT404 Un original que no llega se dice, y por qué; uno cortado o con otra huella no se usa (D-1092)', async () => {
+  if (!N.prestar) return ok(false, 'JT404.0 falta prestar');
+  const g = fotoN(50003, 404);
+  { const P = await quePresta({ trozo: 20000 }), ref = await P.sube(g); P.estado = n => (n === 2 ? 'red' : n === 4 ? 503 : 0); const y = await P.vive(P.T.original(ref)); ok(y.v && (await shaB(y.v)) === ref.sha256 && P.pedidos.join() === '0-20000,20000-40000,20000-40000,40000-50003,40000-50003', 'JT404.1 un corte y un 503 a mitad: repite solo ese trozo', [dicePor(y), P.pedidos]); }
+  { const P = await quePresta(), ref = await P.sube(g); P.cambia = (b, n) => (n === 1 ? b.subarray(0, 900) : b); const y = await P.vive(P.T.original(ref)); ok(y.v && P.pedidos.length === 2, 'JT404.2 uno que llega corto se pide otra vez', [dicePor(y), P.pedidos]); }
+  { const P = await quePresta(), ref = await P.sube(g); P.cambia = b => b.subarray(0, 900); const y = await P.vive(P.T.original(ref)); ok(dicePor(y) === 'cortado|true' && P.pedidos.length === 3, 'JT404.3 siempre corto: no se usa y se dice', [dicePor(y), P.pedidos]); }
+  { const P = await quePresta({ trozo: 20000 }), ref = await P.sube(g); P.cambia = (b, n) => { const c = Buffer.from(b); if (n === 2) c[7] ^= 1; return c; }; const y = await P.vive(P.T.original(ref)); ok(dicePor(y) === 'huella|true', 'JT404.4 un solo bit cambiado en un trozo: su huella no cuadra y no se usa', dicePor(y));
+    P.cambia = null; const z = await P.vive(P.T.original(ref)); ok(z.v && (await shaB(z.v)) === ref.sha256, 'JT404.5 y pedido otra vez, bien, sí llega: lo malo no se queda guardado', dicePor(z)); }
+  { const P = await quePresta(), y = await P.vive(P.T.original({ sha256: await shaB(g), tam: g.size, tipo: g.type })); ok(dicePor(y) === 'falta|true' && !P.pedidos.length, 'JT404.6 el que aún no ha subido: lo dice, sin pedirlo al almacén', [dicePor(y), P.pedidos]); }
+  { const P = await quePresta(), ref = await P.sube(g, { sinArchivo: true }), y = await P.vive(P.T.original(ref)); ok(dicePor(y) === 'falta|true' && !P.pedidos.length, 'JT404.7 apuntado pero ya no está en el almacén: falta', dicePor(y)); }
+  { const P = await quePresta(), ref = await P.sube(g); P.estado = () => 404; const y = await P.vive(P.T.original(ref)); ok(dicePor(y) === 'falta|true' && P.pedidos.length === 1, 'JT404.8 un 404 no se repite', [dicePor(y), P.pedidos]); }
+  { const P = await quePresta(), ref = await P.sube(g), f = P.S.filas.get(ref.sha256); P.S.servidor.rpc = async () => ({ ok: true, archivos: [{ ...f, arriba: true, tam: 7 }] }); const y = await P.vive(P.T.original(ref)); ok(dicePor(y) === 'huella|true' && !P.pedidos.length, 'JT404.9 con otro peso arriba, ni se pide', dicePor(y)); }
+  for (const [q, pone, espera] of [['un «no» con un 200', P => { P.S.noVe = 'forma'; }, 'servidor'], ['un «no» de la sesión', P => { P.S.noVe = 'sesion'; }, 'sesion'], ['un 401 del almacén', P => { P.estado = () => 401; }, 'sesion'], ['la sesión caducada', P => { P.estado = () => ({ codigo: 'sesion' }); }, 'sesion'], ['un 500 siempre', P => { P.estado = () => 500; }, 'servidor'], ['esta ventana mira', P => { P.puede = 'mira'; }, 'mira'], ['la nube apagada', P => { P.puede = 'apagada'; }, 'apagada']]) {
+    const P = await quePresta(), ref = await P.sube(g); pone(P); const y = await P.vive(P.T.original(ref)); ok(dicePor(y) === espera + '|true' && y.e.message === N.NO_TRAE[espera] && P.pedidos.length <= 3, `JT404.10 ${q}: ${espera}`, [dicePor(y), P.pedidos]); if (P.puede) ok(!P.S.ver.length && !P.pedidos.length, `JT404.11 ${q}: no pregunta nada`);
+  }
+  { const P = await quePresta(), a = await P.sube(g), b = await P.sube(fotoN(900, 405)), c = await P.sube(fotoN(900, 406)); P.S.red = false; const t0 = P.R.t, y = await P.vive(P.T.original(a)), t1 = P.R.t; const z = await P.vive(P.T.original(b)), t2 = P.R.t;
+    ok(dicePor(y) === 'red|true' && dicePor(z) === 'red|true' && t1 - t0 >= 4000 && t2 === t1, 'JT404.12 sin red: insiste con el primero; los de detrás no esperan otra vez', [dicePor(y), dicePor(z), t1 - t0, t2 - t1]);
+    P.S.red = true; P.T.red(); const w = await P.vive(P.T.original(c)); ok(w.v, 'JT404.13 al volver la red, llegan', dicePor(w)); const w2 = await P.vive(P.T.original(a)); ok(w2.v, 'JT404.14 también el que falló', dicePor(w2)); }
+  // una red que se cuelga en vez de cortar: se rinde en segundos, no en minutos, y los de detrás no lo pagan otra vez
+  { const P = await quePresta(), a = await P.sube(g), b = await P.sube(fotoN(4000, 405)), rpc0 = P.S.servidor.rpc; P.S.servidor.rpc = () => new Promise(() => {}); const t0 = P.R.t, y = await P.vive(P.T.original(a)), t1 = P.R.t, z = await P.vive(P.T.original(b)), t2 = P.R.t;
+    ok(dicePor(y) === 'red|true' && dicePor(z) === 'red|true' && t1 - t0 <= 25000 && t2 - t1 <= 12000, 'JT404.20 el servidor no contesta: una repetición como mucho, y el de detrás, ninguna', [dicePor(y), t1 - t0, t2 - t1]);
+    P.S.servidor.rpc = rpc0; P.T.red(); ok((await P.vive(P.T.original(a))).v, 'JT404.21 y al contestar, llega'); }
+  { const P = await quePresta(), ref = await P.sube(g); P.estado = () => ({ codigo: 'red', mudo: true }); const y = await P.vive(P.T.original(ref)); ok(dicePor(y) === 'red|true' && P.pedidos.length === 2, 'JT404.22 el archivo se queda mudo: se repite una vez', [dicePor(y), P.pedidos]); }
+  { const P = await quePresta({ trozo: 20000 }), ref = await P.sube(g), van = []; P.estado = (n, x) => { x.llega(10000); x.llega(10010); return 0; }; const y = await P.vive(P.T.original(ref, x => van.push(x))); ok(y.v && van.join() === '0.2,0.4,0.6,0.8,0.99,1', 'JT404.23 dice por dónde va también dentro de un trozo, y no dice que ha llegado hasta que ha llegado', van); }
+});
+await grupo('JT405 Un original traído se presta y se suelta: no se guarda (D-1092)', async () => {
+  if (!N.prestar) return ok(false, 'JT405.0 falta prestar');
+  { const P = await quePresta(), ref = await P.sube(fotoN(5000, 420)); await P.vive(P.T.original(ref)); ok(P.T.info().prestados === 1, 'JT405.1 recién traído, prestado'); await P.pasa(60000); ok(P.T.info().prestados === 1, 'JT405.2 al minuto, todavía'); await P.pasa(70000); ok(P.T.info().prestados === 0, 'JT405.3 a los dos minutos, suelto', P.T.info()); }
+  { const P = await quePresta(), ref = await P.sube(fotoN(5000, 421)); await P.vive(P.T.original(ref)); await P.pasa(100000); await P.vive(P.T.original(ref)); await P.pasa(60000); ok(P.T.info().prestados === 1 && P.pedidos.length === 1, 'JT405.4 usarlo otra vez cuenta desde entonces', P.T.info()); await P.pasa(70000); ok(P.T.info().prestados === 0, 'JT405.5 y se suelta', P.T.info()); }
+  { const P = await quePresta(), M = N.PRESTA.tope; ok(M > 0 && M <= 256 * 1048576 && N.PRESTA.guarda <= 300000, 'JT405.6 con un tope de memoria y de tiempo', [M, N.PRESTA.guarda]);
+    const gordo = Math.ceil(M / 3), rs = []; for (let i = 0; i < 4; i++) rs.push(await P.sube(new Blob([Buffer.alloc(gordo, i + 1)], { type: 'image/jpeg' }))); for (const r of rs) { await P.pasa(10); await P.vive(P.T.original(r)); } ok(P.T.info().prestados <= 3, 'JT405.7 pasado el tope, se suelta el más viejo', P.T.info()); }
+});
+
 console.log('NS0 al final');
 ok(usoDate === 0 && usoTemporizador === 0, 'NS0.5 el núcleo no usa Date, setTimeout ni setInterval (todo con el reloj que recibe)', { usoDate, usoTemporizador });
 terminado = true;

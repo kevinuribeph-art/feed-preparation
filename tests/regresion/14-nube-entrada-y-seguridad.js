@@ -410,29 +410,29 @@
     } finally { M._test.setSlot('r1', { photos: [] }); await M.flush(); await ftFin([id]); }
   });
 
-  prueba('FT4', 'Lo que necesita el original avisa (D-259): con solo la copia, «Revisar», el editor y el plan miden sus píxeles reales; Notion y Zernio no se suben sin «conCopia»; «Descargar» en «Original» lo dice en una línea y sigue con la copia; la foto final del kit no hereda la marca', async () => {
+  prueba('FT4', 'Lo que necesita el original lo pide, y si no está arriba lo dice (D-259, D-1094, D-1095): el plan dice que se trae al subir; Zernio no sube la copia sin «conCopia»; «Descargar» en «Original» lo dice en una línea y sigue con la copia, sin ampliarla; la foto final del kit no hereda la marca', async () => {
     await tablero([pub(1)]);
-    const F = ftMundo(), id = 'fft4';
+    const F = ftMundo(), id = 'fft4', rpc0 = F.sv.rpc; F.sv.rpc = async (fn, a) => (fn === 'mesa_archivos_ver' ? { ok: true, archivos: [] } : rpc0(fn, a));   // su original no ha subido
     try {
       await ftEncender(F);
       const { cw } = await ftBajada(F, id);
-      M._test.setSlot('r1', { photos: [id] }); await M.flush(); M._in.soltarArchivo(id); await M.open(M.board().key);
+      M._test.setSlot('r1', { photos: [id] }); M._test.setFmt('r1', 'v45'); await M.flush(); M._in.soltarArchivo(id); await M.open(M.board().key);
       await M._in.getBlob(id); await hasta(() => M.files[id] && M.files[id].copia && !M.files[id].copia.falta, 8000, 'la copia');
       const pf = ((M.plan().find(p => p.slotId === 'r1') || {}).files || [])[0] || {};
-      ok(pf.soloCopia && +String(pf.recorte).split('x')[0] <= cw, 'el plan no lo dice: ' + json(pf));
-      const st = M.startZernio([{ fileId: id, url: 'http://127.0.0.1:9/nada', publicUrl: 'https://cdn.invalid/ft4' }]);
-      ok(JSON.stringify(st).includes('copia de 2560'), 'Zernio sube la copia sin decirlo: ' + json(st));
+      igual([pf.original, pf.recorte, 'soloCopia' in pf], ['se trae de la nube al subir', '3200x4000', false], 'el plan no lo dice');
+      M.startZernio([{ fileId: id, url: 'http://127.0.0.1:9/nada', publicUrl: 'https://cdn.invalid/ft4' }]);
+      const st = (await M.waitZernio([id], 8000))[id]; ok(st.state === 'error' && st.soloCopia && /^no ha llegado su original: aún no está en la nube.+con conCopia: true sube su copia/.test(st.err), 'Zernio sube la copia sin decirlo: ' + json(st));
       await M._in.esperar(() => M.libre && M.libre.rev, 'libre');
       const el = { t: 'foto', src: id, x: 0, y: 0, w: 1, h: 1 };
-      const m1 = await M.libre.rev.medida(el, 1080, 720), cp = M.files[id].copia; delete M.files[id].copia;
-      const m2 = await M.libre.rev.medida(el, 1080, 720); M.files[id].copia = cp;
+      const m1 = await M.libre.rev.medida(el, 1080, 720, true), m2 = await M.libre.rev.medida(el, 1080, 720);
       ok(m1 && m2 && Math.abs(m1.px / m2.px - cw / 6000) < 0.01, 'el editor mide la copia con los píxeles del original: ' + json([m1, m2]));
-      const pz = await M.descargar._pieza(slot('r1'), id, { textos: true, ancho: 'orig' });
+      let no = null; try { await M.descargar._pieza(slot('r1'), id, { textos: true, ancho: 'orig' }); } catch (e) { no = e; } ok(no && no.original && no.codigo === 'falta', '«Original» dio la copia sin decirlo: ' + no);
+      const pz = await M.descargar._pieza(slot('r1'), id, { textos: true, ancho: 'orig', op: { copia: () => true } });
       ok(pz.w <= cw + 1, '«Original» amplía la copia: ' + pz.w);
       clicCelda('r1', true); M.descargar.abrir();
       const d = await hasta(() => ventanaDl(), 3000, 'la ventana de descarga');
       d.querySelector('input[name="dl-res"][value="orig"]').click(); d.querySelector('[data-dl="ir"]').click();
-      const er = d.querySelector('.dl-err'); ok(er && !er.hidden && /copia de 2560/.test(er.textContent) && er.querySelector('[data-dl="concopia"]'), 'no avisa en una línea: ' + (er && er.textContent));
+      const er = d.querySelector('.dl-err'); await hasta(() => !er.hidden, 8000, 'la línea'); ok(/^No ha llegado el original de «.+»: aún no está en la nube, sigue en el aparato donde entró la foto\. Seguir con la copia de 2560 px$/.test(er.textContent.trim()) && er.querySelector('[data-dl="concopia"]'), 'no avisa en una línea: ' + er.textContent);
       const r = await conDescarga(async cap => { er.querySelector('[data-dl="concopia"]').click(); await hasta(() => cap() || !ventanaDl(), 30000, 'la descarga'); await hasta(() => cap(), 3000, 'el archivo'); });
       const bm = await W.createImageBitmap(r.blob); ok(bm.width <= cw + 1, 'la descarga con la copia amplió: ' + bm.width); bm.close();
       M.descargar.vaciar && M.descargar.vaciar();

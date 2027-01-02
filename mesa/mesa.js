@@ -294,14 +294,16 @@
     function confirma(boton, o = {}) {
       if (!boton || !MVT.si() || !window.VistoComun || !mano(o.e || window.event) || boton.closest('[inert]')) return null;
       for (const x of vivos) if (x.boton === boton && !x.dicho) return null;   // it is already saving
-      const det = boton.closest('.detail'), hoja = o.hoja || (det && det.firstElementChild) || null, velo = o.velo || det, en = o.en || root; let v;
+      const det = boton.closest('.detail'), hoja = o.hoja || (det && det.firstElementChild) || null, velo = o.velo || det, en = o.en || root, pal = document.createRange(); pal.selectNodeContents(boton); let v;
+      const linea = pal.getBoundingClientRect().height < 1.9 * parseFloat(getComputedStyle(boton).fontSize);
       try { v = leido(boton, () => window.VistoComun.prepara({ hoja, velo, boton, en, quieto: MVT.poco() })); } catch (e) { console.error(e); return null; }
       const prueba = f => { try { f(); } catch (e) { console.error(e); c.quitar(); } }, z = hoja && hoja.parentElement === en ? getComputedStyle(hoja).zIndex : '';
       // its drawing, just put: hidden for whoever looks for an open window (as detSale's), at the height of what it copies and without
       // darkening the bar of Finanzas, which is out of the Mesa (D-816)
       const suya = () => {
         const n = [...en.children].find(x => x.getAttribute('data-visto') === '' && !x._c); if (!n) return; n._c = c; c.capa = n; n.hidden = true;
-        if (z && z !== 'auto') n.style.zIndex = z; if (!MOVIL) n.style.clipPath = 'inset(0 0 0 var(--md-barra,0px))'; if (o.alPoner) o.alPoner(n, c);
+        if (z && z !== 'auto') n.style.zIndex = z; if (linea) for (const x of n.querySelectorAll('span')) if (x.style.gridArea) x.style.whiteSpace = 'nowrap';   // its word: in one line here, in one there (its width is rounded)
+        if (!MOVIL) n.style.clipPath = 'inset(0 0 0 var(--md-barra,0px))'; if (o.alPoner) o.alPoner(n, c);
       };
       const c = {
         boton, dicho: false, capa: null, sale: v.sale, sitio: v.sitio, viva: v.viva,

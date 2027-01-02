@@ -1683,11 +1683,12 @@
   // Un aparato que de una foto solo tiene su copia de 2560 px pide el original cuando le hace falta (programar, descargar, ampliar,
   // aplicar un diseño): pregunta dónde está de verdad, lo baja (a trozos si no cabe en uno), comprueba que es él por su peso y su huella, y
   // lo presta. Nunca se guarda: el mismo vale para todos mientras alguien lo tenga cogido, o dos minutos, y después se suelta. Sin DOM.
-  // o: { reloj: {ahora, esperar}, servidor: {rpc}, pide({almacen, ruta, desde, hasta, entero}) → {estado, blob}, huella(blob) → sha256, puede() → '' | por qué no, trozo?() }
-  const PRESTA = Object.freeze({ trozo: 8 * 1048576, reintento: Object.freeze([1000, 3000]), aLaVez: 2, guarda: 120000, tope: 160 * 1048576, sinRed: 10000 });
+  // Una red que no corta pero no da nada (`mudo`) se repite una vez como mucho: cada intento ya ha esperado lo suyo (PRESTA.pregunta, PRESTA.calla).
+  // o: { reloj: {ahora, esperar}, servidor: {rpc}, pide({almacen, ruta, desde, hasta, entero, llega(bytes)}) → {estado, blob}, huella(blob) → sha256, puede() → '' | por qué no, trozo?() }
+  const PRESTA = Object.freeze({ trozo: 8 * 1048576, reintento: Object.freeze([1000, 3000]), aLaVez: 2, guarda: 120000, tope: 160 * 1048576, sinRed: 10000, pregunta: 10000, calla: 20000 });
   // por qué no llega, para ponerlo detrás de dos puntos
   const NO_TRAE = Object.freeze({ red: 'sin conexión', falta: 'aún no está en la nube, sigue en el aparato donde entró la foto', huella: 'lo que ha llegado de la nube no es ese original', cortado: 'llega cortado de la nube',
-    sesion: 'la sesión no vale, entra otra vez en la Mesa', servidor: 'la nube no contesta', mira: 'esta ventana solo mira', apagada: 'este navegador no está conectado a la nube' });
+    sesion: 'la sesión no vale, entra otra vez en la Mesa', servidor: 'la nube no contesta', mira: 'esta ventana solo mira', apagada: 'este navegador no está conectado a la nube', aqui: 'este navegador no ha podido con él' });
   function prestar(o) {
     const R = o.reloj, VAN = new Map(), TIENE = new Map(), ESPERA = []; let van = 0, sinRed = -Infinity, bajados = 0;
     const no = (codigo, mas) => Object.assign(new Error(NO_TRAE[codigo]), { codigo, original: true }, mas || {});
@@ -1695,24 +1696,24 @@
     // repetirlo arregla un corte, no un «no está». Sin red desde hace nada, una sola vez: diez fotos no esperan diez veces
     async function insiste(fn) {
       for (let i = 0; ; i++) {
-        let c;
-        try { const r = await fn(); sinRed = -Infinity; return r; } catch (e) { c = deError(e); }
-        const fija = c === 'falta' || c === 'huella', veces = c === 'sesion' ? 1 : c === 'red' && R.ahora() - sinRed < PRESTA.sinRed ? 0 : PRESTA.reintento.length;
+        let c, mudo = false; const t0 = R.ahora();   // desde que empieza: una red muda tarda en rendirse
+        try { const r = await fn(); sinRed = -Infinity; return r; } catch (e) { c = deError(e); mudo = !!(e && e.mudo); }
+        const fija = c === 'falta' || c === 'huella', veces = c === 'red' && t0 - sinRed < PRESTA.sinRed ? 0 : c === 'sesion' || mudo ? 1 : PRESTA.reintento.length;
         if (fija || i >= veces) { if (c === 'red') sinRed = R.ahora(); throw no(c); }
         await R.esperar(PRESTA.reintento[i]);
       }
     }
     // dónde está, según el servidor: un «no» es un error, nunca «no está»
     async function donde(ref) {
-      const r = await o.servidor.rpc('mesa_archivos_ver', { huellas: [ref.sha256] });
+      const r = await Promise.race([o.servidor.rpc('mesa_archivos_ver', { huellas: [ref.sha256] }), R.esperar(PRESTA.pregunta).then(() => { throw Object.assign(new Error('sin respuesta'), { mudo: true }); })]);
       if (!r || r.ok !== true || !Array.isArray(r.archivos)) { const c = (r && r.error) || {}; throw no(c.http === 401 || c.http === 403 || c.codigo === 'sesion' ? 'sesion' : 'servidor'); }
       const f = r.archivos.find(x => x && x.sha256 === ref.sha256);
       if (!f || f.arriba !== true) throw no('falta');
       if (f.tam !== ref.tam || !['originales', 'mesa'].includes(f.almacen) || !/^(?:[a-z]+\/)?[0-9a-f]{64}\.[a-z0-9]{2,5}$/.test(String(f.ruta))) throw no('huella');
       return f;
     }
-    async function trozo(f, desde, hasta, tam) {
-      const r = await o.pide({ almacen: f.almacen, ruta: f.ruta, desde, hasta, entero: !desde && hasta === tam }), n = (r && r.estado) || 0;
+    async function trozo(f, desde, hasta, tam, llega) {
+      const r = await o.pide({ almacen: f.almacen, ruta: f.ruta, desde, hasta, entero: !desde && hasta === tam, llega }), n = (r && r.estado) || 0;
       if (n === 200 || n === 206) {
         const b = n === 200 && r.blob.size === tam && hasta - desde !== tam ? r.blob.slice(desde, hasta) : r.blob;   // no hizo caso del trozo y lo mandó entero
         if (b.size !== hasta - desde) throw no('cortado');
@@ -1723,10 +1724,10 @@
     async function baja(ref, oyen) {
       if (van >= PRESTA.aLaVez) await new Promise(r => ESPERA.push(r)); else van++;
       try {
-        const f = await insiste(() => donde(ref)), paso = (o.trozo && o.trozo()) || PRESTA.trozo, l = [];
+        const f = await insiste(() => donde(ref)), paso = (o.trozo && o.trozo()) || PRESTA.trozo, l = []; let va = 0;
+        const di = n => { const x = n >= ref.tam ? 1 : Math.min(0.99, Math.round(100 * n / ref.tam) / 100); if (x === va) return; va = x; for (const g of oyen) { try { g(x); } catch (e) { /* quien mira no lo para */ } } };   // de uno en uno por ciento
         for (let d = 0; d < ref.tam; d += paso) {
-          const h = Math.min(ref.tam, d + paso); l.push(await insiste(() => trozo(f, d, h, ref.tam)));
-          for (const g of oyen) { try { g(h / ref.tam); } catch (e) { /* quien mira no lo para */ } }
+          const h = Math.min(ref.tam, d + paso); l.push(await insiste(() => trozo(f, d, h, ref.tam, n => di(d + n)))); di(h);
         }
         const b = new Blob(l, { type: ref.tipo || '' });
         if (b.size !== ref.tam || (await o.huella(b)) !== ref.sha256) throw no('huella');
@@ -2301,15 +2302,23 @@
   X().NUBE.huellaDe = b => trabajo({ op: 'huella', blob: b }).then(r => r.sha256);
   // ---- el original de una foto de la que aquí solo está su copia (varios-aparatos · lote 11, D-1092): se presta, no se guarda ----
   // Sin caché (`no-store`): el navegador se quedaría con él en el disco. Una ventana que mira pide a la nube solo si es la que baja (D-555)
-  async function pideOriginal({ almacen, ruta, desde, hasta, entero }) {
+  // Se corta tras un rato sin recibir nada (PRESTA.calla), nunca por lo que tarde: una red lenta acaba
+  async function pideOriginal({ almacen, ruta, desde, hasta, entero, llega }) {
     const p = ALM_TEST ? ALM_TEST.proyecto || null : X().proyectoWeb ? X().proyectoWeb() : null; if (!p) throw new Error('sin proyecto');
-    const tk = ALM_TEST ? 'de-prueba' : await sb().token(), ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 180000);
+    const ctl = new AbortController(); let t = 0, calla; const mudo = new Promise((_, no) => { calla = () => { no(Object.assign(new Error('sin respuesta'), { mudo: true })); ctl.abort(); }; }), vive = () => { clearTimeout(t); t = setTimeout(calla, (ALM_TEST && ALM_TEST.calla) || PRESTA.calla); }, o = p2 => Promise.race([p2, mudo]);
+    mudo.catch(() => {}); vive();
     try {
+      const tk = ALM_TEST ? 'de-prueba' : await o(sb().token()); vive();
       const op = { headers: { apikey: p.publica, Authorization: 'Bearer ' + tk, ...(entero ? {} : { Range: `bytes=${desde}-${hasta - 1}` }) }, cache: 'no-store', signal: ctl.signal }, url = `${p.url}/storage/v1/object/authenticated/${almacen}/${ruta}`;
-      const r = ALM_TEST ? await (ALM_TEST.red ? ALM_TEST.red(url, op) : Promise.reject(new Error('sin red: una prueba'))) : await G.fetch(url, op);
-      if (r.ok) return { estado: r.status, blob: await r.blob() };
-      let j = null; try { j = JSON.parse(await r.text()); } catch (e) { /* no es JSON */ }
-      return { estado: j && String(j.statusCode) === '404' ? 404 : r.status };   // uno que no está contesta 400 con su 404 dentro
+      const r = await o(ALM_TEST ? (ALM_TEST.red ? ALM_TEST.red(url, op) : Promise.reject(new Error('sin red: una prueba'))) : G.fetch(url, op)); vive();
+      if (r.ok) {
+        if (!r.body || !r.body.getReader) return { estado: r.status, blob: await o(r.blob()) };
+        const lee = r.body.getReader(), l = []; let n = 0;
+        for (;;) { const x = await o(lee.read()); if (x.done) break; vive(); l.push(x.value); n += x.value.byteLength; if (llega) llega(n); }
+        return { estado: r.status, blob: new Blob(l) };
+      }
+      let j = null; try { j = JSON.parse(await o(r.text())); } catch (e) { /* no es JSON */ }
+      return { estado: j && [401, 403, 404].includes(+j.statusCode) ? +j.statusCode : r.status };   // uno que no está contesta 400 con su 404 dentro
     } finally { clearTimeout(t); }
   }
   let TR = null;
@@ -2318,6 +2327,10 @@
     puede: () => (!X().NUBE.activa || !AL() ? 'apagada' : X().mira && !(X().bajaAqui && X().bajaAqui()) ? 'mira' : !ALM_TEST && G.navigator && G.navigator.onLine === false ? 'red' : '') }));
   on(G, 'online', () => { if (TR) TR.red(); });
   async function traerOriginal(id, avanza) {
+    try { return await traeOriginal(id, avanza); }
+    catch (e) { throw e && e.original ? e : Object.assign(new Error(NO_TRAE.aqui), { codigo: 'aqui', original: true, causa: e }); }   // sin memoria, sin worker, sin disco: también es «no ha llegado»
+  }
+  async function traeOriginal(id, avanza) {
     const rec = await X().idbGet('files', id), ref = rec && (rec.copia && rec.copia.ref ? rec.copia.ref : X().esRefNube(rec.blob) ? rec.blob : null);
     if (!ref) { if (rec && rec.blob instanceof Blob) return rec.blob; throw Object.assign(new Error(NO_TRAE.falta), { codigo: 'falta', original: true }); }
     return (await originalAqui(ref.sha256, ref.tam, ref.tipo)) || trO().original(ref, avanza);   // aquí mismo, bajo otra foto: no se pide

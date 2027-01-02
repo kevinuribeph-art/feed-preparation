@@ -535,4 +535,69 @@
     } finally { if (M._in.mira) await vvUsar(); await O.fin(); }
   });
 
+  // ---- lo que encontró la revisión en frío: una red que se cuelga en vez de cortar, los trozos de verdad y lo que pasa mientras se espera ----
+  const orCorto = T0 => { W.setTimeout = (f, ms, ...a) => T0(f, ms === 1000 || ms === 3000 ? 5 : ms, ...a); };   // las esperas entre intentos
+  prueba('JT416', 'Un original que no cabe en un trozo se pide a trozos seguidos y sale el mismo (D-1092); uno que se queda mudo a mitad se corta y se dice, uno lento acaba; y todo lo que falla al traerlo dice que es el original', async () => {
+    await tablero([pub(1)]); const O = await orMundo(), A = O.F.al, T0 = W.setTimeout, red0 = A.red;
+    try {
+      const x = await O.pone('org', 4500, 3000), n = x.b.size, paso = Math.ceil(n / 4) + 1, van = []; M._test.setSlot('r1', { photos: ['org'] }); await M.flush(); A.trozoBaja = paso;
+      const b = await M._in.getOriginal('org', p => van.push(p)), van0 = van.slice(), rangos = []; for (let d = 0; d < n; d += paso) rangos.push(`bytes=${d}-${Math.min(n, d + paso) - 1}`);
+      igual([await ftHuella(b), O.http.map(h => h.rango), O.http.every(h => h.cache === 'no-store')], [x.sha, rangos, true], 'los trozos'); ok(rangos.length === 4 && van0[0] === 0 && van0[van0.length - 1] === 1 && van0.length > 5 && van0.every((v, i) => !i || v >= van0[i - 1] || v === 1), 'por dónde va: ' + json(van0)); await O.limpio('org', 'a trozos');
+      A.trozoBaja = 0; orCorto(T0); const falla = async () => { O.hecho(); M.nube._trae().red(); try { await M._in.getOriginal('org'); return null; } catch (e) { return [e.codigo, !!e.original, e.fid, O.pedidos()]; } };
+      A.calla = 300; O.cambia = async () => new W.ReadableStream({ start(c) { c.enqueue(new W.Uint8Array(1000)); } }); igual(await falla(), ['red', true, 'org', 2], 'mudo a mitad');
+      O.cambia = null; A.red = async (u, op) => { await red0(u, op); return new W.Promise(() => {}); }; igual(await falla(), ['red', true, 'org', 2], 'mudo desde el principio');
+      A.red = async (u, op) => { await red0(u, op); return new W.Response('{"statusCode":"403","error":"Unauthorized"}', { status: 400 }); }; igual(await falla(), ['sesion', true, 'org', 2], 'la sesión no vale'); A.red = red0;
+      const lee0 = M._in.idbGet; M._in.idbGet = async () => { throw new Error('el disco no lee'); }; let roto; try { roto = await falla(); } finally { M._in.idbGet = lee0; } igual(roto, ['aqui', true, 'org', 0], 'un fallo de este navegador');
+      A.calla = 2000; O.hecho(); O.cambia = async y => { const u = new W.Uint8Array(await y.arrayBuffer()), q4 = Math.ceil(u.length / 4); let i = 0; return new W.ReadableStream({ async pull(c) { if (i) await new Promise(r => T0(r, 800)); c.enqueue(u.slice(i * q4, (i + 1) * q4)); if (++i === 4) c.close(); } }); };
+      M.nube._trae().red(); igual([await ftHuella(await M._in.getOriginal('org')), O.pedidos()], [x.sha, 1], 'lento, pero llega (más de lo que se espera a uno mudo)'); O.cambia = null;
+    } finally { W.setTimeout = T0; A.red = red0; A.calla = 0; O.cambia = null; await O.fin(); }
+  });
+
+  prueba('JT417', 'Cerrar «Descargar» mientras llega un original lo suelta en el momento (D-1095): se dice una vez y se puede volver a empezar; y «Seguir con la copia» no vuelve a pedir lo que ya había llegado', async () => {
+    await tablero([pub(1), pub(2)]); const O = await orMundo(), T0 = W.setTimeout; let suelta = null;
+    try {
+      await O.pone('ord', 4500, 3000); await O.pone('ore', 3000, 3750); M._test.setSlot('r1', { photos: ['ord'] }); M._test.setFmt('r1', 'v45'); M._test.setSlot('r2', { photos: ['ore'] }); await M.flush(); orCorto(T0);
+      const abre = async ids => { M.descargar.vaciar(); ids.forEach(i => clicCelda(i, true)); M.descargar.abrir(); const d = await hasta(() => ventanaDl(), 6000, 'la ventana de descarga'); d.querySelector('input[name="dl-res"][value="orig"]').click(); return d; };
+      O.puerta = new Promise(r => { suelta = r; }); let d = await abre(['r1']); d.querySelector('[data-dl="ir"]').click(); await hasta(() => O.pedidos() === 1, 6000, 'que lo pida'); M._in.closeDetail(); await hasta(() => toasts().includes('Descarga cancelada: no se ha guardado nada.'), 6000, 'que lo diga sin esperar al original'); M._in.clearToasts();
+      d = await abre(['r1', 'r2']); ok(!d.querySelector('[data-dl="ir"]').disabled, 'no deja volver a empezar'); suelta(); O.puerta = null; await espera(50); ok(!/No se pudo|cancelada/.test(toasts()), 'lo vuelve a decir: ' + toasts());
+      const orden = [...d.querySelectorAll('.dl-pz input')].map(i => (i.dataset.slot === 'r1' ? 'ord' : 'ore')); O.hecho(); O.obj.delete('originales/' + O.f.get(orden[1]).x.sha + '.jpg'); d.querySelector('[data-dl="ir"]').click(); const er = d.querySelector('.dl-err'); await hasta(() => !er.hidden && er.textContent, 10000, 'que la segunda no llegue');
+      ok(/aún no está en la nube/.test(er.textContent), 'lo que dice: ' + er.textContent); O.hecho(); const z = await conDescarga(async cap => { er.querySelector('[data-dl="concopia"]').click(); await hasta(() => cap(), 20000, 'el ZIP'); }), e = await leerZip(z.blob), an = await Promise.all(e.map(async y => (await orPx(new W.Blob([y.data])))[0]));
+      igual([O.http.map(h => h.ruta === 'originales/' + O.f.get(orden[0]).x.sha + '.jpg').includes(true), an.slice().sort()], [false, (orden[0] === 'ord' ? [2400, 2048] : [1365, 3000]).sort()], 'pide otra vez lo que ya tenía'); await hasta(() => toasts().includes('Una foto va con su copia de 2560 px.'), 6000, 'cuántas van con su copia');
+    } finally { W.setTimeout = T0; O.puerta = null; if (suelta) suelta(); if (ventanaDl()) M._in.closeDetail(); M.descargar.vaciar && M.descargar.vaciar(); await O.fin(); }
+  });
+
+  prueba('JT418', 'Una subida a Zernio que espera su original se suelta si se repite con su copia (D-1094): la copia sube y las de detrás no esperan a la que se colgó', async () => {
+    await tablero([pub(1), pub(2)]); await hasta(() => M.zernio, 4000, 'MESA.zernio'); const O = await orMundo(); let srv = null, suelta = null;
+    try {
+      await O.pone('orf', 4500, 3000); await O.pone('orv', 3000, 3750); M._test.setSlot('r1', { photos: ['orf'] }); M._test.setFmt('r1', 'v45'); M._test.setSlot('r2', { photos: ['orv'] }); await M.flush(); srv = orZernio();
+      O.puerta = new Promise(r => { suelta = r; }); M.zernio.subir([{ fileId: 'orf', slotId: 'r1' }, { fileId: 'orv', slotId: 'r2' }]); await hasta(() => O.pedidos() === 1, 6000, 'que pida el original');
+      M.zernio.subir([{ fileId: 'orf', slotId: 'r1', conCopia: true }]); const s = await M.waitZernio(['orf', 'orv'], 8000); igual([s.orf.state, s.orv.state, srv.llamadas.length], ['ok', 'ok', 2], 'siguen esperando: ' + json(s));
+      await hasta(() => !q('.busy') || !/Subiendo|Trayendo/.test(q('.busy').textContent), 6000, 'que la línea de la subida acabe'); suelta(); O.puerta = null; await espera(50); igual([M.zernioStatus(['orf']).orf.state, srv.llamadas.length], ['ok', 2], 'la vieja escribe encima');
+    } finally { O.puerta = null; if (suelta) suelta(); if (srv) srv.fin(); await O.fin(); }
+  });
+
+  prueba('JT419', 'Si al bajar de la bandeja un original no llega y hay otra ventana abierta, no se la quita (D-1095): lo dice un aviso con su botón, que baja las fotos que se pidieron aunque la bandeja haya cambiado', async () => {
+    await tablero([pub(1)]); const O = await orMundo(), T0 = W.setTimeout; let suelta = null;
+    try {
+      await O.pone('orb', 4500, 3000); M._in.S.tray = ['orb']; M._in.changed(); M._in.render(); await M.flush(); orCorto(T0);
+      const it = () => q('.side > .tray .titem[data-file="orb"]'), boton = () => q('.side > .tray .trayhead [data-act="tdescargar"]'); await hasta(it, 6000, 'la foto en la bandeja'); a43Cmd(it()); await hasta(boton, 6000, '«Descargar»');
+      O.puerta = new Promise(r => { suelta = r; }); boton().click(); await hasta(() => O.pedidos() === 1, 6000, 'que lo pida'); await hasta(() => toasts().includes('Trayendo el original'), 6000, 'la espera a la vista'); a43Cmd(it());
+      M._in.showDialog('otra', '<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Otra</h3><input id="or-otra">'); q('#or-otra').value = 'a medias'; O.red = false; suelta(); O.puerta = null;
+      const av = await hasta(() => qa('.toasts .toast').find(x => x.querySelector('button') && /No ha llegado el original de «orb\.jpg»: sin conexión\./.test(x.textContent)), 8000, 'el aviso con su botón: ' + toasts()); igual([q('#or-otra') && q('#or-otra').value, toasts().includes('Trayendo')], ['a medias', false], 'la otra ventana');
+      const c = await conDescarga(async cap => { av.querySelector('button').click(); await hasta(() => cap(), 20000, 'la copia'); }); igual([await orPx(c.blob), q('#or-otra').value], [[2560, 1707], 'a medias'], 'no baja lo que se pidió');
+    } finally { W.setTimeout = T0; O.puerta = null; if (suelta) suelta(); if (dialogo()) M._in.closeDetail(); M._in.S.tray = []; M._in.changed(); await O.fin(); }
+  });
+
+  prueba('JT420', 'El aviso de que una foto sale con su copia sigue a la vista al abrir la publicación (D-1097), y «Diseñar» no avisa de una foto borrosa que va a salir con su original (D-1098)', async () => {
+    await tablero([pub(1, 'Carrusel'), pub(2, 'Carrusel'), pub(3, 'Carrusel')]); const O = await orMundo(), T0 = W.setTimeout;
+    try {
+      await O.pone('orw', 4500, 3000); await O.pone('ory', 3000, 2000); for (const s of ['r1', 'r2', 'r3']) { M._test.setSlot(s, { photos: [s === 'r3' ? 'ory' : 'orw'] }); M._test.setFmt(s, 'v45'); } await M.flush(); orCorto(T0);
+      await conKitPrueba(async () => { for (const s of ['r2', 'r3']) { const k = await M.diseno.cargar(s, { slides: [{ tipo: 'portada', titulo: 'Portada' }] }); ok(k && !k.error, 'cargar: ' + json(k)); } M._test.setCrop('orw', 'r2', { z: 3 }); M._test.setCrop('ory', 'r3', { z: 3 }); await M.flush();
+        const med = async s => (await M.diseno.estado(s)).slides[0].avisos.filter(a => /borrosa/.test(a)), con = await med('r2'), v = await M.diseno.ver('r2', 1); igual([con, v.avisos.filter(a => /borrosa/.test(a)), O.pedidos()], [[], [], 1], 'con zoom 3: el original da 800 px y la copia 455, y solo lo trae al dibujarla');
+        const mas = await med('r3'); ok(mas.length === 1 && /533×667 px/.test(mas[0]), 'una que también sale borrosa con su original: ' + json(mas)); });
+      O.hecho(); O.red = false; M.nube._trae().red(); M._in.clearToasts(); await abrirEditor('r1'); accion('add-forma', { v: 'rect' }); await aplicarEditor(); const t = '«orw.jpg» sale con su copia de 2560 px. No ha llegado su original: sin conexión.'; await hasta(() => toasts().includes(t), 8000, 'el aviso: ' + toasts());
+      if (dialogo()) M._in.closeDetail(); M._in.openDetail('r1'); await hasta(() => dialogo(), 6000, 'la publicación'); ok(toasts().includes(t), 'al abrir la publicación se pierde: ' + toasts());
+    } finally { W.setTimeout = T0; if (M.libre.abierto()) M.libre.cerrar(true); if (dialogo()) M._in.closeDetail(); await O.fin(); }
+  });
+
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

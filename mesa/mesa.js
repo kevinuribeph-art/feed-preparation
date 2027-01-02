@@ -2363,16 +2363,17 @@
   // The original, brought from the cloud and lent: nothing here keeps it (neither M.blobs nor the disk). With the original here, it is
   // the photo of always. The wait is seen: whoever shows its own (avanza) is told how far it goes; if not, a notice.
   const TRAE_K = 'trae-original'; let traen = 0, traeT = 0;
-  async function getOriginal(id, avanza) {
+  // corta: a promise that fails when who asks no longer wants it (D-1094): the wait ends there
+  async function getOriginal(id, avanza, corta) {
     const f = M.files[id]; if (!f || !f.copia) return getBlob(id);
-    if (!NUBE.traerOriginal) throw Object.assign(new Error('este navegador no está conectado a la nube'), { codigo: 'apagada', original: true });
+    if (!NUBE.traerOriginal) throw Object.assign(new Error('este navegador no está conectado a la nube'), { codigo: 'apagada', original: true, fid: id });
     if (avanza) avanza(0);
     else { if (!traen++) { clearTimeout(traeT); traeT = setTimeout(() => toast('Trayendo el original…', { key: TRAE_K, ms: 600000 }), 250); } }   // one that is already at hand doesn't flash
-    try { return await NUBE.traerOriginal(id, avanza); }
+    try { return await (corta ? Promise.race([NUBE.traerOriginal(id, avanza), corta]) : NUBE.traerOriginal(id, avanza)); }
     catch (e) { throw e && e.original ? Object.assign(new Error(e.message), { codigo: e.codigo, original: true, fid: id }) : e; }   // of which photo: two can wait for the same one
     finally { if (avanza) avanza(1); else if (!--traen) { clearTimeout(traeT); toastFuera(TRAE_K); } }
   }
-  // For what is drawn with a photo (the editor, «Diseñar»): its bytes and the long side they give. largo: the long side wanted. With
+  // For what is drawn with a photo (the editor, the kit's designer): its bytes and the long side they give. largo: the long side wanted. With
   // more than the copy gives, the original; if it can't come, the copy, and it says so (or it throws, with exige)
   async function fotoPara(id, largo, o = {}) {
     const f = M.files[id] || {}, L = Math.max(f.w || 0, f.h || 0), Lc = f.copia && f.copia.w ? Math.max(f.copia.w, f.copia.h) : L;
@@ -2386,7 +2387,7 @@
   function conSuCopia(id, e) {
     SUCOPIA.add(id); clearTimeout(suCopiaT);
     suCopiaT = setTimeout(() => { const n = SUCOPIA.size, x = M.files[[...SUCOPIA][0]] || {}; SUCOPIA = new Set();
-      toast(`${n === 1 ? `«${x.name || 'Una foto'}» sale` : `${n} fotos salen`} con su copia de 2560 px. No ha llegado ${n === 1 ? 'su original' : 'el original'}: ${e.message}.`, { key: 'con-su-copia', ms: 9000 }); }, 400);
+      toast(`${n === 1 ? `«${x.name || 'Una foto'}» sale` : `${n} fotos salen`} con su copia de 2560 px. No ha llegado ${n === 1 ? 'su original' : 'el original'}: ${e.message}.`, { key: 'con-su-copia', ms: 9000, queda: true }); }, 400);
   }
   async function cropBlob(blob, fid, r, max = MAX_UPLOAD, shrink = false) {
     const f = M.files[fid];
@@ -12316,11 +12317,12 @@ ${TK_FUENTES}
     const D = DEST[j.dn], U = D.store(), k = D.key(j.fid);
     const live = () => M._gen[k] === j.gen;
     if (!live()) { UP.done++; busyUpload(); return; }
-    const ctrl = { reason: null, abort(r) { this.reason = this.reason || r; } }; M._ctrl[k] = ctrl;
+    let corta; const cortada = new Promise((_, no) => { corta = () => no(new Error('aborted')); }); cortada.catch(() => {});
+    const ctrl = { reason: null, abort(r) { this.reason = this.reason || r; corta(); } }; M._ctrl[k] = ctrl;
     U[j.fid] = { ...U[j.fid], state: 'uploading' };
     let res;
     try {
-      let blob = j.trae ? await getOriginal(j.fid, x => { if (live()) busyUpload(x > 0 && x < 1 ? Math.round(x * 100) : null, x < 1); }) : await getBlob(j.fid);   // lent: it goes when this ends (D-1094)
+      let blob = j.trae ? await getOriginal(j.fid, x => { if (live()) busyUpload(x > 0 && x < 1 ? Math.round(x * 100) : null, x < 1); }, cortada) : await getBlob(j.fid);   // lent: it goes when this ends (D-1094)
       if (j.trae && ctrl.reason) throw new Error('aborted');
       let name = j.name || (M.files[j.fid] || {}).name || 'foto.jpg';
       let reencoded = false, cropped = null;

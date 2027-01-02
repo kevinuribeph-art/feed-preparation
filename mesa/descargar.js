@@ -213,7 +213,9 @@
     card.querySelectorAll('input, [data-dl]').forEach(x => { x.disabled = true; });
     prog.hidden = false; err.hidden = true; card.classList.add('dl-run');
     const files = [], usados = new Set(); let va = '', k = 0;
-    const tr = traedor(card.dataset.conCopia === '1', p => { if (job === mio) paso(k, p ? `${va} · trayendo el original${p}` : va); });
+    const con = card.dataset.conCopia === '1', hechas = con && card._hechas ? card._hechas : (card._hechas = new Map());   // going on with the copy, what had come is not asked for again
+    let reloj = 0; const cierre = new Promise((_, no) => { reloj = setInterval(() => { if (parar()) no(new Error(CANCELADA)); }, 200); }); cierre.catch(() => {});   // closing doesn't wait for an original on its way
+    const tr = traedor(con, p => { if (job === mio) paso(k, p ? `${va} · trayendo el original${p}` : va); });
     delete card.dataset.conCopia;
     try {
       for (; k < sel.length; k++) {
@@ -221,7 +223,7 @@
         const { s, f, i } = sel[k];
         va = `Pieza ${k + 1} de ${sel.length} · ${s.name}`; paso(k, va);
         await pausa();
-        const r = await tr.con(() => pieza(s, f, { ...o, op: tr.op }));
+        const cl = [s.id, f, i, o.textos, o.ancho].join('|'), r = hechas.get(cl) || await Promise.race([tr.con(() => pieza(s, f, { ...o, op: tr.op })), cierre]); hechas.set(cl, r);
         let nm = nombre(s, i); for (let j = 2; usados.has(nm); j++) nm = nombre(s, i).replace(/\.jpg$/, `-${j}.jpg`);
         usados.add(nm); files.push({ name: nm, blob: r.blob, w: r.w, h: r.h, slotId: s.id });
       }
@@ -236,12 +238,13 @@
       X.toast(`Descargado ${name}: ${nOf(files.length, 'pieza', 'piezas')}, ${I().pesoTxt(blob.size)}.${tr.nota()} Está en Descargas.`, { ms: 7000 });
     } catch (e) {
       const msg = String((e && e.message) || e), libre = () => { err.hidden = false; prog.hidden = true; card.querySelectorAll('input, [data-dl]').forEach(x => { x.disabled = false; }); card.classList.remove('dl-run'); };
+      suelta(hechas);
       if (e && e.original && card.isConnected && !parar()) {   // why, and what can be done: the copy (D-1095)
         err.style.color = 'var(--ink-2)'; err.innerHTML = `${esc(noLlega(e, `el original de «${sel[k].s.name}»`))} <button type="button" class="lnk" data-dl="concopia">Seguir con la copia de 2560 px</button>`; libre();
       } else if (msg === CANCELADA) { if (det.hidden || det.dataset.dlg !== 'descargar') X.toast('Descarga cancelada: no se ha guardado nada.'); }
       else if (card.isConnected) { err.textContent = 'No se pudo descargar: ' + msg + '.'; libre(); }
       else X.toast('No se pudo descargar: ' + msg + '.');
-    } finally { if (job === mio) job = null; if (card.isConnected) resumen(card); }
+    } finally { clearInterval(reloj); if (job === mio) job = null; if (card.isConnected) resumen(card); }
   }
 
   // ---------- the tray's photos (D-281): what is chosen with ⌘+click in the mesa's tray (never the editor's), as it is ----------
@@ -269,16 +272,18 @@
   const conTipo = (n, b) => { const e = EXT[b && b.type]; return !e || e.some(x => n.toLowerCase().endsWith(x)) ? n : n.replace(/(\.[^./]*)?$/, e[0]); };   // its name with the extension of its bytes
   async function blobDe(X, id, op) { try { return op && op.copia(id) ? await X.getBlob(id) : await X.getOriginal(id, op && op.avanza); } catch (e) { if (e && e.original) throw e; throw new Error(`«${(M.files[id] || {}).name || 'una foto'}»: ${String((e && e.message) || e).replace(/\.$/, '')}`); } }
   let jobB = null;
-  async function bandeja(conCopia) {
+  async function bandeja(pend) {               // pend: the one that stopped, going on with the copy: its photos and what had come, not what is chosen now
     const X = I(); if (!X || !X.S || jobB) return;
-    const l = deBandeja(); if (!l.length) return;
+    const l = pend ? pend.l : deBandeja(); if (!l.length) return;
+    const hechas = pend ? pend.hechas : new Map(), c = X.CL.find(x => x.id === X.curClient), name = pend ? pend.name : `${(limpio(c ? c.name : X.S.client) || 'cliente').toLowerCase()}-bandeja-${X.hoy()}.zip`;
     const n = l.length, enc = new TextEncoder(), di = (txt, ms) => X.toast(txt, { key: 'dl-bandeja', ms: ms || 600000 });
     // past 4 GB a ZIP can't be made: said before reading anything (the sizes the mesa keeps)
     if (n > 1 && (n > 65535 || l.reduce((t, x) => t + ((M.files[x.id] || {}).size || 0) + 76 + 2 * enc.encode(x.dir + (M.files[x.id] || {}).name).length, 22) > MAX_ZIP)) {
       X.toast('Pasa de 4 GB y no cabe en un ZIP: elige menos fotos.', { ms: 7000 }); return;
     }
-    const mio = jobB = {}; let k = 0;
-    const tr = traedor(!!conCopia, p => { if (p) di(`Trayendo el original${n > 1 ? ` de la ${k + 1} de ${n}` : ''}${p}`); }), trae = id => tr.con(() => blobDe(X, id, tr.op));
+    const mio = jobB = {}, todas = () => va(`Bajando ${n} fotos en un ZIP: «${name}», cada foto tal cual.`); let k = 0;
+    const va = txt => { const s = [...X.root().querySelectorAll('.toasts .toast')].find(t => t.dataset.msg === 'dl-bandeja'); if (s && !s.querySelector('button')) s.firstChild.textContent = txt; else di(txt); };   // how far, in the same notice
+    const tr = traedor(!!pend, p => { if (p) va(`Trayendo el original${n > 1 ? ` de la ${k + 1} de ${n}` : ''}${p}`); else if (n > 1) todas(); }), trae = async id => { const b = hechas.get(id) || await tr.con(() => blobDe(X, id, tr.op)); hechas.set(id, b); return b; };
     try {
       if (n === 1) {
         const id = l[0].id, f = M.files[id], blob = await trae(id), nm = conTipo(f.name || 'foto.jpg', blob);
@@ -287,8 +292,7 @@
         di(`Descargada «${nm}»${tr.op.copia(id) ? ', su copia de 2560 px' : ', tal cual'}. Está en Descargas.`, 6000);
         return;
       }
-      const c = X.CL.find(x => x.id === X.curClient), name = `${(limpio(c ? c.name : X.S.client) || 'cliente').toLowerCase()}-bandeja-${X.hoy()}.zip`;
-      di(`Bajando ${n} fotos en un ZIP: «${name}», cada foto tal cual.`);
+      todas();
       const files = [], usados = new Set();
       for (; k < n; k++) {
         const x = l[k], f = M.files[x.id], blob = await trae(x.id), base = conTipo(f.name || 'foto.jpg', blob);
@@ -302,18 +306,23 @@
       M.descargar.ultimo = { name, bytes: blob.size, fotos: n, entradas: files.map(x => x.name) };
       di(`Descargado «${name}»: ${nOf(n, 'foto', 'fotos')}, ${I().pesoTxt(blob.size)}.${tr.nota()} Está en Descargas.`, 7000);
     } catch (e) {
-      if (e && e.original) preguntarCopia(e); else di('No se pudo descargar: ' + String((e && e.message) || e) + '.', 7000);
+      if (e && e.original) preguntarCopia(e, { l, hechas, name }); else di('No se pudo descargar: ' + String((e && e.message) || e) + '.', 7000);
     } finally { if (jobB === mio) jobB = null; }
   }
   // the original of one doesn't come: why, and a short question, as the mesa's «1 / 2» (D-194): «Bajar la copia» or «Parar»
-  function preguntarCopia(e) {
-    const X = I();
-    X.showDialog('dlcopia', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>${esc(noLlega(e, `el original de «${(M.files[e.fid] || {}).name || 'una foto'}»`))}</h3>`
+  // Something else is open by then (a window, the editor): the same in a notice with its button, which takes nothing away from under his hands
+  // What had come is let go in two minutes, as the lent ones
+  const suelta = m => { setTimeout(() => m.clear(), 120000); };
+  function preguntarCopia(e, pend) {
+    const X = I(), d = X.root().querySelector('.detail'), que = noLlega(e, `el original de «${(M.files[e.fid] || {}).name || 'una foto'}»`); suelta(pend.hechas);
+    if ((d && !d.hidden) || (M.libre && M.libre.abierto && M.libre.abierto())) { X.toast(que, { key: 'dl-bandeja', ms: 20000, queda: true, action: 'Bajar la copia', onAction: () => bandeja(pend) }); return; }
+    X.root().querySelectorAll('.toasts .toast').forEach(t => { if (t.dataset.msg === 'dl-bandeja') t.remove(); });   // «Trayendo…» is over
+    X.showDialog('dlcopia', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>${esc(que)}</h3>`
       + '<div class="amode"><button type="button" class="btn2" data-dlb="copia"><kbd>1</kbd><b>Bajar la copia</b></button><button type="button" class="btn2" data-dlb="parar"><kbd>2</kbd><b>Parar</b></button></div>');
-    const b = X.root().querySelector('.detail[data-dlg="dlcopia"] [data-dlb]'); if (b) b.focus();   // the focus in the question, not on the page behind
+    const bs = X.root().querySelectorAll('.detail[data-dlg="dlcopia"] [data-dlb]'), b = bs[0]; bs.forEach(x => { x._pend = pend; }); if (b) b.focus();   // the focus in the question, not on the page behind
   }
   function responderCopia(b) {
-    const X = I(), si = b.dataset.dlb === 'copia', fin = () => { const d = X.root().querySelector('.detail'); if (d && !d.hidden && d.dataset.dlg === 'dlcopia') X.closeDetail(); if (si) bandeja(true); };
+    const X = I(), pend = b.dataset.dlb === 'copia' && b._pend, fin = () => { const d = X.root().querySelector('.detail'); if (d && !d.hidden && d.dataset.dlg === 'dlcopia') X.closeDetail(); if (pend) bandeja(pend); };
     if (X.elegirYa) X.elegirYa(b, fin); else fin();   // a second answer while the first one closes: nothing
   }
 

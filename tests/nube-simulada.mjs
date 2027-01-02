@@ -2655,6 +2655,12 @@ await grupo('JT404 Un original que no llega se dice, y por qué; uno cortado o c
   { const P = await quePresta(), a = await P.sube(g), b = await P.sube(fotoN(900, 405)), c = await P.sube(fotoN(900, 406)); P.S.red = false; const t0 = P.R.t, y = await P.vive(P.T.original(a)), t1 = P.R.t; const z = await P.vive(P.T.original(b)), t2 = P.R.t;
     ok(dicePor(y) === 'red|true' && dicePor(z) === 'red|true' && t1 - t0 >= 4000 && t2 === t1, 'JT404.12 sin red: insiste con el primero; los de detrás no esperan otra vez', [dicePor(y), dicePor(z), t1 - t0, t2 - t1]);
     P.S.red = true; P.T.red(); const w = await P.vive(P.T.original(c)); ok(w.v, 'JT404.13 al volver la red, llegan', dicePor(w)); const w2 = await P.vive(P.T.original(a)); ok(w2.v, 'JT404.14 también el que falló', dicePor(w2)); }
+  // una red que se cuelga en vez de cortar: se rinde en segundos, no en minutos, y los de detrás no lo pagan otra vez
+  { const P = await quePresta(), a = await P.sube(g), b = await P.sube(fotoN(4000, 405)), rpc0 = P.S.servidor.rpc; P.S.servidor.rpc = () => new Promise(() => {}); const t0 = P.R.t, y = await P.vive(P.T.original(a)), t1 = P.R.t, z = await P.vive(P.T.original(b)), t2 = P.R.t;
+    ok(dicePor(y) === 'red|true' && dicePor(z) === 'red|true' && t1 - t0 <= 25000 && t2 - t1 <= 12000, 'JT404.20 el servidor no contesta: una repetición como mucho, y el de detrás, ninguna', [dicePor(y), t1 - t0, t2 - t1]);
+    P.S.servidor.rpc = rpc0; P.T.red(); ok((await P.vive(P.T.original(a))).v, 'JT404.21 y al contestar, llega'); }
+  { const P = await quePresta(), ref = await P.sube(g); P.estado = () => ({ codigo: 'red', mudo: true }); const y = await P.vive(P.T.original(ref)); ok(dicePor(y) === 'red|true' && P.pedidos.length === 2, 'JT404.22 el archivo se queda mudo: se repite una vez', [dicePor(y), P.pedidos]); }
+  { const P = await quePresta({ trozo: 20000 }), ref = await P.sube(g), van = []; P.estado = (n, x) => { x.llega(10000); x.llega(10010); return 0; }; const y = await P.vive(P.T.original(ref, x => van.push(x))); ok(y.v && van.join() === '0.2,0.4,0.6,0.8,0.99,1', 'JT404.23 dice por dónde va también dentro de un trozo, y no dice que ha llegado hasta que ha llegado', van); }
 });
 await grupo('JT405 Un original traído se presta y se suelta: no se guarda (D-1092)', async () => {
   if (!N.prestar) return ok(false, 'JT405.0 falta prestar');

@@ -491,7 +491,8 @@
     const noEsta = () => (sl.tipo === 'final' ? new DzError(NO_FINAL, i) : faltaError(s, [i])); if (!f) throw noEsta();
     const r = rectOf(src, sz.W, sz.H), usa = Math.min(1, Math.max(sz.W / r.w, sz.H / r.h)), oo = { imageOrientation: 'from-image' }, L = Math.max(f.w, f.h);
     let foto; try { foto = await I().fotoPara(src, noBlob ? 0 : usa * L); } catch (e) { throw noEsta(); }
-    if (usa < 1 && L * usa < foto.largo) { oo.resizeQuality = 'high'; if (f.w >= f.h) oo.resizeWidth = Math.max(1, Math.round(f.w * usa)); else oo.resizeHeight = Math.max(1, Math.round(f.h * usa)); }   // a working copy is never enlarged (lot 4)
+    if (noBlob && foto.largo < L) { const m = Math.min(1, usa); oo.resizeQuality = 'high'; oo.resizeWidth = Math.max(1, Math.round(f.w * m)); oo.resizeHeight = Math.max(1, Math.round(f.h * m)); }   // to measure, as the original it will come out with (D-1098)
+    else if (usa < 1 && L * usa < foto.largo) { oo.resizeQuality = 'high'; if (f.w >= f.h) oo.resizeWidth = Math.max(1, Math.round(f.w * usa)); else oo.resizeHeight = Math.max(1, Math.round(f.h * usa)); }   // a working copy is never enlarged (lot 4)
     const bmp = await createImageBitmap(foto.blob, oo);
     try {
       const k = bmp.width / f.w, rc = { x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k };
@@ -1296,7 +1297,7 @@
       else if (bmp && (!capa || capa.s < Math.min(sn, E.bm.get(src).s) - 1e-6)) {        // first layer, or a sharper one
         const k = bmp.width / f.w;
         capa = ENG().capaFoto(bmp, { x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k }, W, H);
-        const kr = real(f).w / f.w; capa.s = E.bm.get(src).s; capa.origen = { w: r.w * kr, h: r.h * kr, bw: real(f).w, bh: real(f).h };   // the photo's own pixels here, whatever the decoded size (a working copy's, lot 4)
+        capa.s = E.bm.get(src).s; capa.origen = { w: r.w, h: r.h, bw: f.w, bh: f.h };   // the original's own pixels, whatever the decoded size: it is brought when it is applied (D-1098)
       }
       else if (!capa) return null;
     }

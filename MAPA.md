@@ -218,7 +218,7 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
 - **Un clic:** `data-pp` con prefijo `pt-` va a `portada.js`. Cada uno nuevo, con su línea en la tabla de `solomira.js` (`ver` o `cambiar`).
 - **Marcar una factura cobrada:** `_p.cobrar(id)`, una sola para todas las pantallas del inicio (D-911).
 
-## Lo que se mueve (D-1102 a D-1114)
+## Lo que se mueve (D-1102 a D-1114, D-1192 a D-1198)
 - **La pieza:** `MESA._in.mueve` (en `mesa.js`, arriba del todo, para las dos caras): `anima(el, de, a, ms, curva, más)` (WAAPI; `null` si no toca, y
   con «reducir movimiento» se queda solo en lo que aparece), `luego(an, fn)`, `tecla()`, `hace()`, `poco()`, `si()`, `quieto(v)` (lo apaga) y las curvas `E` y `EM`.
 - **La regla:** primero se dibuja lo de verdad, como siempre, y después se mueve. Lo que se va es una copia sin pulsar ni leer. Como lo de casi todo se dibuja
@@ -229,6 +229,10 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
   tarjetas del inicio, `mueveTarjetas` (`portada.js`, en `EXT.portada.tras`). El envío, `avance` y `st.fin` (`web.js`; lo llama `vencPintar`).
 - **El iPhone (`movil.js`):** `paso(k, o)` antes de navegar (`entra`, `sale`, `mes`), `pasoGuarda` y `pasoPon` en `dibujar`; `TOCA` y `tocado`, lo que cambia en su sitio (selector,
   casilla, calendario de una hoja). `VUELTA` distingue «‹» del gesto de Safari. La capa que se va (`.mv-sal`) va siempre detrás de lo nuevo.
+- **Los botones pequeños (D-1192 a D-1198):** `MESA._in.mueve.boton` (en `mesa.js`, detrás de la pieza). Oye el clic en captura, reconoce el botón por sus `data-…` (`QUIEN`) y mueve su dibujo
+  cuando enseña otro estado, aunque se haya repintado. Las duraciones, en `SON`. Un botón nuevo con uno de esos dibujos se mueve solo si cambia su icono o su `aria-…`. `apunta(b)` lo sigue desde
+  antes (un aviso que se guarda más tarde), `hecho(b, e)` dibuja el visto de un `.pt-o` y devuelve cuándo acaba, `visto(svg, más)` dibuja uno suelto y `falta()` dice los ms que le quedan al que
+  se esté dibujando. Quien quite una fila por marcarla espera a eso: en el Mac, `p.alVer(promesa)` (y `p.viendo`); en el iPhone, el repintado tras guardar ya mira `falta()`.
 - **Medir una ventana que entra:** su tarjeta crece desde su centro 0,2 s; quien guarde una medida de ella la corrige (`toastSitio`) o usa `offset…`, que no lo nota.
 - **En la batería,** apagado (`mvQuieta`, en `01-herramientas.js`) salvo en `38-animaciones.js`, que lo enciende con `MV(…)`.
 

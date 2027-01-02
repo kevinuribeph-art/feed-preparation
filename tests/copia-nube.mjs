@@ -225,7 +225,7 @@ await caso('JT393', async () => {   // La caja, rota de verdad entre guardar y r
   for (let i = 0; i < 6; i++) pon('originales'); pon('facturas', 'cliente uno/F-1.pdf', randomBytes(3000));
   marca(); await espera(); let r = await nube({ ROMPE: 'arbol' });
   ok(/arbol/.test(rotos()) && r.code === 1 && !Object.keys(estado().espejo).length && !estado().apuntadas.length, 'las carpetas de la tanda, rotas en la caja y enteras aquí: no cuenta', [rotos(), r.out]);
-  cambia(e => { e.objetos = {}; }); for (let i = 0; i < 3; i++) pon('originales'); pon('facturas', 'cliente uno/F-2.pdf', randomBytes(3000)); marca(); await espera(); r = await nube({ ROMPE: 'datos' });
+  cambia(e => { e.objetos = {}; }); pon('facturas', 'cliente uno/F-2.pdf', randomBytes(3000)); marca(); await espera(); r = await nube({ ROMPE: 'datos' });
   ok(/datos/.test(rotos()) && r.code === 1 && /no se pudo releer/.test(r.out) && !Object.keys(estado().espejo).length, 'los archivos, rotos en la caja: no cuenta', [rotos(), r.out]);
   ok(!/cliente uno/.test(r.out), 'y lo que dice restic no enseña la carpeta de un cliente', r.out);
 });
@@ -238,12 +238,13 @@ await caso('JT394', async () => {   // Una marca que no se lee no cuenta, y no d
 });
 
 await caso('JT395', async () => {   // Una tanda dañada en la caja: las demás vuelven, y se sube lo que sí llegó
-  const t = []; for (let d = 0; d < 3; d++) { for (let i = 0; i < 4; i++) t.push(pon('originales', '', randomBytes(3000))); await nube(); }
+  const t = []; for (let d = 0; d < 3; d++) { for (let i = 0; i < 4; i++) t.push(d ? pon('originales', '', randomBytes(3000)) : pon('facturas', `c/F-${i}.pdf`, randomBytes(3000))); await nube(); }
   const packs = hay(join(REPO, 'data')).map(f => join(REPO, 'data', f)).filter(f => statSync(f).size > 9000).sort((x, y) => statSync(x).mtimeMs - statSync(y).mtimeMs);
   chmodSync(packs[0], 0o600); const b = readFileSync(packs[0]); b.fill(0, 0, 64); writeFileSync(packs[0], b);
   const V = join(DIR, 'v395'); let r = await lanza(['restaurar', V, '--etiqueta=nube-pruebas', '--si']); const bien = t.filter(x => existsSync(join(V, x)) && sha(readFileSync(join(V, x))) === sha(BYTES.get(x)));
   ok(packs.length === 3 && r.code === 1 && r.j.bien === false && r.j.tandas_con_fallos.length === 1 && bien.length >= 8 && bien.length < 12 && t.slice(4).every(x => bien.includes(x)) && r.j.iguales === bien.length, 'las dos tandas sanas vuelven enteras, y dice qué falta', [bien.length, r.out]);
-  pedidos.length = 0; r = await lanza(['volver-archivos', V, '--si']); ok(r.code === 1 && r.j.subidos === bien.length && r.j.no_llegaron_de_la_copia === 12 - bien.length && bien.every(x => subidos.get(x) === sha(BYTES.get(x))), 'sube lo que llegó bien, y solo eso, y dice cuántos no llegaron', r.out);
+  for (const x of t.filter(y => !bien.includes(y))) { mkdirSync(dirname(join(V, x)), { recursive: true }); writeFileSync(join(V, x), 'a medias'); }   // restic a veces lo deja cortado, y una factura no dice su huella
+  pedidos.length = 0; r = await lanza(['volver-archivos', V, '--si']); ok(r.code === 1 && r.j.subidos === bien.length && r.j.no_llegaron_de_la_copia === 12 - bien.length && [...subidos.keys()].sort().join() === [...bien].sort().join() && bien.every(x => subidos.get(x) === sha(BYTES.get(x))), 'sube lo que llegó bien, y solo eso, y dice cuántos no llegaron', r.out);
   r = await lanza(['restaurar', V, '--etiqueta=nube-pruebas', '--si']); ok(r.code === 1 && r.j.iguales === bien.length, 'la misma orden se puede repetir', r.out);
   // La lista de la última tanda, cambiada por otra cosa: las demás siguen, y se dice
   const m = JSON.parse(directo('snapshots', '--json', '--tag', 'buena-nube-pruebas').stdout).sort((x, y) => Date.parse(x.time) - Date.parse(y.time)).pop(), W = join(DIR, 'w395');
@@ -253,10 +254,10 @@ await caso('JT395', async () => {   // Una tanda dañada en la caja: las demás 
 });
 
 await caso('JT396', async () => {   // Archivos que no bajan nunca no tapan a los de detrás
-  for (const [que, c] of [['que ya no tienen sus bytes (404)', 404], ['que dan un fallo del almacén (500)', 500]]) {
+  for (const [n, que, c] of [[45, 'que ya no tienen sus bytes (404)', 404], [20, 'que dan un fallo del almacén (500)', 500]]) {
     cambia(e => { e.objetos = {}; e.espejo = {}; }); BYTES.clear(); MAL.clear(); REPO = join(DIR, 'caja-JT396-' + c); directo('init'); writeFileSync(CFG, JSON.stringify({ nube: { repositorio: REPO } }));
-    for (let i = 0; i < 20; i++) MAL.set(pon('originales'), c); const sanos = Array.from({ length: 60 }, () => pon('originales'));
-    const r = await nube(); ok(r.code === 1 && sanos.every(x => estado().espejo[x]) && r.j && r.j.faltan === 20, `20 ${que}, los primeros de la lista: los 60 de detrás entran`, r.out);
+    for (let i = 0; i < n; i++) MAL.set(pon('originales'), c); const sanos = Array.from({ length: 60 }, () => pon('originales'));
+    const r = await nube(); ok(r.code === 1 && sanos.every(x => estado().espejo[x]) && r.j && r.j.faltan === n, `${n} ${que}, los primeros de la lista: los 60 de detrás entran`, r.out);
   }
   const f = [pon('facturas', 'c/F 1?.pdf', randomBytes(500)), pon('facturas', 'c/50%25.pdf', randomBytes(500)), pon('facturas', 'c/a#b ñ.pdf', randomBytes(500))]; MAL.clear();
   const r = await nube(); ok(r.code === 0 && f.every(x => estado().espejo[x] && estado().espejo[x].sha === sha(BYTES.get(x))), 'un nombre con «?», «%», «#» o «ñ» también baja', r.out);
@@ -283,7 +284,8 @@ await caso('JT390', async () => {   // La vuelta: junta todas las noches, sin la
   r = await lanza(['restaurar', join(DIR, 'v-solo'), '--etiqueta=nube-pruebas', '--solo=facturas', '--si']); ok(r.code === 0 && hay(join(DIR, 'v-solo')).join() === 'facturas/c/F-1.pdf' && readFileSync(join(DIR, 'v-solo', f), 'utf8') === 'la segunda!', 'un solo almacén, con --solo', hay(join(DIR, 'v-solo')));
   r = await lanza(['restaurar', join(DIR, 'v-uno'), '--etiqueta=nube-pruebas', '--solo=/' + a[2], '--si']); ok(r.code === 0 && hay(join(DIR, 'v-uno')).join() === a[2], 'o un solo archivo', r.out);
   const C = join(DIR, 'v-corte'); r = await lanza(['restaurar', C, '--etiqueta=nube-pruebas', '--si'], { ROMPE: 'corta' }); const medias = hay(C).length;
-  ok(r.code === 1 && existsSync(join(C, '.copia-fuera-a-medias.json')) && medias < 15, 'si se corta, lo dice y deja dicho que está a medias', [medias, r.out]);
+  ok(r.code === 1 && /la caja no contesta/.test(r.out) && existsSync(join(C, '.copia-fuera-a-medias.json')) && medias < 15, 'si se corta, lo dice y deja dicho que está a medias', [medias, r.out]);
+  r = await lanza(['volver-archivos', C]); ok(r.code === 1 && /a medias/.test(r.out), 'y así no se sube', r.out);
   r = await lanza(['restaurar', C, '--etiqueta=nube-pruebas', '--si']); ok(r.code === 0 && r.j.bien && r.j.traido.sigue && hay(C).sort().join() === [...todos].sort().join(), 'y la misma orden sigue hasta el final', r.out);
   r = await lanza(['restaurar', join(DIR, 'v-mal'), '--etiqueta=nube-pruebas', '--si'], { ROMPE: 'relee' }); ok(r.code === 1 && r.j.bien === false && r.j.cuales.length >= 1, 'un archivo que vuelve cambiado: lo dice y no da la vuelta por buena', r.out);
   r = await lanza(['comprobar', '--etiqueta=nube-pruebas', '--n=20']); ok(r.code === 0 && r.j.bien && r.j.comprobados === 14 && r.j.iguales === 14 && r.j.check === 'sin errores', 'comprobar: todos los que hay hasta 20, de cualquier noche, iguales', r.out);

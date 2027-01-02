@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.1';   // 1.0: the tab, its seven sections and «Guardar» (D-356); only what was changed here is saved, so what Claude
+  const VERSION = '1.2';   // 1.2: a window you confirm goes into the button he pressed, which becomes its tick (D-1202 to D-1206). 1.0: the tab, its seven sections and «Guardar» (D-356); only what was changed here is saved, so what Claude
   // wrote meanwhile stays; a tab with changes not saved is never redrawn from outside
   const I = () => M._in;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

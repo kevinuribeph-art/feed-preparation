@@ -6,7 +6,7 @@
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.11', M = window.MESA, D = document;   // 1.11: a tick is drawn when a charge or an overdue thing is marked, and «Copiar recordatorio» says so in itself (D-1194, D-1197)
+  const VERSION = '1.12', M = window.MESA, D = document;   // 1.12: a window you confirm goes into the button he pressed, which becomes its tick (D-1202 to D-1206). 1.11: a tick is drawn when a charge or an overdue thing is marked, and «Copiar recordatorio» says so in itself (D-1194, D-1197)
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 

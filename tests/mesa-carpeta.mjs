@@ -27,6 +27,8 @@
 // ---- ruedas · lote 2 ---- rueda.js, la pieza de Finanzas y Personal (D-801)
 // RU14 su primera línea lleva el sha256 de todo lo que va debajo: nadie la ha tocado a mano
 // RU15 es igual, byte a byte, que la de Finanzas (origin/main), si su repo está al lado del nuestro; si no está, lo dice y sigue
+// ---- movimientos-tarjeta-filtros · lote 4 ---- visto.js, la otra pieza de Finanzas y Personal (D-1202)
+// JT622 lo mismo que RU14 y RU15, para visto.js; y las dos páginas la cargan, el iPhone antes que movil.js
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, existsSync, rmSync, cpSync, readdirSync, statSync, unlinkSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -304,6 +306,13 @@ try {
   ok(huellaMal(Buffer.from(pieza.toString('utf8').replace('OPACIDAD = [1,', 'OPACIDAD = [.9,'))) && huellaMal(Buffer.from('(function () {})();\n')), 'RU14 y con un cambio dentro, o sin su huella, lo dice');
   let otra = null; try { const g = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim(); otra = execFileSync('git', ['-C', join(dirname(g), '..', 'finanzas-personal'), 'show', 'origin/main:app/rueda.js'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { /* no está al lado (la Action) */ }
   if (otra) ok(otra.equals(pieza), 'RU15 rueda.js es la de Finanzas, byte a byte'); else console.log('  --    RU15 sin comparar: el repo de Finanzas no está al lado');
+  // JT622
+  const visto = readFileSync(join(MESA, 'visto.js')), tv = visto.toString('utf8');
+  ok(!huellaMal(visto), 'JT622 visto.js lleva la huella de lo que trae: no se toca a mano, manda la de Finanzas');
+  ok(tv.includes('VistoComun') && huellaMal(Buffer.from(tv.replace('VistoComun', 'VistoComún'))), 'JT622 y con un cambio dentro lo dice');
+  let suya = null; try { const g = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim(); suya = execFileSync('git', ['-C', join(dirname(g), '..', 'finanzas-personal'), 'show', 'origin/main:app/visto.js'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { /* no está al lado (la Action) */ }
+  if (suya) ok(suya.equals(visto), 'JT622 visto.js es la de Finanzas, byte a byte'); else console.log('  --    JT622 sin comparar: el repo de Finanzas no está al lado');
+  const mv = leer(MESA, 'movil.html'); ok(/<script async src="visto\.js\?v=/.test(leer(MESA, 'index.html')) && mv.indexOf('src="visto.js?v=') > 0 && mv.indexOf('src="visto.js?v=') < mv.indexOf('src="movil.js?v='), 'JT622 las dos páginas la cargan: el Mac sin esperarla, el iPhone antes que movil.js');
 } catch (e) { ok(false, 'la prueba se cortó', (e && (e.stderr ? String(e.stderr) : e.stack)) || e); }
 finally { rmSync(tmp, { recursive: true, force: true }); }
 console.log(fallos ? `${fallos} fallos de ${n}` : `todo bien (${n})`);

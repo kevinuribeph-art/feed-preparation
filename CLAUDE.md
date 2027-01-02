@@ -44,6 +44,7 @@ Aquí, el mapa y las reglas.
   | `web.js` · `copia.js` · `campanas.js` · `avisos.js` · `video.js` | «Web del cliente» (D-241) · «Exportar» (D-249) · campañas (D-391) · la fila «Aviso» (D-475) · el vídeo de un reel (D-599) |
   | `finanzas.js` | Finanzas y Personal en su marco, dentro de la Mesa del Mac y solo para Kevin (D-816 a D-822, D-826, D-827): ver «Finanzas dentro» |
   | `rueda.js` | la rueda del cliente en el iPhone (D-800) y la de los filtros del inicio en el Mac (D-913): copia byte a byte de la de Finanzas, que manda (D-801) |
+  | `visto.js` | el visto al confirmar: la ventana se recoge en el botón pulsado (D-1202 a D-1206); copia byte a byte de la de Finanzas, que manda. Se usa con `MESA._in.confirma` |
   | `movil.js` | la cara del iPhone: ninguna regla de la Mesa aquí, todo sale del núcleo |
   | `kits/<marca>.json` + `kits/fonts/` | los kits de marca del diseñador y del editor |
 - **Finanzas dentro (D-816 a D-822, D-826, D-827, D-912, D-976):** la barra de la izquierda y todo lo que hay detrás son de Finanzas (`finanzas-personal`), en un marco

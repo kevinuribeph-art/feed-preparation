@@ -232,7 +232,7 @@
       if (files.length > 1) { paso(sel.length, 'Preparando el ZIP…'); blob = await zip(files, parar); name = zipNombre() + '.zip'; }
       if (parar()) throw new Error(CANCELADA);
       paso(sel.length + (sel.length > 1 ? 1 : 0), 'Listo');
-      bajar(blob, name);
+      bajar(blob, name); hechas.clear();
       M.descargar.ultimo = { name, bytes: blob.size, piezas: files.map(x => ({ name: x.name, w: x.w, h: x.h, slotId: x.slotId })) };
       X.closeDetail();
       X.toast(`Descargado ${name}: ${nOf(files.length, 'pieza', 'piezas')}, ${I().pesoTxt(blob.size)}.${tr.nota()} Está en Descargas.`, { ms: 7000 });

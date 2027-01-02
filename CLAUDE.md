@@ -66,6 +66,8 @@ Aquí, el mapa y las reglas.
 - **Subir el original (D-1062 a D-1067):** cada foto que entra deja su entrada `['o', …]` en `nube`, en la misma transacción (`idbEntra`, nunca `idbPut`, si escribes una foto que entra), y su original sube por
   partes y por detrás. Nada lo espera, y solo cuenta con el «ok» de `mesa_archivos_apuntar`. Las de antes, solo con `MESA.nube.mudarOriginales()`
   (D-1072 a D-1076): la misma cola con `m`, detrás de las nuevas; sus cuentas, en `mudanza` (almacén `nube`), y la comprobación, en `comprobar().originales`.
+- **Volver a guardar una foto (D-1212 a D-1214):** en Safari, una foto leída de IndexedDB se pierde si su ficha se escribe otra vez con ella o se borra. `idbPut` e `idbEntra` ya la copian antes; quien lea y
+  escriba una ficha con fotos en la misma transacción, con `propiasDe`; y una foto guardada en memoria por un módulo, con `propiasEn` antes de escribir. Solo se ve en WebKit y con fotos de antes de recargar.
 - **Traer el original (D-1092 a D-1099):** de una foto con solo su copia, `MESA._in.getOriginal(id, avanza)` lo baja, lo comprueba y lo presta: no se guarda (ni `M.blobs` ni `idbPut`) y nada se queda con él. Si lo que
   sale de la Mesa pide más píxeles que la copia, `bastaCopia` o `fotoPara` deciden; lo que solo se ve en pantalla sigue con `getBlob`.
 - **La puerta (D-1042, D-1043, esquema 15):** toda función `mesa_*` que se llama con una sesión empieza por `mesa.puerta`, lo primero, y ninguna mira por su cuenta quién es Kevin (PU1, PU2), salvo

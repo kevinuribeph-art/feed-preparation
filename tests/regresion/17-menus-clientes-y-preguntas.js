@@ -54,19 +54,21 @@
     M.libre.cerrar(); await espera(60);
   });
 
-  prueba('BD2', 'Bajar de la bandeja una foto de la que aquí solo está la copia de 2560 de la nube (D-281): antes, una pregunta corta «N fotos solo están aquí en su copia de 2560» · «Bajar la copia» · «Parar»; «Parar» no baja nada y «Bajar la copia» baja la copia', async () => {
+  // una foto de esta Mesa pasa a tener aquí solo su copia, y su original donde no llega
+  const orMarca = async (id, w, h) => { const r = await M._in.idbGet('files', id), copia = { w, h, ref: { __blob: 'pendiente', sha256: 'ab'.repeat(32), tam: 25000000, tipo: 'image/jpeg', ruta: 'files/' + '0'.repeat(64) + '.jpg' } }; await M._in.diario.sinDiario('files', 'readwrite', s => s.put({ ...r, copia }, id)); M.files[id].copia = { w, h }; };
+  prueba('BD2', 'Bajar de la bandeja una foto de la que aquí solo está la copia de la nube y su original no llega (D-281, D-1095): una pregunta corta con el porqué · «Bajar la copia» · «Parar»; «Parar» no baja nada y «Bajar la copia» baja la copia', async () => {
     await tablero([pub(1)]);
     const fs = [await foto('bd2-a.jpg', 900, 1100, '#7a4a3c'), await foto('bd2-b.jpg', 1000, 800, '#3c6a7a')];
     const ids = await M.addFiles(fs);
     const it = f => q(`.side > .tray .titem[data-file="${f}"]`);
     await hasta(() => it(ids[0]) && it(ids[1]), 4000, 'las fotos en la bandeja');
-    M.files[ids[1]].copia = { w: 1000, h: 800 };
+    await orMarca(ids[1], 1000, 800);
     try {
       a43Cmd(it(ids[0])); a43Cmd(it(ids[1])); await espera(40);
       const boton = q('.side > .tray .trayhead [data-act="tdescargar"]');
-      let r = await conDescarga(async () => { boton.click(); await espera(300); });
+      let r = await conDescarga(async () => { boton.click(); await hasta(() => dialogo(), 6000, 'la pregunta'); });
       ok(!r, 'baja sin preguntar por la copia');
-      const d = dialogo(); ok(d && /Una foto solo está aquí en su copia de 2560/.test(d.textContent), 'no pregunta por la copia: ' + json(d && d.textContent));
+      const d = dialogo(); ok(d && /No ha llegado el original de «bd2-b\.jpg»: este navegador no está conectado a la nube\./.test(d.textContent), 'no pregunta por la copia: ' + json(d && d.textContent));
       igual([...d.querySelectorAll('.amode button')].map(b => b.querySelector('b').textContent), ['Bajar la copia', 'Parar'], 'las respuestas');
       ok(D.activeElement === d.querySelector('.amode button'), 'el foco no entra en la pregunta');
       d.querySelector('.amode button:last-child').click(); await espera(300);

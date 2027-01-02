@@ -107,7 +107,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.75';   // 1.75: alAncho, for when Finanzas' bar folds (D-817). 1.74: placed and measured inside the Mesa's own width (D-813, D-814). 1.73: the width, from MESA._in.anchura (D-811). 1.71: the size bar of the tray keeps the focus while moved with the keys (D-669); «Aplicar» marks the board just before applying, so what others changed meanwhile keeps its own step of ⌘Z (D-667); M.libre.slot() (D-665). 1.70: its items can't be selected in Safari either (-webkit-user-select, D-456). 1.69: a new photo on a slide of the kit goes over its «Diseño» (not under its veil and texts) and under free layers above it (sitioFoto, D-407). 1.68: «Aplicar» on a post that became a Publicada writes nothing and says so; redibujar leaves it (D-370); the images it makes are given with whose they are (D-369). 1.67: «Espera a que termine la subida a Zernio» (Notion is off, D-361). 1.66: a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) is decoded and measured at its real size, never enlarged; a big zoom on it says so once (D-259). 1.65: «Capas» with a handle, Lucide's eye, lock and link, seen on hover, chosen or with the focus, and the order in each row's right click; Lucide's lock on the canvas (D-215). 1.64: the «1 / 2» questions with their key drawn (D-199); an open section with a double click folds 0.2 s after a mouse click (D-200); the right-click menus only with what does something (D-201). 1.63: the «1 / 2» question's answer in terracotta (D-194); «Capas» within the panel (D-195); the design's actions in the right-click and «⋯» (D-196); the «Diseño» panel's titles alone, a double click puts them back, the engine's warnings in the title of «Texto» (D-197); <br> as line breaks (D-198). 1.62: a designed post opens in layers, «Diseño» is a layer of the slide, «Soltar del kit» / «Volver al diseño», applying keeps the design (D-193).   // 1.61: the veil and the texture are layers of «Capas»: chosen, moved (▲ ▼, ⌘] ⌘[, dragged, as every layer, which can be dragged now), hidden and deleted; what was saved before stays where it is (D-185). 1.60: «Barra de progreso», Visto and Aspa in «+ Forma» (D-179). 1.59: the second click of the double click that opened the editor is not the editor's; ▲ ▼ of «Capas» and × of «Plantillas» as Lucide icons (D-175); «Medidas exactas» like «Girar» and no message when a ⌘Z undoes a type change's drawing (D-176); «Elegir foto» without its grey explanation (D-177); «Desliza →», Comillas and «Número en círculo» in «+ Forma» (D-178). 1.57: «Girar»'s field and title say the real angle and a double click chooses it; no message when a ⌘Z pressed while a drop was drawn undid it (D-166). 1.56: without the floating bar (its actions in an element's right-click menu), «+ Forma», «⋯» with «Vista previa» and «Guías», the bars' double click, the state pill in the foot (D-163 to D-165). 1.55: an element's panel in folding sections, one open at a time, the last one opened remembered by kind (D-149); the tray's tab in use in the accent, no path in text, its row as wide as there is room (D-151). 1.54: «+ Diapositiva», header with the name alone, section titles alone at 21 px, no «Ajustar» (D-139–D-141, D-145), «Libres» (D-146)
+  const VERSION = '1.76';   // 1.76: a photo's original is brought when the zoom, F or what is applied asks for more than its copy (D-1096, D-1097). 1.75: alAncho, for when Finanzas' bar folds (D-817). 1.74: placed and measured inside the Mesa's own width (D-813, D-814). 1.73: the width, from MESA._in.anchura (D-811). 1.71: the size bar of the tray keeps the focus while moved with the keys (D-669); «Aplicar» marks the board just before applying, so what others changed meanwhile keeps its own step of ⌘Z (D-667); M.libre.slot() (D-665). 1.70: its items can't be selected in Safari either (-webkit-user-select, D-456). 1.69: a new photo on a slide of the kit goes over its «Diseño» (not under its veil and texts) and under free layers above it (sitioFoto, D-407). 1.68: «Aplicar» on a post that became a Publicada writes nothing and says so; redibujar leaves it (D-370); the images it makes are given with whose they are (D-369). 1.67: «Espera a que termine la subida a Zernio» (Notion is off, D-361). 1.66: a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) is decoded and measured at its real size, never enlarged; a big zoom on it says so once (D-259). 1.65: «Capas» with a handle, Lucide's eye, lock and link, seen on hover, chosen or with the focus, and the order in each row's right click; Lucide's lock on the canvas (D-215). 1.64: the «1 / 2» questions with their key drawn (D-199); an open section with a double click folds 0.2 s after a mouse click (D-200); the right-click menus only with what does something (D-201). 1.63: the «1 / 2» question's answer in terracotta (D-194); «Capas» within the panel (D-195); the design's actions in the right-click and «⋯» (D-196); the «Diseño» panel's titles alone, a double click puts them back, the engine's warnings in the title of «Texto» (D-197); <br> as line breaks (D-198). 1.62: a designed post opens in layers, «Diseño» is a layer of the slide, «Soltar del kit» / «Volver al diseño», applying keeps the design (D-193).   // 1.61: the veil and the texture are layers of «Capas»: chosen, moved (▲ ▼, ⌘] ⌘[, dragged, as every layer, which can be dragged now), hidden and deleted; what was saved before stays where it is (D-185). 1.60: «Barra de progreso», Visto and Aspa in «+ Forma» (D-179). 1.59: the second click of the double click that opened the editor is not the editor's; ▲ ▼ of «Capas» and × of «Plantillas» as Lucide icons (D-175); «Medidas exactas» like «Girar» and no message when a ⌘Z undoes a type change's drawing (D-176); «Elegir foto» without its grey explanation (D-177); «Desliza →», Comillas and «Número en círculo» in «+ Forma» (D-178). 1.57: «Girar»'s field and title say the real angle and a double click chooses it; no message when a ⌘Z pressed while a drop was drawn undid it (D-166). 1.56: without the floating bar (its actions in an element's right-click menu), «+ Forma», «⋯» with «Vista previa» and «Guías», the bars' double click, the state pill in the foot (D-163 to D-165). 1.55: an element's panel in folding sections, one open at a time, the last one opened remembered by kind (D-149); the tray's tab in use in the accent, no path in text, its row as wide as there is room (D-151). 1.54: «+ Diapositiva», header with the name alone, section titles alone at 21 px, no «Ajustar» (D-139–D-141, D-145), «Libres» (D-146)
   const OUT_W = 1440;                          // width of a rendered slide (the most Instagram keeps; the app shows 1080)
   const PX = 1080 / OUT_W;                     // the panel speaks in pixels of a 1080-wide slide
   const VIEW_LONG = 2560;                      // a photo's working size in the editor (long side); the original only with a strong zoom (D-116)
@@ -750,15 +750,27 @@
     const f = M.files[src], L = f ? Math.max(f.w, f.h) : 0, b = E.bm.get(src);
     const quiere = need && L ? need * L : VIEW_LONG;   // need: drawn px per px of the original, so need × L = the long side wanted
     if (L && !trabajo && quiere <= MINI_LONG * 1.05) return b && b.im ? b : miniImg(src);
-    const Lr = largoReal(f) || L;   // only a working copy here (lot 4): never more than its own pixels
-    if (f && f.copia && trabajo && quiere > Lr * 1.15 && !E.avisoCopia) { E.avisoCopia = true; I().toast('Con este zoom ves la copia de 2560 px de esta foto: el original está en otro ordenador. Lo que apliques sale con la copia.', { ms: 8000 }); }
+    let Lr = largoReal(f, src) || L;   // only a working copy here (lot 4): never more than its own pixels
+    if (f && f.copia && trabajo && Lr < L && quiere > Lr * 1.15) { conOriginal(src); Lr = largoReal(f, src) || L; }   // the zoom asks for more than it has: its original is brought (D-1096)
     const obj = !L ? 0 : quiere > VIEW_LONG * 1.05 ? Lr : Math.min(Lr, VIEW_LONG);
     if (!b || (!b.err && (b.pide || 0) < obj && (b.long || 0) < obj)) pedirFoto(src, obj, false);
     const r = E.bm.get(src);
     return r && r.im ? r : (L ? miniImg(src) : null);
   }
   // the long side of the pixels this computer really has of a photo: its working copy's (lot 4, D-259) or the original's
-  const largoReal = f => (!f ? 0 : f.copia && f.copia.w ? Math.max(f.copia.w, f.copia.h) : Math.max(f.w || 0, f.h || 0));
+  // (or, with src, those of its original while the editor has it lent, D-1096)
+  const largoReal = (f, src) => (!f ? 0 : f.copia && f.copia.w && !(E && src && (E.og.get(src) || {}).blob) ? Math.max(f.copia.w, f.copia.h) : Math.max(f.w || 0, f.h || 0));
+  // Its original, asked for once while its slide is being edited: what there is stays drawn meanwhile, and it is let go with the
+  // photo (soltarLejanas) or on closing. If it doesn't come, it says why once and looks again in half a minute, if the zoom still asks
+  async function conOriginal(src) {
+    const owner = E, x = owner.og.get(src); if (x && (x.va || x.blob || Date.now() - x.mal < 30000)) return;
+    const y = { va: true }; owner.og.set(src, y);
+    try { const b = await I().getOriginal(src); if (E !== owner || owner.og.get(src) !== y) return; y.va = false; y.blob = b; pedir(); }
+    catch (e) {
+      if (E !== owner || owner.og.get(src) !== y) return; y.va = false; y.mal = Date.now();
+      if (!E.avisoCopia) { E.avisoCopia = true; I().toast(`Con este zoom ves la copia de 2560 px de esta foto. No ha llegado su original: ${String((e && e.message) || e)}.`, { ms: 8000 }); }
+    }
+  }
   function miniImg(src) {
     const m = E.bmMini.get(src); if (m) return m.im ? m : null;
     const rec = { im: null, mini: true }; E.bmMini.set(src, rec);
@@ -781,10 +793,10 @@
   async function decodificar({ src, rec, obj, mini }) {
     const owner = E; owner.decoding++;
     try {
-      const f = M.files[src], L = largoReal(f);
+      const f = M.files[src], L = largoReal(f, src), og = !mini && (owner.og.get(src) || {}).blob;
       let blob = null, largo = obj;
       if (mini) { blob = M.thumbBlobs[src] || ((await I().idbGet('files', src).catch(() => null)) || {}).thumb || null; largo = MINI_LONG; }
-      if (!blob) blob = await I().getBlob(src);
+      if (!blob) blob = og || await I().getBlob(src);
       const o = { imageOrientation: 'from-image' };
       // the long side only: whichever way the camera turned it, the photo keeps its shape
       if (f && largo && largo < (mini ? Infinity : L)) { o.resizeQuality = 'high'; if (f.w >= f.h) o.resizeWidth = Math.max(1, Math.round(largo)); else o.resizeHeight = Math.max(1, Math.round(largo)); }
@@ -801,6 +813,7 @@
   function soltarLejanas() {
     const quedan = new Set(), vecinas = [];
     for (const i of [E.i, E.i - 1, E.i + 1, E.pv ? E.pvI : -1, E.fv ? E.fvI : -1]) if (E.sl[i]) srcsOf(compAt(i)).forEach(f => { quedan.add(f); if (i !== E.i) vecinas.push(f); });
+    for (const f of E.og.keys()) if (!quedan.has(f)) E.og.delete(f);   // and their originals, if any was brought (D-1096)
     for (const [f, r] of E.bm) if (!quedan.has(f) && !String(f).startsWith('kit-')) { if (r.im && r.im.close) r.im.close(); E.bm.delete(f); }
     for (const f of vecinas) { const L = M.files[f] ? Math.max(M.files[f].w, M.files[f].h) : 0; if (L && !E.bm.has(f)) pedirFoto(f, Math.min(L, VIEW_LONG), true); }   // ready when it's opened
     if (E.dzk) dzLejanas();
@@ -1071,10 +1084,10 @@
     }) };
   }
   async function renderOut(i) { const { W, H } = sizeAt(i); return dibujar(E.sl[i].comp, W, H); }   // slide i at full size: a JPEG Blob
-  async function dibujar(comp, W, H) {        // a composition at W×H: a JPEG Blob (the editor open or not)
+  async function dibujar(comp, W, H, op) {    // a composition at W×H: a JPEG Blob (the editor open or not)
     const cache = new Map();
     try {
-      await prepararDibujo(comp, W, H, cache);
+      await prepararDibujo(comp, W, H, cache, op);
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
       FUERA = SALIDA = true; try { drawComp(x, comp, W, H, f => cache.get(f) || null, 1, false); } finally { FUERA = SALIDA = false; }
@@ -1084,16 +1097,16 @@
     } finally { for (const r of cache.values()) r.im.close(); }
   }
   // free layers of a designed slide drawn on ctx (W×H), for diseno.js (D-193): between its photo and the design, or over it
-  async function pintarEls(ctx, els, W, H) {
+  async function pintarEls(ctx, els, W, H, op) {
     const cache = new Map(), comp = { bg: '#ffffff', velo: null, els };
     try {
-      await prepararDibujo(comp, W, H, cache);
+      await prepararDibujo(comp, W, H, cache, op);
       ctx.save(); FUERA = SALIDA = true;
       try { for (const e of els) drawEl(ctx, e, W, H, f => cache.get(f) || null, 1, false); } finally { FUERA = SALIDA = false; ctx.restore(); }
     } finally { for (const r of cache.values()) r.im.close(); }
   }
   // a composition's fonts loaded and its photos decoded at the px the image uses (D-116), into cache
-  async function prepararDibujo(comp, W, H, cache) {
+  async function prepararDibujo(comp, W, H, cache, op) {   // op: how an original is asked for (fotoPara)
       const fs0 = [...new Map(textosDe(comp).filter(e => e.font && e.font.file).map(e => [e.font.file, e.font])).values()];
       fs0.forEach(f => { const r = FONTS.get(f.file); if (r && r.err) FONTS.delete(f.file); });   // a font that failed once is asked for again here
       await Promise.all(fs0.map(f => fuente(f).p.catch(() => {})));
@@ -1105,9 +1118,10 @@
       const usa = new Map(), seco = document.createElement('canvas'); seco.width = seco.height = 1;
       FUERA = SALIDA = true; try { drawComp(seco.getContext('2d'), comp, W, H, (f, need) => { usa.set(f, Math.max(usa.get(f) || 0, need || 1)); return null; }, 1, false); } finally { FUERA = SALIDA = false; }
       for (const [f, need] of usa) {
-        const r = M.files[f], L = r ? Math.max(r.w, r.h) : 0, Lr = largoReal(r), largo = L ? Math.min(Lr, Math.max(1, Math.round(Math.min(1, need) * L))) : 0, o = { imageOrientation: 'from-image' };   // a working copy is never enlarged (lot 4)
+        // a working copy is never enlarged (lot 4): if the slide asks for more than it has, its original is brought (D-1097)
+        const r = M.files[f], L = r ? Math.max(r.w, r.h) : 0, pide = Math.max(1, Math.round(Math.min(1, need) * L)), { blob, largo: Lr } = await I().fotoPara(f, pide, op), largo = L ? Math.min(Lr, pide) : 0, o = { imageOrientation: 'from-image' };
         if (r && largo < Lr) { o.resizeQuality = 'high'; if (r.w >= r.h) o.resizeWidth = largo; else o.resizeHeight = largo; }
-        cache.set(f, { im: await createImageBitmap(await I().getBlob(f), o) });
+        cache.set(f, { im: await createImageBitmap(blob, o) });
       }
   }
 
@@ -1147,7 +1161,7 @@
       if (I().clearToasts) I().clearToasts();               // an «Deshacer» left in a toast would change the post behind the editor
       const car = I().isCarousel(s.type), fmt0 = car ? s.fmt || 'v45' : null;
       E = { slotId, board: S, dz, car, reel: I().isReel(s.type) || esHist(s), historia: esHist(s), tipo: s.type, fmt: fmt0, fmt0, sl: [], i: 0, sel: null, mas: [], crop: null, pick: null, zoom: 1, finEscr: -1e4, iman: true, hist: { undo: [], redo: [], tag: null, t: 0 },
-        bm: new Map(), bmMini: new Map(), cola: [], decoding: 0, bmI: -1, previas: new Map(), marca, photos0: s.photos.slice(), kit: null, plant: [], logos: [], fkit: [], estilos: [], tcol: [], trOpen: bandejaAbierta(), trKey: '', trSel: [], vuelven: new Set(), menuOn: false, fuentes: [...FUENTES_MESA, ...FUENTES_MAC], drag: null, guides: [], cotas: [], busy: false, raf: 0, k: 1, sz: { W: OUT_W, H: OUT_W * 1.25 },
+        bm: new Map(), bmMini: new Map(), og: new Map(), cola: [], decoding: 0, bmI: -1, previas: new Map(), marca, photos0: s.photos.slice(), kit: null, plant: [], logos: [], fkit: [], estilos: [], tcol: [], trOpen: bandejaAbierta(), trKey: '', trSel: [], vuelven: new Set(), menuOn: false, fuentes: [...FUENTES_MESA, ...FUENTES_MAC], drag: null, guides: [], cotas: [], busy: false, raf: 0, k: 1, sz: { W: OUT_W, H: OUT_W * 1.25 },
         guias: { x: ((s.guias && s.guias.x) || []).slice(), y: ((s.guias && s.guias.y) || []).slice() }, reglas: lsLeer(LS_RG) === '1', zona: esHist(s) ? lsLeer(LS_ZH) !== '0' : lsLeer(LS_ZG) === '1', margen: 0 };
       E.guias0 = firmaG(); E.trago = tragoAl();   // the rest of the double click that opened it is not the editor's (D-175)
       if (dzk) {                                           // a designed post: each slide of the design, in layers (D-193)
@@ -3122,11 +3136,22 @@
     if (!E.sl.length) return;
     const el = selIds().length === 1 ? selEl() : null, src = el && el.t === 'foto' && el.src && M.files[el.src] ? el.src : null, f = src && M.files[src];
     const fv = E.fv = document.createElement('div'); fv.className = 'lb-fv'; fv.setAttribute('role', 'dialog'); fv.setAttribute('aria-label', f ? 'La foto, en grande' : 'La diapositiva, en grande');
-    fv.innerHTML = `<span class="lb-fvt">${f ? `${esc(f.name || 'Foto')} · ${f.copia ? `copia de ${f.copia.w} × ${f.copia.h} px (el original, en otro ordenador)` : `${f.w} × ${f.h} px`}, entera` : `Diapositiva ${E.i + 1}`} · Esc o F para cerrar</span>${f ? '<img alt="">' : '<canvas></canvas>'}`;
+    fv.innerHTML = `<span class="lb-fvt">${f ? fvTxt(f, f.copia ? 'copia' : '') : `Diapositiva ${E.i + 1}`} · Esc o F para cerrar</span>${f ? '<img alt="">' : '<canvas></canvas>'}`;
     E.el.append(fv);
-    if (f) { const owner = E; I().getBlob(src).then(b => { if (E !== owner || E.fv !== fv || !b) return; E.fvUrl = URL.createObjectURL(b); fv.querySelector('img').src = E.fvUrl; }).catch(() => {}); }
+    if (f) {
+      const owner = E, vivo = () => E === owner && E.fv === fv, pon = b => { if (!vivo() || !b) return; const u = E.fvUrl; E.fvUrl = URL.createObjectURL(b); fv.querySelector('img').src = E.fvUrl; if (u) URL.revokeObjectURL(u); };
+      const di = (q, por) => { if (vivo()) fv.querySelector('.lb-fvt').innerHTML = `${fvTxt(f, q, por)} · Esc o F para cerrar`; };
+      I().getBlob(src).then(pon).catch(() => {}).then(() => {   // the copy at once; its original, if this window shows more than the copy has (D-1096)
+        if (!vivo() || !f.copia) return;
+        const r = fv.getBoundingClientRect(), L = Math.max(f.w, f.h), pide = Math.min(1, Math.min(r.width / f.w, r.height / f.h) * (window.devicePixelRatio || 1)) * L;
+        if (pide <= Math.max(f.copia.w, f.copia.h) * 1.15) return;
+        di('va'); return I().getOriginal(src, () => {}).then(b => { pon(b); di(''); }, e => di('no', String((e && e.message) || e)));
+      });
+    }
     else { E.fvI = E.i; window.addEventListener('resize', fvDibujar); fvDibujar(); }
   }
+  // what F's view says of the photo: its real size, or that what is seen is its copy and where its original is
+  const fvTxt = (f, q, por) => `${esc(f.name || 'Foto')} · ${q ? `copia de ${f.copia.w} × ${f.copia.h} px${q === 'va' ? ', trayendo el original…' : q === 'no' ? ` (no ha llegado el original: ${esc(por)})` : `, el original es de ${f.w} × ${f.h}`}` : `${f.w} × ${f.h} px, entera`}`;
   function fvDibujar() {           // the slide in F's view (again when its photos have loaded or the window changes)
     const cv = E && E.fv && E.fv.querySelector('canvas'); if (!cv || !E.sl[E.fvI]) return;
     const { W, H } = sizeAt(E.fvI), r = E.fv.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H), dpr = window.devicePixelRatio || 1;
@@ -4499,10 +4524,11 @@
 
   // «Revisar» (revisar.js, mesa ≥ 3.43), as «Aplicar» draws it on a W×H slide: a text, the box of its ink (its lines, or
   // its pill) turned with it, in px; a photo, how many of its px go across the whole slide's width
-  async function medida(el, W, H) {
+  // (the original's px, though only its copy is here: it is brought when it is drawn, D-1098; with conCopia, the copy's)
+  async function medida(el, W, H, conCopia) {
     if (el.t === 'foto') {
       const f = el.src && M.files[el.src]; if (!f || !f.w) return null;
-      const ib = hueco(el, el.w * W, el.h * H), sr = srcRect(el, f.w, f.h, ib.w, ib.h), k = f.copia && f.copia.w ? f.copia.w / f.w : 1;   // a working copy: its real pixels (lot 4)
+      const ib = hueco(el, el.w * W, el.h * H), sr = srcRect(el, f.w, f.h, ib.w, ib.h), k = conCopia && f.copia && f.copia.w ? f.copia.w / f.w : 1;
       return ib.w > 0 && sr.w > 0 ? { px: sr.w * k * W / ib.w } : null;
     }
     if (el.t !== 'texto') return null;
@@ -4534,7 +4560,7 @@
   M.libre = { version: VERSION, abrir, alAncho, miniLlego: id => { const m = E && E.bmMini.get(id); if (m) { if (m.im && m.im.close) m.im.close(); E.bmMini.delete(id); pedir(); } }, fotosHistoria: id => enHistoria(((I().S && I().S.historias) || []).find(h => h.id === id)), fondosKit, fotosSesion, trayLote, cerrar: () => cerrar(), sync, abierto: () => !!E, pendiente: () => pendiente(), slot: () => (E ? E.slotId : null), aplicando: () => APL > 0, aplicar: () => aplicar(), casilla, redibujar, migrar, _ed: () => E, bandeja: () => { if (E) bandeja(); },
     rev: { medida, numTxt, numAMano, NUM_RE },   // «Revisar» (revisar.js)
     hist: { pintar: pintarHistoria, altoDe, OUT_W },   // a story designed from outside (historias.js, D-062)
-    pieza: (comp, W, H) => dibujar(comp, W, H),   // a slide drawn at any size, as a JPEG Blob: «Descargar» (descargar.js, D-083)
+    pieza: (comp, W, H, op) => dibujar(comp, W, H, op),   // a slide drawn at any size, as a JPEG Blob: «Descargar» (descargar.js, D-083)
     _capas: { pintarEls, dibujarComp: (comp, W, H) => dibujar(comp, W, H) },
     _dzVer: (i, alta) => E && E.dzk ? dzVer(i, alta) : null,   // for the tests: the «Diseño» layer of slide i drawn now (D-193)   // a designed slide's free layers and one let go from the kit, drawn for diseno.js (D-193)
     _dibujar: () => { if (!E) return; if (E.raf) { cancelAnimationFrame(E.raf); E.raf = 0; } frame(); } };   // tests: draw now (a hidden tab gets no frames)

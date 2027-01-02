@@ -66,6 +66,8 @@ Aquí, el mapa y las reglas.
 - **Subir el original (D-1062 a D-1067):** cada foto que entra deja su entrada `['o', …]` en `nube`, en la misma transacción (`idbEntra`, nunca `idbPut`, si escribes una foto que entra), y su original sube por
   partes y por detrás. Nada lo espera, y solo cuenta con el «ok» de `mesa_archivos_apuntar`. Las de antes, solo con `MESA.nube.mudarOriginales()`
   (D-1072 a D-1076): la misma cola con `m`, detrás de las nuevas; sus cuentas, en `mudanza` (almacén `nube`), y la comprobación, en `comprobar().originales`.
+- **Traer el original (D-1092 a D-1099):** de una foto con solo su copia, `MESA._in.getOriginal(id, avanza)` lo baja, lo comprueba y lo presta: no se guarda (ni `M.blobs` ni `idbPut`) y nada se queda con él. Si lo que
+  sale de la Mesa pide más píxeles que la copia, `bastaCopia` o `fotoPara` deciden; lo que solo se ve en pantalla sigue con `getBlob`.
 - **La puerta (D-1042, D-1043, esquema 15):** toda función `mesa_*` que se llama con una sesión empieza por `mesa.puerta`, lo primero, y ninguna mira por su cuenta quién es Kevin (PU1, PU2), salvo
   `mesa_yo` (`esquema.sql`); las de las tareas, con su llave, no pasan por ella. Cada registro dice en `usuario` qué cuenta lo escribió.
 - **El timbre (D-1052 a D-1054, esquema 16):** cuando una escritura avanza el orden, `mesa.timbre` manda `{orden}` al canal privado `mesa` del tiempo real; si falla, la escritura sigue. Solo lo oye Kevin

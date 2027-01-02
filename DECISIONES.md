@@ -289,7 +289,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-256 · 18/11 · Nada se borra por no haber llegado: un registro bajado sin su foto (referencia «pendiente») cuenta…
 - D-257 · 18/11 · La versión mínima entre ordenadores: la mínima vive en el servidor y se sube con `node… → D-935
 - D-258 · 18/11 · Los avisos de actividad: con la nube encendida, lo que apunta `mesa.actividad` sale primero en… → D-299
-- D-259 · 19/11 · Las fotos de la nube: Subir: con la nube encendida, al entrar una foto en la Mesa su copia de… → D-262, D-1064
+- D-259 · 19/11 · Las fotos de la nube: Subir: con la nube encendida, al entrar una foto en la Mesa su copia de… → D-262, D-1064, D-1094, D-1095, D-1098
 - D-260 · 19/11 · La Mesa en `mesa.uribevisuals.studio`: la Mesa se publica también en Cloudflare Pages, como el… → D-276, D-277
 - D-261 · 19/11 · Zernio también desde el servidor: para cuando la Mesa no está en el Mac que guarda la clave, una…
 - D-262 · 19/11 · La entrada de la Mesa: Correo y contraseña al abrir la Mesa en una ventana o pestaña nueva (también…
@@ -311,7 +311,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-278 · 20/11 · El portal en «Avisos», los límites de los códigos y los disparadores: lo que Supabase deja ver: no… → D-280
 - D-279 · 20/11 · Importar una copia en Safari sin llenar el disco: cada archivo, con sus propios bytes, nunca un trozo del `.tar` (`File.slice`)
 - D-280 · 21/11 · Solo las claves nuevas de Supabase y un aviso de espera que no promete un minuto…
-- D-281 · 22/11 · Bajar fotos de la bandeja: con fotos o carpetas elegidas con ⌘+clic en la bandeja de la Mesa…
+- D-281 · 22/11 · Bajar fotos de la bandeja: con fotos o carpetas elegidas con ⌘+clic en la bandeja de la Mesa… → D-1095
 - D-282 · 22/11 · «+ Hueco» y las notas en el clic derecho del feed: Clic derecho en una casilla o en el espacio del…
 - D-283 · 22/11 · Listas en notas, «Detalles» y sesiones: Viñetas y números en terracota (--acc-ink), la viñeta al… → D-401, D-402
 - D-284 · 22/11 · El menú del símbolo: «Nuevo cliente» y un solo «Exportar…»: Clic derecho en el símbolo (o ⇧F10 / la… → D-289, D-364
@@ -474,7 +474,7 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-483 · 01/12 · La guardia en «Avisos» de la Mesa: Seis tipos nuevos de la actividad del servidor cuentan como… → D-489
 - D-484 · 01/12 · Las copias: `tools/huellas.mjs` (la comprobación de «Exportar todo», que solo vivía fuera de git)…
 - D-487 · 01/12 · La función `zernio` sube las fotos y gana cuatro órdenes: `subir`: `POST…
-- D-488 · 01/12 · Zernio desde la Mesa por el servidor: `MESA.zernio = { subir, programar, posts, post, cambiar…
+- D-488 · 01/12 · Zernio desde la Mesa por el servidor: `MESA.zernio = { subir, programar, posts, post, cambiar… → D-1094
 - D-489 · 01/12 · Lo que frena un bloqueo del almacén de fotos de Zernio o de zernio.com
 - D-500 · 01/12 · El motor de deslizar del iPhone mueve cualquier fila: el gesto de D-388 es uno solo y ahora mueve…
 - D-501 · 01/12 · Una sesión o una reunión se desliza en el iPhone: «Fecha» · «Eliminar»
@@ -872,6 +872,14 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1086 · 02/01/2027 · Un archivo que no es el que dice su nombre no se da por copiado y el día no cuenta como bueno; una pasada es buena si no falta nada de lo que había al empezar
 - D-1087 · 02/01/2027 · La máquina de la copia hace cada día la base y, salga como salga, los archivos (`dia`)
 - D-1088 · 02/01/2027 · La vuelta de los archivos: `restaurar --etiqueta=nube` junta todas las tandas y compara cada huella, y una dañada no deja fuera a las demás; `volver-archivos` los sube solo a un proyecto nuevo, nunca encima de otro
+- D-1092 · 02/01/2027 · Traer el original (aquí solo está la copia): se pregunta dónde está, se baja por trozos, se comprueba peso y huella, se presta y no se guarda; si no llega, dice por qué
+- D-1093 · 02/01/2027 · La copia basta mientras dé el ancho que daría el original, hasta 1.440 px; por debajo, el original
+- D-1094 · 02/01/2027 · Programar desde cualquier aparato: sube la copia si basta y, si no, trae el original; si no llega, error con su motivo y `conCopia: true` sube la copia
+- D-1095 · 02/01/2027 · Descargar (y la bandeja) trae el original, con su espera a la vista; solo si no llega pregunta, con el porqué, y deja seguir con la copia
+- D-1096 · 02/01/2027 · Ampliar en el editor más de lo que da la copia trae el original por detrás y lo suelta al cerrar; F, igual
+- D-1097 · 02/01/2027 · Lo que se aplica en un diseño sale con el original traído; las vistas previas, con la copia; si no llega, con la copia y se dice
+- D-1098 · 02/01/2027 · «Revisar» y el plan miden el original, no la copia
+- D-1099 · 02/01/2027 · Ningún aviso dice «el original está en otro ordenador»: dicen que se trae, o por qué no llega y qué se puede hacer
 
 ## Sustituidas
 

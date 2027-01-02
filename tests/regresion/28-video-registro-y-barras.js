@@ -374,7 +374,7 @@
       await irMovil('#tareas', '#movil .seg button.on');
       const html = W.document.documentElement, t0 = html.getAttribute('data-theme');
       const mide = () => { const on = W.document.querySelector('#movil .seg button.on'), seg = on.parentNode, cs = W.getComputedStyle(on);
-        return { on: m8bColor(cs.backgroundColor), seg: m8bColor(W.getComputedStyle(seg).backgroundColor), txt: m8bColor(cs.color), p2: W.getComputedStyle(on).getPropertyValue('--panel-2').trim().toUpperCase(), b2: W.getComputedStyle(on).getPropertyValue('--bg-2').trim().toUpperCase() }; };
+        return { on: m8bColor(W.getComputedStyle(on, '::before').backgroundColor), seg: m8bColor(W.getComputedStyle(seg).backgroundColor), txt: m8bColor(cs.color), p2: W.getComputedStyle(on).getPropertyValue('--panel-2').trim().toUpperCase(), b2: W.getComputedStyle(on).getPropertyValue('--bg-2').trim().toUpperCase() }; };
       try {
         html.setAttribute('data-theme', 'light'); await espera(30); const c = mide();
         igual([c.on.map(Math.round).join(','), c.p2], ['255,255,255', '#FFFFFF'], 'en claro cambió la opción elegida');

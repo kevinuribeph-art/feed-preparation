@@ -6,7 +6,7 @@
 // se cuenta, una sola vez para todos. Esas cuentas reciben datos y devuelven el resultado, sin `document` ni guardar nada: MESA.portada._r
 (function () {
   'use strict';
-  const VERSION = '1.9', M = window.MESA, D = document;
+  const VERSION = '1.10', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p;
 
@@ -250,7 +250,47 @@
     if (mudo) { if (g.o.alIrse) g.o.alIrse(); } else if (g.o.alCerrar) g.o.alCerrar();
     const n = foco && !mudo && (g.o.vuelve ? g.o.vuelve() : g.o.ancla()); if (n) n.focus({ preventScroll: true });
   }
-  const tras = enInicio => { trasDia(enInicio); if (G) { if (enInicio && G.o.ancla()) { if (G.o.poner) G.o.poner(); colocar(); } else cerrar(false, true); } if (V) { if (enInicio) fotos(); else venCerrar(false, true); } };
+  // ---------- lo que cambia en las tarjetas se ve cambiar (D-1111) ----------
+  // La página se dibuja entera en su sitio con cada dato; VISTO guarda la cifra y la barra de cada tarjeta. Si cambian justo después de que él haga
+  // algo, ruedan solo los dígitos que cambian y la barra crece en medio segundo; lo que llega de otro aparato, al momento. Un dibujo a mitad
+  // las devuelve a su sitio y siguen por donde iban
+  const VISTO = new Map(), nums = s => /\d/.test(s), CIFRA = 280, BARRA = 500;
+  const tramosDe = b => (b ? [...b.children].filter(x => !x.hasAttribute('data-va')).map(x => [x.className, parseFloat(x.style.flexGrow) || 1]) : []);
+  function mueveTarjetas(enInicio) {
+    const mv = I().mueve, pag = P().page; if (!enInicio || !pag || !mv) { VISTO.clear(); return; }
+    const ya = performance.now(), vale = mv.si() && mv.hace() < 2500;
+    for (const t of pag.querySelectorAll('.pt-t[data-t]')) {
+      const k = t.dataset.t, n = t.querySelector('.pt-n'), b = t.querySelector('.pt-b'), cf = n ? n.textContent : '', tr = tramosDe(b), st = k === 'hoy' ? P().st.hq : '', v = VISTO.get(k);
+      if (!v || v.st !== st) { VISTO.set(k, { st, cf, tr }); continue; }
+      if (cf !== v.cf) { v.cfA = vale && n && v.cf ? { de: v.cf, t: ya } : null; v.cf = cf; }
+      if (JSON.stringify(tr) !== JSON.stringify(v.tr)) { v.trA = vale && b && v.tr.length ? { de: v.tr, t: ya } : null; v.tr = tr; }
+      if (v.cfA && ya - v.cfA.t < CIFRA) gira(n, v.cfA.de, cf, ya - v.cfA.t); else v.cfA = null;
+      if (v.trA && ya - v.trA.t < BARRA) crece(b, v.trA.de, tr, ya - v.trA.t); else v.trA = null;
+    }
+  }
+  function gira(n, de, a, va) {
+    const mv = I().mueve, pon = an => { if (an && va > 1) an.currentTime = va; return an; };
+    if (mv.poco()) { pon(mv.anima(n, { opacity: 0 }, { opacity: 1 }, 200)); return; }
+    const porDig = nums(de) && nums(a), A = porDig ? [...a] : [a], D0 = porDig ? [...de] : [de]; while (D0.length < A.length) D0.unshift('');
+    const sobra = D0.splice(0, D0.length - A.length).join('');   // lo que tenía de más por la izquierda, con el primero
+    if (sobra) D0[0] = sobra + D0[0];
+    n.innerHTML = A.map((c, i) => (c === D0[i] ? esc(c) : `<span class="pt-g" data-o="${esc(D0[i])}"><span>${esc(c)}</span></span>`)).join('');
+    let u = null; n.querySelectorAll('.pt-g').forEach(g => { u = pon(mv.anima(g.firstChild, { transform: 'translateY(90%)', opacity: 0 }, { transform: 'none', opacity: 1 }, CIFRA)) || u; pon(g.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-90%)', opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards', pseudoElement: '::after' })); });
+    mv.luego(u, () => { if (n.isConnected && n.querySelector('.pt-g') && n.textContent === a) n.textContent = a; });
+  }
+  function crece(b, de, a, va) {
+    const mv = I().mueve, hijos = [...b.children].filter(x => !x.hasAttribute('data-va')); if (mv.poco()) return;
+    const pon = an => { if (an && va > 1) an.currentTime = va; return an; }, mismo = (x, y) => x[0] === y[0];
+    if (!b.querySelector('[style*="flex-grow"]') && de.every(x => x[1] === 1)) {   // una rayita por cosa: las que se han hecho se llenan
+      if (de.length !== a.length) return; const s = getComputedStyle(b), gris = s.getPropertyValue('--bg-3').trim(), ok = s.getPropertyValue('--ok').trim();
+      hijos.forEach((x, i) => { if (mismo(de[i], a[i])) return; const w = x.offsetWidth, hecha = a[i][0] === 'ok'; pon(mv.anima(x, { boxShadow: `inset ${hecha ? -w : w}px 0 0 0 ${hecha ? gris : ok}` }, { boxShadow: `inset 0 0 0 0 ${hecha ? gris : ok}` }, BARRA, mv.EM)); });
+      return;
+    }
+    const dv = new Map(de); hijos.forEach((x, i) => pon(mv.anima(x, { flexGrow: dv.get(a[i][0]) || 0 }, { flexGrow: a[i][1] }, BARRA, mv.EM)));   // un trozo por clase: cada uno de lo que era a lo que es
+    b.querySelectorAll('[data-va]').forEach(x => x.remove());
+    for (const [c, g] of de) if (!a.some(x => x[0] === c)) { const x = document.createElement('i'); x.className = c; x.setAttribute('data-va', ''); x.style.flexGrow = 0; const an = mv.anima(x, { flexGrow: g }, { flexGrow: 0 }, BARRA, mv.EM); b.insertBefore(x, c === 'ok' ? b.firstChild : c === 're' ? b.querySelector('i:not([class])') : null); pon(an); mv.luego(an, () => { if (x.hasAttribute('data-va')) x.remove(); }); }   // un dibujo a mitad puede haberlo vuelto un trozo de verdad: ese se queda
+  }
+  const tras = enInicio => { mueveTarjetas(enInicio); trasDia(enInicio); if (G) { if (enInicio && G.o.ancla()) { if (G.o.poner) G.o.poner(); colocar(); } else cerrar(false, true); } if (V) { if (enInicio) fotos(); else venCerrar(false, true); } };
 
   // ---------- la ventana encima (D-916) ----------
   // La de una tarjeta: sale de ella y vuelve a ella. Va en el html de la página (`ventana`, que pide personal.js), así que un dato que llega la
@@ -1140,6 +1180,7 @@
 #mesa :is(button.pt-pil,.pt-sel,.pt-o):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #mesa .pt-t .pt-c{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;margin:9px 0 0;font-size:14px;line-height:1.3;color:var(--ink-2)}
 #mesa .pt-n{font-size:38px;font-weight:800;line-height:1;letter-spacing:-.04em;white-space:nowrap;color:var(--ink)}
+#mesa .pt-g{position:relative;display:inline-block;clip-path:inset(0 -6px)}#mesa .pt-g>span{display:inline-block}#mesa .pt-g::after{content:attr(data-o);position:absolute;left:0;top:0;white-space:nowrap}#mesa .pt-b i[data-va]{min-width:0}
 #mesa .pt-c>span{white-space:nowrap}
 #mesa .pt-z{margin-left:auto;font-size:13px;color:var(--mute)}
 #mesa .pt-b{display:flex;gap:4px;margin:12px 0 9px}#mesa .pt-b.muchas{gap:2px}

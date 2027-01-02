@@ -12,6 +12,11 @@
   const prueba = (id, titulo, fn) => { if (T.some(t => t.id === id)) BATERIA.repetida(id); T.push({ id, titulo, fn }); };
   let W, D, M;                                     // la ventana del iframe, su documento y su MESA
 
+  // Lo que se mueve (D-1102 a D-1114) va apagado en toda la batería, que mide y pulsa en cuanto algo está dibujado, salvo en sus pruebas
+  // (38-animaciones.js), que lo encienden: `mvSe`. Se dice antes de cada prueba y cada vez que una recarga la Mesa
+  let mvSe = false;
+  const mvQuieta = () => { const v = M && M._in && M._in.mueve; if (v) v.quieto(!mvSe); };
+
   // ---------- utilidades ----------
   const espera = ms => new Promise(r => setTimeout(r, ms));
   // Una espera nunca se rinde antes de HASTA_MIN (D-899): con el Mac cargado lo esperado llega, pero tarde, y una espera de 1 a 3 s

@@ -35,7 +35,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.26';   // 1.26: placed and measured inside the Mesa's own width (D-813, D-814). 1.24: the bar's anchor without «Revisar» (D-572). 1.23: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a story's day and hour with its aviso (D-475). 1.21: the page of a «Solo contenido» client: no stories (D-312). 1.20: a client of «Solo contenido» has no stories: cargarHistorias refuses them (D-289). 1.19: without the notes' icon of the bar (D-282), the switch goes back next to «Descargar», «Revisar» or «Vista cliente». 1.18: the story's photo big through getBlob: in another computer it comes down if it hasn't yet (lot 4 of the traspaso, D-259). 1.17: in the vista cliente, no «Feed / Historias» in a month without a story it sees, and back to «Feed» (D-228). 1.16: the posts' hours without tabular figures (D-175). 1.14: no «N historias en este mes» when there are some (D-156)
+  const VERSION = '1.27';   // 1.27: «Feed · Historias», its mark slides (D-1113). 1.26: placed and measured inside the Mesa's own width (D-813, D-814). 1.24: the bar's anchor without «Revisar» (D-572). 1.23: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.22: a story's day and hour with its aviso (D-475). 1.21: the page of a «Solo contenido» client: no stories (D-312). 1.20: a client of «Solo contenido» has no stories: cargarHistorias refuses them (D-289). 1.19: without the notes' icon of the bar (D-282), the switch goes back next to «Descargar», «Revisar» or «Vista cliente». 1.18: the story's photo big through getBlob: in another computer it comes down if it hasn't yet (lot 4 of the traspaso, D-259). 1.17: in the vista cliente, no «Feed / Historias» in a month without a story it sees, and back to «Feed» (D-228). 1.16: the posts' hours without tabular figures (D-175). 1.14: no «N historias en este mes» when there are some (D-156)
   if (M.hs && M.hs._off) { try { M.hs._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const { esc, cssq, utc } = M._in;   // the mesa's own helpers
   const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -375,7 +375,13 @@
   // in the vista cliente, a month without a story it can see has no «Feed / Historias»; seeing «Historias», back to «Feed» (D-228)
   const barra = () => { if (!I() || !I().S) return ''; const cl = cliente(),   // no board (the page of a client of «Solo contenido», D-312): no switch
      n = lista().filter(cl ? paraCliente : h => !h.cancelada).length; if (cl && !n) { if (ON) { ON = false; queueMicrotask(render); } return ''; } return `<div class="hvsw" role="group" aria-label="Qué se ve"><button type="button" data-hv="ver" data-v="0" aria-pressed="${!ON}"${ON ? '' : ' class="on"'}>Feed</button><button type="button" data-hv="ver" data-v="1" aria-pressed="${ON}"${ON ? ' class="on"' : ''}>Historias${n ? ` <i>${n}</i>` : ''}</button></div>`; };
-  function ver(on) { ON = !!on; const X = I(); if (!X) return; render(); X.renderBar(); }
+  function ver(on) {
+    const X = I(), on0 = X && X.root() && X.root().querySelector('.bar .hvsw button.on'), de = on0 && X.mueve && X.mueve.si() && !X.mueve.poco() && !X.mueve.tecla() ? on0.getBoundingClientRect() : null;
+    ON = !!on; if (!X) return; render(); X.renderBar();
+    // the mark slides to the one chosen, with the mouse (D-1113): the bar has been drawn again, it comes from where it was
+    const n = de && X.root().querySelector('.bar .hvsw button.on'), a = n && n.getBoundingClientRect(); if (!a || !a.width || Math.abs(a.left - de.left) < 1) return;
+    n.animate([{ left: `${de.left - a.left}px`, right: `${a.right - de.right}px` }, { left: '0px', right: '0px' }], { duration: 220, easing: X.mueve.EM, pseudoElement: '::before' });
+  }
   function dias() {                            // the board's days, and any a story has moved beyond them (with its post)
     const X = I(), ms = X.boardMonths(), cd = X.curCd(), lo = X.cycleStart(ms[0], cd), hi = X.cycleEnd(ms[ms.length - 1], cd), out = new Set();
     for (let t = utc(lo); t <= utc(hi); t += 864e5) out.add(dayAt(t));
@@ -585,7 +591,7 @@
 #mesa .main > section.hv{flex:1 1 0;min-width:0;overflow-y:auto;background:var(--bg-2);border-radius:var(--r-lg);padding:14px 18px 24px;box-sizing:border-box}
 #mesa.hv-on .side{flex:0 0 min(420px,(100vw - var(--md-barra, 0px)) * .38)}#mesa.hv-on .tcount{white-space:nowrap}
 #mesa .hvsw{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:999px;background:var(--bg-2,transparent)}
-#mesa .hvsw button{border:0;background:none;border-radius:999px;color:var(--mute);font:inherit;font-size:12.5px;min-height:28px;padding:0 12px;cursor:pointer;transition:background .12s ease-out,color .12s ease-out}#mesa .hvsw button:hover{color:var(--ink)}#mesa .hvsw button.on{background:var(--panel-2,var(--panel));color:var(--ink);font-weight:var(--w-on);box-shadow:var(--shadow-sm,none)}
+#mesa .hvsw button{position:relative;isolation:isolate;border:0;background:none;border-radius:999px;color:var(--mute);font:inherit;font-size:12.5px;min-height:28px;padding:0 12px;cursor:pointer;transition:background .12s ease-out,color .12s ease-out}#mesa .hvsw button:hover{color:var(--ink)}#mesa .hvsw button.on{color:var(--ink);font-weight:var(--w-on)}#mesa .hvsw button.on::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--panel-2,var(--panel));box-shadow:var(--shadow-sm,none)}
 #mesa .hvsw i{font-style:normal;font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}
 #mesa .hv-res{margin:2px 0 12px;color:var(--mute);font-size:13px}
 #mesa .hv-rail{display:grid;grid-template-columns:62px auto 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}

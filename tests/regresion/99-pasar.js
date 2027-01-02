@@ -30,7 +30,7 @@
         let err = null, reloj;
         try { W.sessionStorage.removeItem('mesa-pp-tareas'); } catch (e) { /* */ }   // Tareas folded as each test starts (D-225)
         try { W.MESA_CSP = []; } catch (e) { /* */ }   // lo que la CSP bloquea durante la prueba (D-252): ninguna puede chocar con ella
-        try { await Promise.race([t.fn(), new Promise((_, no) => { reloj = setTimeout(() => no(new Error(`sin terminar en ${MAX_MS / 1000} s`)), MAX_MS); })]); }
+        try { mvQuieta(); await Promise.race([t.fn(), new Promise((_, no) => { reloj = setTimeout(() => no(new Error(`sin terminar en ${MAX_MS / 1000} s`)), MAX_MS); })]); }
         catch (e) { err = e; }
         finally { clearTimeout(reloj); }
         try { const v = W.MESA_CSP || []; if (!err && v.length) err = new Error('la CSP de la Mesa bloqueó: ' + JSON.stringify(v.slice(0, 3))); } catch (e) { /* */ }

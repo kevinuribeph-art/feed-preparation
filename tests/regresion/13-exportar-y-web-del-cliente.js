@@ -702,6 +702,7 @@
   // its note [store, key] or [store] in that same transaction: «it went through the wrapper» isn't enough, «it left its note» is
   const djFugas = [];
   function djGuarda() {
+    mvQuieta();
     if (!M._test.djSin || W.__djGuarda) return; W.__djGuarda = true;
     const POR = new W.WeakMap(), kj = k => { try { return JSON.stringify(k); } catch (e) { return String(k); } };
     const de = t => { let x = POR.get(t); if (!x) { x = { esc: [], notas: new Set() }; POR.set(t, x);

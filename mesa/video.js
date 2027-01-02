@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M._in || !M._in.video) return;
-  const VERSION = '1.4';   // 1.4: the upload by parts is partes.js's now, shared with the originals of the photos (D-1062). 1.3: the ▶ of a reel, 44 px with a 32 px triangle with rounded corners, centred by its weight, the same in the Mac, «Vista cliente» and the iPhone (D-652). 1.2: «Cancelar» mientras prepara (D-616); pesos con pesoTxt (D-617); «Esperando a la red» a los 20 s sin avanzar, con «Reintentar» si es un trozo; la pantalla del iPhone encendida mientras sube; subido(): cuándo se subió, por el nombre de su archivo (D-619). 1.1: subir desde el iPhone (D-605): la misma subida, la referencia por su operación; seguir al volver de segundo plano
+  const VERSION = '1.5';   // 1.5: a video whose address comes as its window goes is not put in it (D-1103). 1.4: the upload by parts is partes.js's now, shared with the originals of the photos (D-1062). 1.3: the ▶ of a reel, 44 px with a 32 px triangle with rounded corners, centred by its weight, the same in the Mac, «Vista cliente» and the iPhone (D-652). 1.2: «Cancelar» mientras prepara (D-616); pesos con pesoTxt (D-617); «Esperando a la red» a los 20 s sin avanzar, con «Reintentar» si es un trozo; la pantalla del iPhone encendida mientras sube; subido(): cuándo se subió, por el nombre de su archivo (D-619). 1.1: subir desde el iPhone (D-605): la misma subida, la referencia por su operación; seguir al volver de segundo plano
   const X = M._in, V = X.video;
   const T = {};                                  // las pruebas: red (fetch), proyecto, espera, trozo
   const TROZO = 6 * 1024 * 1024, MB = 1048576, MOOV_TOPE = 64 * MB;
@@ -540,7 +540,7 @@
     else try { url = await firmar(ruta); }
     catch (e) { btn.removeAttribute('aria-busy'); toast('No se pudo abrir el vídeo: ' + mal(e).replace(/^./, c => c.toLowerCase())); return; }
     const b = btn.isConnected ? btn : document.querySelector(`.vd-play[data-slot="${cssq(id)}"][data-ruta="${cssq(ruta)}"]`);
-    if (!b) return;
+    if (!b || b.closest('.detail.va, .mv-sal')) return;   // su ventana o su pantalla se está yendo (D-1103, D-1106)
     soltarViendo();
     const nodo = document.createElement('div'); nodo.className = 'vd-ver';
     const el = document.createElement('video');

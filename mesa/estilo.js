@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.1';   // 1.0: the tab, its seven sections and «Guardar» (D-356); only what was changed here is saved, so what Claude
+  const VERSION = '1.2';   // 1.2: a window you confirm goes into the button he pressed, which becomes its tick (D-1202 to D-1206). 1.0: the tab, its seven sections and «Guardar» (D-356); only what was changed here is saved, so what Claude
   // wrote meanwhile stays; a tab with changes not saved is never redrawn from outside
   const I = () => M._in;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -72,9 +72,10 @@
     }
     return out;
   }
-  async function guardar(b) {
+  async function guardar(b, e) {
     const p = b.closest('#ecp-estilo'), cid = p && p.dataset.estCli; if (!cid) return;
     const err = p.querySelector('.est-err'); err.hidden = true;
+    const c = I().confirma(b, { e });   // D-1204
     b.disabled = true;
     try {
       const cambio = recoger(p, cid);
@@ -82,9 +83,11 @@
       if (!Object.keys(cambio).length) { pintar(p, cid); I().toast('Nada que guardar'); return; }
       const r = await M.estilo.cambiar(cid, cambio, { por: 'kevin' });
       if (!r || r.error) { err.textContent = (r && r.problemas && r.problemas[0]) || (r && r.error) || 'No se ha guardado'; err.hidden = false; return; }
-      pintar(p, cid); I().toast('Estilo guardado');
+      pintar(p, cid);
       const g = p.querySelector('[data-est="guardar"]'); if (g) g.focus();   // the focus stays where it was, not on the page
-    } finally { b.disabled = false; }
+      if (c) c.quitar(); const n = c && g && I().confirma(g, { e }); if (n) n.ya('sola');   // drawn again: the tick is the new button's
+      I().trasVisto(n, () => I().toast('Estilo guardado'));
+    } finally { b.disabled = false; if (c) c.suelta(); }
   }
   function abrirSec(h) {
     const s = h.parentElement, on = !s.classList.contains('on');
@@ -96,7 +99,7 @@
   document.addEventListener('click', e => {
     const t = e.target; if (!t.closest || !t.closest('#mesa #ecp-estilo')) return;
     const h = t.closest('.est-h'); if (h) { abrirSec(h); return; }
-    const g = t.closest('[data-est="guardar"]'); if (g) { e.preventDefault(); guardar(g); }
+    const g = t.closest('[data-est="guardar"]'); if (g) { e.preventDefault(); guardar(g, e); }
   });
   // a change from elsewhere (Claude, another tab, the cloud) redraws the tab, unless it has changes not saved
   document.addEventListener('mesa-estilos', () => {

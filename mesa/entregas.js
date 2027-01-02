@@ -8,7 +8,7 @@
 (function entregasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.10';   // 1.10: its + sinks when pressed (D-1198). 1.8: a new delivery from a day of its calendar (nueva(dia), D-584). 1.7: a delivery's deadline with its aviso (D-475). 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
+  const VERSION = '1.11';   // 1.11: a window you confirm goes into the button he pressed, which becomes its tick (D-1202 to D-1206). 1.10: its + sinks when pressed (D-1198). 1.8: a new delivery from a day of its calendar (nueva(dia), D-584). 1.7: a delivery's deadline with its aviso (D-475). 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
   const I = () => M._in, E = () => M._in.ent, C = () => M._in.cob;
   if (M.entregasUI && M.entregasUI._off) { try { M.entregasUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -168,7 +168,7 @@
   // ---------- doing ----------
   // its fields close; a new one still without «qué» goes, without a word (as a task without a title, D-204); the focus back on its
   // row, or on «+ Entrega» if it went
-  async function cerrarCampos(foco) {
+  async function cerrarCampos(foco, c) {   // c: «Listo» pressed (D-1204)
     const was = UI.abierta, nueva = was && UI.nueva === was;
     UI.abierta = null; UI.nueva = null;
     // decided over what is saved: the field being written goes in first and every write in course ends (a click right after a
@@ -176,6 +176,7 @@
     await soltarCampo(was); await E().esperar(); await new Promise(r => setTimeout(r, 0));   // and its cache, after it
     const nuevaVacia = nueva && !String((E().get(was) || {}).que || '').trim();
     if (nuevaVacia) { try { await E().borrar(was); } catch (e) { /* it stays, «Sin título» */ } }
+    if (c) { if (nuevaVacia) c.quitar(); else c.ya('sola', () => I().root().querySelectorAll('.cont-izq .en-f > *')); }
     pintar();
     if (foco) enfocar(nuevaVacia ? '.cont-izq [data-en="nueva"]' : `.cont-izq .en-f[data-id="${I().cssq(was)}"] .en-q`);
   }
@@ -229,9 +230,10 @@
     const k = b.dataset.en, f = b.closest('.en-f'), id = (f && f.dataset.id) || (b.closest('.en-ed') && b.closest('.en-ed').dataset.id);
     if (k === 'ck' || k === 'campo') return;
     if (e.detail > 1) return;                       // the second click of a double click does nothing (lesson 57)
+    const c = k === 'cerrar' ? I().confirma(b, { e }) : null;
     if (k === 'abrir' || k === 'cerrar' || k === 'borrar' || k === 'nueva') await soltarCampo();
     if (k === 'abrir') { const otra = UI.abierta !== id; if (UI.abierta) await cerrarCampos(!otra); if (otra) { UI.abierta = id; pintar(); enfocar('.cont-izq .en-ed [data-k="que"]'); } }
-    else if (k === 'cerrar') await cerrarCampos(true);
+    else if (k === 'cerrar') await cerrarCampos(true, c);
     else if (k === 'borrar' && id) borrar(id);
     else if (k === 'nueva') nueva();
     else if (k === 'nueva-sesion' || k === 'nueva-reunion') { if (M.personal && M.personal.nuevaSesion) M.personal.nuevaSesion({ cliente: cliAbierto(), clase: k === 'nueva-reunion' ? 'reunion' : undefined }); }   // a meeting, a kind of session (D-291)

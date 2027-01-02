@@ -390,7 +390,7 @@
       if (mdLibres(f)) continue;
       const s = t.replaceAll('(100vw - var(--md-barra, 0px))', '§'); for (const m of s.matchAll(/[^;{"'`]{0,60}\d(?:vw|vi|vmin|vmax|[sld]vw)\b/g)) vw.push(f + ': ' + m[0]);
       for (const m of s.matchAll(/(?:max-|min-)?width:([^;}]*§[^;}]*)/g)) vals.add(m[1].replaceAll('§', '(100vw - var(--md-barra, 0px))')); for (const m of s.matchAll(/flex:0 0 ([^;}]*§[^;}]*)/g)) vals.add(m[1].replaceAll('§', '(100vw - var(--md-barra, 0px))'));
-      const u = t.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').replace(/innerWidth - (?:m|8|w|r\.width|rc\.width)(?: - (?:m|8|W0?|r2\.right))?(?=[),;])/g, '').replace('util: () => window.innerWidth - barra', '').replace(/\bvw = document\.documentElement\.clientWidth\b/g, '');
+      const u = t.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').replace(/innerWidth - (?:m|8|w|r\.width|rc\.width)(?: - (?:m|8|W0?|r2\.right))?(?=[),;])/g, '').replace('util: () => window.innerWidth - barra', '').replace(/\bvw = document\.documentElement\.clientWidth\b/g, '').replace(f === 'visto.js' ? /innerWidth !== ancho|ancho = innerWidth/g : /$^/, '');   // visto.js (D-1202) no decide nada con él: mira si la ventana cambia de ancho, y se quita
       for (const m of u.matchAll(/[^\n]{0,30}(?:innerWidth|documentElement\.clientWidth|screen\.(?:avail)?[wW]idth)[^\n]{0,30}/g)) ancho.push(f + ': ' + m[0].trim());   // solo queda libre un borde derecho («innerWidth - margen - ancho»)
       for (const m of t.matchAll(/([^{}\n]*)\{([^{}]*position:fixed[^{}]*)\}/g)) if (/(?:^|;)(?:inset|left):0/.test(m[2]) && !/left:var\(--md-barra, 0px\)/.test(m[2])) fijo.push(m[1].trim().split(/[\s,]+/).pop().replace(/^`/, '').replace(/.*(\.cghost)$/, '$1'));
     }

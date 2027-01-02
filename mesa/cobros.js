@@ -7,7 +7,7 @@
 (function cobrosBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.22';   // 1.22: a new one opens its place and stays lit a moment (D-1110). 1.21: the icon of «+ Cobro» on a sporadic client's page, 16 px whichever module loads last (D-890). 1.19: placed and measured inside the Mesa's own width (D-813, D-814). 1.17: an invoice paid in cash: «Efectivo» next to «Cobrada» in its row, «cobrada el 3 dic · efectivo», and how it was paid, to correct it, beside its date (D-733). 1.16: «Próxima factura, en unos días» only up to 10 days after its day, as in the client's web (D-690). 1.15: what a month's payment says goes to the tab «Pagos» of the calendar (D-630; delMes, the same). 1.14: delMes says which payment of a month isn't its own month's (otro, D-611). 1.13: what a month's payment says, for the month bar (delMes, D-577). 1.11: «Cobros puntuales» under a monthly client's agreements, with «+ Cobro» (its menu reads the sessions itself) and the concept of every cobro without a month written in its row, in as many lines as it takes, up to 120, kept while drawn again (D-525); «Tus pagos» says a concept as written, its amount with its last word (D-526). 1.10: «Vence» before it was issued, the core's rule (venceMal, the iPhone's too, D-508). 1.9: an invoice's dates with its aviso (D-475). 1.8: a sporadic client's free payment, its concept written in its row; «+ Cobro» always; its IVA, the sporadic client's (D-377). 1.7: 1.7: el IVA (la base y su IVA, «Separar el IVA…», «Sin IVA» del cliente, el IVA de cada factura sin emitir), los paquetes que rellenan el acuerdo y «Tu plan» (D-374 a D-376). 1.6: las pestañas de «Editar cliente» cambian cualquier panel: Datos, Cobros y Estilo (D-356). 1.5: the agreement's head goes on below at 280–340 px, its chip on the right (D-314). 1.4: the agreement's fields with options (D-304); the list of agreements, each with its invoices, «Nuevo acuerdo», «Termina en» and the packages' catalog (D-305 to D-307); «Tus pagos» from when to when and what it includes (D-308); «Se factura» (D-309). 1.3: «Tus pagos» of the vista cliente with its stretch — «Pago semestral · 2700 €», «Cubre may – oct 2026 · el siguiente, el 1 nov» and each invoice «Mayo – octubre» (D-297). 1.2: «Acuerdo» instead of «Cuota mensual» — how often it pays, from when, for how long, whether it renews and when to renegotiate, with its line; «+ Factura» of its stretch; in «Tus pagos», «al mes» only if it pays each month and each invoice by its first month, as the client's web gets them until lot D (D-288). 1.1: a PDF that hasn't come down from the server yet (lot 4 of the traspaso) says so (D-259)
+  const VERSION = '1.23';   // 1.23: a window you confirm goes into the button he pressed, which becomes its tick (D-1202 to D-1206). 1.22: a new one opens its place and stays lit a moment (D-1110). 1.21: the icon of «+ Cobro» on a sporadic client's page, 16 px whichever module loads last (D-890). 1.19: placed and measured inside the Mesa's own width (D-813, D-814). 1.17: an invoice paid in cash: «Efectivo» next to «Cobrada» in its row, «cobrada el 3 dic · efectivo», and how it was paid, to correct it, beside its date (D-733). 1.16: «Próxima factura, en unos días» only up to 10 days after its day, as in the client's web (D-690). 1.15: what a month's payment says goes to the tab «Pagos» of the calendar (D-630; delMes, the same). 1.14: delMes says which payment of a month isn't its own month's (otro, D-611). 1.13: what a month's payment says, for the month bar (delMes, D-577). 1.11: «Cobros puntuales» under a monthly client's agreements, with «+ Cobro» (its menu reads the sessions itself) and the concept of every cobro without a month written in its row, in as many lines as it takes, up to 120, kept while drawn again (D-525); «Tus pagos» says a concept as written, its amount with its last word (D-526). 1.10: «Vence» before it was issued, the core's rule (venceMal, the iPhone's too, D-508). 1.9: an invoice's dates with its aviso (D-475). 1.8: a sporadic client's free payment, its concept written in its row; «+ Cobro» always; its IVA, the sporadic client's (D-377). 1.7: 1.7: el IVA (la base y su IVA, «Separar el IVA…», «Sin IVA» del cliente, el IVA de cada factura sin emitir), los paquetes que rellenan el acuerdo y «Tu plan» (D-374 a D-376). 1.6: las pestañas de «Editar cliente» cambian cualquier panel: Datos, Cobros y Estilo (D-356). 1.5: the agreement's head goes on below at 280–340 px, its chip on the right (D-314). 1.4: the agreement's fields with options (D-304); the list of agreements, each with its invoices, «Nuevo acuerdo», «Termina en» and the packages' catalog (D-305 to D-307); «Tus pagos» from when to when and what it includes (D-308); «Se factura» (D-309). 1.3: «Tus pagos» of the vista cliente with its stretch — «Pago semestral · 2700 €», «Cubre may – oct 2026 · el siguiente, el 1 nov» and each invoice «Mayo – octubre» (D-297). 1.2: «Acuerdo» instead of «Cuota mensual» — how often it pays, from when, for how long, whether it renews and when to renegotiate, with its line; «+ Factura» of its stretch; in «Tus pagos», «al mes» only if it pays each month and each invoice by its first month, as the client's web gets them until lot D (D-288). 1.1: a PDF that hasn't come down from the server yet (lot 4 of the traspaso) says so (D-259)
   const I = () => M._in, C = () => M._in.cob, P = () => (M.personal && M.personal._p) || null;
   if (M.cobrosUI && M.cobrosUI._off) { try { M.cobrosUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -292,7 +292,7 @@
 
   // ---------- drawing again ----------
   const morf = (el, html) => { const p = P(); if (p && p.morfar) p.morfar(el, html); else el.innerHTML = html; };
-  const pane = () => { const r = I().root && I().root(); return r ? r.querySelector('.detail[data-dlg="editclient"] .co-pane') : null; };
+  const pane = () => { const r = I().root && I().root(); return r ? r.querySelector('.detail[data-dlg="editclient"]:not([data-visto]) .co-pane') : null; };
   function pintar() {
     const d = pane(); if (d) morf(d, tabla(d.dataset.coCli));
     const p = P(); if (p && p.st && p.st.esp && p.pintar) p.pintar();   // a sporadic client's page (D-377)
@@ -393,13 +393,13 @@
     toast('Vuelve a la tarifa.', { action: 'Deshacer', ms: UNDO, onAction: async () => { try { await C().acuDevolver(a); } catch (e) { fallo(e); } } });
   }
   // «Separar el IVA…» of an agreement (D-374), with «Deshacer» (its invoices not issued go with it)
-  async function separarAcu(b) {
+  async function separarAcu(b, c) {
     const cid = cliDe(b), a = acuPor(cid, aidDe(b)), box = b.closest('.co-sep'), v = box && box.querySelector('input[type="radio"]:checked');
     if (!a) return; if (!v) { toast('Elige qué es su importe.'); return; }
     let x; try { x = await C().separar(cid, a.id, v.value); } catch (e) { fallo(e); return; }
     if (x.error) { toast(x.error, { ms: 6000 }); return; }
-    UI.sep = null; pintar(); enfocar(`[data-co-cli="${CSS.escape(cid)}"] [data-acu="${CSS.escape(a.id)}"] [data-k="importe"]`);
-    toast('IVA separado.', { action: 'Deshacer', ms: UNDO, onAction: async () => { try { await C().acuDevolver(a); for (const r of x.facturas || []) await C().guardar(r); } catch (e) { fallo(e); } } });
+    UI.sep = null; if (c) c.ya('sola', () => I().root().querySelectorAll(`[data-co-cli="${CSS.escape(cid)}"] [data-acu] .co-ac-b > *`)); pintar(); enfocar(`[data-co-cli="${CSS.escape(cid)}"] [data-acu="${CSS.escape(a.id)}"] [data-k="importe"]`);
+    I().trasVisto(c, () => toast('IVA separado.', { action: 'Deshacer', ms: UNDO, onAction: async () => { try { await C().acuDevolver(a); for (const r of x.facturas || []) await C().guardar(r); } catch (e) { fallo(e); } } }));
   }
   // the same, of an invoice of before, from its menu (D-374)
   async function separarFac(id, como) {
@@ -564,9 +564,10 @@
     const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 120); if (v === was || (!v && was)) { inp.value = was; conV(inp); return; }
     if (await guardar(r.id, { concepto: v }) && inp.isConnected) { inp.value = v; conV(inp); }   // what was kept, also with the focus inside
   }
-  async function cobrada(btn, efectivo) {   // «Cobrada», by transfer, or «Efectivo» (D-733): today, both fields at once
-    const f = filaDe(btn); if (!f) return; const id = f.dataset.id;
-    if (await guardar(id, { cobrada: hoy(), efectivo: !!efectivo })) enfocar(`tr.co-f[data-id="${id}"] [data-co="fechas"]`);
+  async function cobrada(btn, efectivo, e) {   // «Cobrada», by transfer, or «Efectivo» (D-733): today, both fields at once
+    const f = filaDe(btn); if (!f) return; const id = f.dataset.id, c = I().confirma(btn, { e });   // the buttons go and its dates come: under the tick (D-1204)
+    const bien = await guardar(id, { cobrada: hoy(), efectivo: !!efectivo }); if (c) { if (bien) c.ya('sola', () => I().root().querySelectorAll('tr.co-f td > *')); else c.quitar(); }
+    if (bien) enfocar(`tr.co-f[data-id="${id}"] [data-co="fechas"]`);
   }
   async function viaDe(sel) {   // how it was paid, corrected in its dates (D-733)
     const f = filaDe(sel), r = f && C().get(f.dataset.id); if (!r || !r.cobrada) return;
@@ -708,8 +709,8 @@
     if (k === 'nueva') nueva(b);
     else if (k === 'nuevo-ses') nuevoSes(b);
     else if (k === 'fechas') fechas(b);
-    else if (k === 'cobrada') cobrada(b);
-    else if (k === 'efectivo') cobrada(b, true);
+    else if (k === 'cobrada') cobrada(b, false, e);
+    else if (k === 'efectivo') cobrada(b, true, e);
     else if (k === 'subir' && f) subir(f.dataset.id);
     else if (k === 'quitar') quitar(b);
     else if (k === 'ver-pdf' && f) descargar(f.dataset.id, false);
@@ -720,9 +721,9 @@
     else if (k === 'inc-quitar') incluye(b, true);
     else if (k === 'sep-abrir') { const cid = cliDe(b), aid = aidDe(b); UI.sep = UI.sep === aid ? null : aid; pintar(); enfocar(UI.sep ? `[data-co-cli="${CSS.escape(cid)}"] [data-acu="${CSS.escape(aid)}"] .co-sep input[type="radio"]` : `[data-co-cli="${CSS.escape(cid)}"] [data-acu="${CSS.escape(aid)}"] [data-co="sep-abrir"]`); }   // D-374
     else if (k === 'sep-no') { const cid = cliDe(b), aid = aidDe(b); UI.sep = null; pintar(); enfocar(`[data-co-cli="${CSS.escape(cid)}"] [data-acu="${CSS.escape(aid)}"] [data-co="sep-abrir"]`); }
-    else if (k === 'sep-ok') colaQ = colaQ.then(() => separarAcu(b)).catch(() => {});
+    else if (k === 'sep-ok') { const c = I().confirma(b, { e }); colaQ = colaQ.then(() => separarAcu(b, c)).catch(() => {}).then(() => { if (c) c.suelta(); }); }
     else if (k === 'tarifa-imp' || k === 'tarifa-meses' || k === 'lista-tarifa') colaQ = colaQ.then(() => aTarifa(b)).catch(() => {});   // D-375
-    else if (k === 'listas-cambiar' || k === 'listas-ok') { const cid = cliDe(b), aid = aidDe(b); if (k === 'listas-ok') UI.listas.delete(aid); else UI.listas.add(aid); pintar(); enfocar(`[data-co-cli="${CSS.escape(cid)}"] [data-acu="${CSS.escape(aid)}"] ${k === 'listas-ok' ? '[data-co="listas-cambiar"]' : '[data-co="inc-nuevo"]'}`); }
+    else if (k === 'listas-cambiar' || k === 'listas-ok') { const cid = cliDe(b), aid = aidDe(b), c = k === 'listas-ok' ? I().confirma(b, { e }) : null; if (k === 'listas-ok') UI.listas.delete(aid); else UI.listas.add(aid); if (c) c.ya('sola', () => I().root().querySelectorAll(`[data-co-cli="${CSS.escape(cid)}"] [data-acu] .co-ac-b > *`)); pintar(); enfocar(`[data-co-cli="${CSS.escape(cid)}"] [data-acu="${CSS.escape(aid)}"] ${k === 'listas-ok' ? '[data-co="listas-cambiar"]' : '[data-co="inc-nuevo"]'}`); }
     else if (k === 'paq-neto') colaQ = colaQ.then(() => paqNeto(b)).catch(() => {});   // after a price being written
     else if (k === 'iva-fac' && f) { const p = P(), id = f.dataset.id, r = b.getBoundingClientRect(); if (p && p.abrirMenu) p.abrirMenu(r.left, r.bottom + 4, [['co-iva-21', '21 % de IVA', () => C().ivaTipo(id, 21).catch(fallo)], ['co-iva-0', 'Sin IVA', () => C().ivaTipo(id, 0).catch(fallo)]], b); }   // D-374
   }

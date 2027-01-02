@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.13';   // 1.13: a row waits for its tick (D-1194) and its round buttons sink (D-1198). 1.12: a campaign's line, under the clients (D-952). 1.11: placed and measured inside the Mesa's own width (D-813, D-814). 1.10: a client's line under its card leaves no empty one in the others (D-768). 1.9: the dialog of a payment saves only what was changed in it, over the payment as it is now (D-757). 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.14';   // 1.14: a window you confirm goes into the button he pressed, which becomes its tick (D-1202 to D-1206). 1.13: a row waits for its tick (D-1194) and its round buttons sink (D-1198). 1.12: a campaign's line, under the clients (D-952). 1.11: placed and measured inside the Mesa's own width (D-813, D-814). 1.10: a client's line under its card leaves no empty one in the others (D-768). 1.9: the dialog of a payment saves only what was changed in it, over the payment as it is now (D-757). 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   const irOpen = k => (I().ir ? I().ir.open(k) : M.open(k));   // navigation (D-553): in a window that only looks, without the turn
@@ -664,7 +664,7 @@
     det.querySelector('.card.dlg').classList.add('cmp-dlgc');
     if (M.controles && M.controles.mejorar) M.controles.mejorar(f);
     const err = f.querySelector('.ferr'), di = m => { err.textContent = m; err.hidden = !m; };
-    f.addEventListener('submit', async ev => { ev.preventDefault(); const b = f.querySelector('[type="submit"]'); b.disabled = true; let m = null; try { m = await alGuardar(f); } catch (e) { m = String((e && e.message) || e); } if (m) { di(m); b.disabled = false; return; } X.closeDetail(); });
+    f.addEventListener('submit', async ev => { ev.preventDefault(); const b = f.querySelector('[type="submit"]'), c = X.confirma(b, { e: ev }); b.disabled = true; let m = null; try { m = await alGuardar(f); } catch (e) { m = String((e && e.message) || e); } if (m) { if (c) c.quitar(); di(m); b.disabled = false; return; } X.closeDetail(c, 'larga'); });   // c: D-1203
     const bd = f.querySelector('[data-cmp-del]'); if (bd) bd.addEventListener('click', async () => { X.closeDetail(); await borrar(); });
     const pr = f.querySelector('input[type="text"]'); if (pr) { pr.focus(); pr.select(); }
     return f;
@@ -975,9 +975,9 @@
       if (!nombre) { di('Ponle un nombre.'); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { di('Elige la fecha de su día clave.'); return; }
       const m = otroCliente({ cliente: quien }, nombre) || otroCliente({ cliente: quien }, diaClave); if (m) { di(m); return; }
-      const b = f.querySelector('[type="submit"]'); b.disabled = true;
-      let r = null; try { r = await K().nueva({ cliente: quien, nombre, diaClave: diaClave || 'Apertura', fecha, aprox }); } catch (e) { di(String((e && e.message) || e)); b.disabled = false; return; }
-      X.closeDetail();
+      const b = f.querySelector('[type="submit"]'), c = X.confirma(b, { e: ev }); b.disabled = true;
+      let r = null; try { r = await K().nueva({ cliente: quien, nombre, diaClave: diaClave || 'Apertura', fecha, aprox }); } catch (e) { if (c) c.quitar(); di(String((e && e.message) || e)); b.disabled = false; return; }
+      X.closeDetail(c, r ? 'larga' : false);
       if (!r) return;
       const p = P(); if (p) p.hacerCamp(r.id, null, r);
       // chosen in the logo's menu, another client than where it was: «‹ <client>» goes to that client's board (B6 of lot 4's review)

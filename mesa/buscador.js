@@ -7,7 +7,7 @@
 // Las cuentas (MESA.buscador._r) reciben datos y devuelven el resultado, sin `document`.
 (function () {
   'use strict';
-  const VERSION = '1.0', M = window.MESA, D = document;
+  const VERSION = '1.1', M = window.MESA, D = document;
   if (!M || D.documentElement.hasAttribute('data-movil')) return;
   const I = () => M._in, P = () => M.personal._p, E = () => P().EXT.portada;
 
@@ -132,7 +132,7 @@
     (function va() {
       const c = p.campoN(false); if (!c || D.activeElement !== c) { if (n++ < 120 && p.st.on) setTimeout(va, 40); return; }
       if (!c.value.trim()) { c.value = txt; c.dispatchEvent(new Event('input', { bubbles: true })); p.crearDesdeCampo(undefined, false); return; }
-      const hace = async q => { const r = await M.personal.crearTarea({ txt, fecha: E().baseDia(), ...q }); if (r) E().creada(r); }, f = p.deFiltro();   // ni el día ni de quién era la otra: lo que mira «Tu día»
+      const hace = async q => { const r = await M.personal.crearTarea({ txt, fecha: E().baseDia(), ...q }); if (r) E().creada(r); return r; }, f = p.deFiltro();   // ni el día ni de quién era la otra: lo que mira «Tu día»
       if (f != null) hace(f === p.PERS ? { personal: true } : { clientes: f }); else M.personal.pregunta.abrir({ ancla: () => p.cajaN(false), foco: () => p.campoN(false), alElegir: hace });
     })();
   }

@@ -44,6 +44,7 @@ Aquí, el mapa y las reglas.
   | `web.js` · `copia.js` · `campanas.js` · `avisos.js` · `video.js` | «Web del cliente» (D-241) · «Exportar» (D-249) · campañas (D-391) · la fila «Aviso» (D-475) · el vídeo de un reel (D-599) |
   | `finanzas.js` | Finanzas y Personal en su marco, dentro de la Mesa del Mac y solo para Kevin (D-816 a D-822, D-826, D-827): ver «Finanzas dentro» |
   | `rueda.js` | la rueda del cliente en el iPhone (D-800) y la de los filtros del inicio en el Mac (D-913): copia byte a byte de la de Finanzas, que manda (D-801) |
+  | `visto.js` | el visto al confirmar: la ventana se recoge en el botón pulsado (D-1202 a D-1206); copia byte a byte de la de Finanzas, que manda. Se usa con `MESA._in.confirma` |
   | `movil.js` | la cara del iPhone: ninguna regla de la Mesa aquí, todo sale del núcleo |
   | `kits/<marca>.json` + `kits/fonts/` | los kits de marca del diseñador y del editor |
 - **Finanzas dentro (D-816 a D-822, D-826, D-827, D-912, D-976):** la barra de la izquierda y todo lo que hay detrás son de Finanzas (`finanzas-personal`), en un marco
@@ -86,7 +87,7 @@ Aquí, el mapa y las reglas.
   `matchMedia` por ancho: `MESA._in.anchura.mira('(max-width:720px)')`, y el ancho útil, `MESA._in.anchura.util()`. En el CSS, `@media` como siempre, solo
   `(min-width:Npx)` o `(max-width:Npx)` unidas con «and» (MD1). Un ancho en `vw`, siempre
   `(100vw - var(--md-barra, 0px))`, y nunca `innerWidth` para decidir un diseño (MD20). Un menú con coordenadas de ventana, con su tope izquierdo en
-  `MESA._in.anchura.barra()` más su margen; un fantasma de arrastre, sin sumarla. Libres, `movil.js` y `entrada.js`.
+  `MESA._in.anchura.barra()` más su margen; un fantasma de arrastre, sin sumarla. Libres, `movil.js` y `entrada.js`; `visto.js` solo mira con él si la ventana cambia de ancho (D-1202).
 
 ## Publicar
 - Cloudflare Pages publica desde `main` la carpeta `mesa/` en `mesa.uribevisuals.studio` y `portal/` en `uribevisuals-clientes.pages.dev`

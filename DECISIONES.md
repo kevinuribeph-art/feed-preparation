@@ -900,6 +900,11 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1196 · 02/01/2027 · La campana de un aviso lleva dos ondas a los lados cuando hay aviso y ninguna cuando no; al ponerlo, las ondas salen (0,24 s)
 - D-1197 · 02/01/2027 · Al copiar, el visto se dibuja en el propio botón y a los dos segundos vuelve el de antes: en «Copiar recordatorio», delante del texto y sin cambiar de ancho; en el caption del iPhone, en lugar de las hojas
 - D-1198 · 02/01/2027 · En el iPhone todo botón se hunde igual al pulsarlo, a 0,96; las filas, las pestañas y los interruptores, no. En el Mac se hunden también los que no lo hacían
+- D-1202 · 02/01/2027 · El visto al confirmar: al guardar, crear o dar por listo algo con el ratón o el dedo, su ventana se recoge en el botón que se pulsó, que se hace un círculo con su visto y se apaga
+- D-1203 · 02/01/2027 · El visto entero (1,2 s) va donde la ventana se cierra al guardar o crear; el corto (0,54 s), en las ventanitas de «Listo»
+- D-1204 · 02/01/2027 · Donde la ventana no se cierra, solo el visto, en el sitio del botón: «Cobrada», «Efectivo», «Separar», «Listo» de las listas y de una entrega, «Marcar aprobada», «Mover», «Guardar» del estilo, «Guardar en …» y «Listo» del recorte
+- D-1205 · 02/01/2027 · Si al confirmar se abre otra cosa donde está el visto (la ficha de una sesión nueva, una hoja, un aviso), el visto se va en 0,1 s: nunca queda encima ni a medias
+- D-1206 · 02/01/2027 · Sin visto: borrar, cancelar, restaurar, siguiente, cambiar de fecha o de pantalla, recargar, salir, las preguntas de «Usar aquí» y «Subir encima», «Saltar repetidas», importar, descargar, subir, «Enviar a la web», «Ya se publicó», los enlaces y las opciones, y el editor, salvo «Listo» del recorte
 - D-1212 · 02/01/2027 · Safari: una foto leída del disco se copia a memoria antes de volver a guardar su ficha (si no, se queda en gris o se pierde); en Chrome no se copia nada
 - D-1213 · 02/01/2027 · Una miniatura guardada que ya no se puede leer vuelve a bajar de la nube en vez de quedarse en gris, tres veces como mucho
 - D-1214 · 02/01/2027 · Safari: una tarea con foto se cambia, se borra y vuelve con ⌘Z sin perder la foto ni el cambio

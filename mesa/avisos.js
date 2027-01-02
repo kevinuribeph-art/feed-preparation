@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const M = window.MESA; if (!M || !M.avisos) return;
-  const VERSION = '1.10';   // 1.10: its bell rings when an aviso is put (D-1196) and its button sinks (D-1198). 1.9: without the bell of a task not made yet (D-958). 1.8: several «Personalizado» of one thing, each in its row, and none lost (D-859). 1.7: a task's «A su hora» («Ese día» without one), from the core with the rest of the options; six at most, as the iPhone (D-856, D-857). 1.6: colocar, for when Finanzas' bar folds (D-817). 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
+  const VERSION = '1.11';   // 1.11: a window you confirm goes into the button he pressed, which becomes its tick (D-1202 to D-1206). 1.10: its bell rings when an aviso is put (D-1196) and its button sinks (D-1198). 1.9: without the bell of a task not made yet (D-958). 1.8: several «Personalizado» of one thing, each in its row, and none lost (D-859). 1.7: a task's «A su hora» («Ese día» without one), from the core with the rest of the options; six at most, as the iPhone (D-856, D-857). 1.6: colocar, for when Finanzas' bar folds (D-817). 1.5: placed and measured inside the Mesa's own width (D-813, D-814). 1.3: a post's and a story's «como su tipo» says what would reach that one, «falta programar» or «al publicarse» (D-647); «las campañas» and «las facturas», as the iPhone's pages. 1.2: the bell of something not made yet, its choice kept by its host (campana, D-588). 1.1: the number of «Personalizado», a field of the Mesa (D-573)
   const A = () => M.avisos;
   const TIPO = { pub: 'las publicaciones', his: 'las historias', ses: 'las sesiones', tar: 'las tareas', ent: 'las entregas', cmp: 'las campañas', cob: 'las facturas' };   // as the iPhone's pages (D-646)
   const opc = g => A().opciones(g.tipo, g.l), MAX = 6;   // what its kind offers, and how many at once (the core refuses more: M.avisos.cosa)
@@ -138,7 +138,7 @@
       else g.l = g.l.includes(k) ? g.l.filter(x => x !== k) : [...g.l, k];
       dibujar(); const n = g.pop.querySelector(`[data-av-op="${k}"]`); if (n) n.focus(); return;
     }
-    if (ok) guardar(g, true);
+    if (ok) guardar(g, true, M._in.confirma(ok, { e, hoja: g.pop }));
   }
   function cambio(e) {
     const g = G, k = e.target.dataset && e.target.dataset.avPz; if (!g || !k || !g.pz) return;
@@ -151,14 +151,14 @@
   function cuandoPz(g) { const cu = g.pop.querySelector('[data-av-op="pz"] .av-cu'); if (!cu || !g.fecha) return; const m = A().momentos(g.fecha, [g.pz])[0]; if (Number.isFinite(m)) cu.textContent = momento(m); }
   const lista = g => g.propio ? [...opc(g).filter(k => g.l.includes(k)), ...(g.pz ? [g.pz] : []), ...g.otros.filter(o => o.on).map(o => o.c)] : null;
   // «Listo» (volver: the focus back to its row) or outside it (already closed); unchanged, nothing is written
-  async function guardar(g = G, volver = true) {
-    if (!g) return;
+  async function guardar(g = G, volver = true, c) {   // c: «Listo» pressed (D-1203)
+    if (!g) return; const cierra = () => { if (G === g) { if (c) c.tapa(); cerrar(volver); if (c) c.ya('corta'); } else if (c) c.quitar(); };
     const l = lista(g);
-    if (JSON.stringify(l) === g.l0) { if (G === g) cerrar(volver); return; }
+    if (JSON.stringify(l) === g.l0) { cierra(); return; }
     const sigue = M._in && M._in.mueve && g.de ? M._in.mueve.boton.apunta(g.de) : () => {}; sigue();   // su campana, si va a sonar, saca sus ondas (D-1196)
     const r = await A().cosa(g.ref, l);
-    if (!r || !r.ok) { if (M._in && M._in.toast) M._in.toast(r && r.error === 'sin turno' ? 'La Mesa está abierta en otro sitio: el aviso no se guardó.' : 'No se pudo guardar el aviso.', { error: true }); return; }
-    if (G === g) cerrar(volver); alDia();
+    if (!r || !r.ok) { if (c) c.quitar(); if (M._in && M._in.toast) M._in.toast(r && r.error === 'sin turno' ? 'La Mesa está abierta en otro sitio: el aviso no se guardó.' : 'No se pudo guardar el aviso.', { error: true }); return; }
+    cierra(); alDia();
   }
   // caught first and kept: the host under it (a task's card writes with a click, D-209) never sees it
   const deFila = e => e.target && e.target.closest && e.target.closest('#mesa .av-fila[data-av-ref]');

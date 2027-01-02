@@ -396,7 +396,7 @@
   // en el iPhone: lo que se toca es un dedo (`detail` 1), la hoja se va del todo en el acto y se queda su copia (`.hoja-v`) con una `.ver` vacía, que tiene la barra de la app escondida
   const vkPide = (a, d = {}) => { const b = W.document.createElement('button'); b.dataset.a = a; Object.assign(b.dataset, d); W.document.querySelector('#movil #contenido').append(b); b.click(); b.remove(); };
   const vkHoja = s => W.document.querySelector('#movil .hoja' + (s ? '.on ' + s : '')), vkVer = () => W.document.querySelectorAll('#movil .ver').length, vkCola = () => Object.keys(W.localStorage).filter(k => /^mesa-movil-ops/.test(k)).map(k => W.localStorage.getItem(k)).join('');
-  async function vkDedo(qué, abre, bot, forma, { antes, hecho, cola, tarde } = {}) {   // tarde: el visto sale cuando lo suyo se ha leído
+  async function vkDedo(qué, abre, bot, forma, { antes, hecho, cola, tarde } = {}) {   // tarde: el visto sale cuando lo suyo se ha leído. La nube, con la demora de una red: si contesta en el acto, su «Guardado» cae encima del visto y lo quita (D-1205)
     await abre(); let b = await hasta(() => vkHoja(bot), 5000, qué + ': su hoja'); await espera(360); if (antes) { await antes(vkHoja()); await espera(60); b = vkHoja(bot); } ok(b && !b.disabled, qué + ': su botón está apagado'); const txt = b.textContent.trim(); sinAviso();
     const l = await vkOye(async x => {
       mvClic(b); mvClic(b, 2); if (tarde) { ok(!vkHoja() && vkCopias().length === 1, qué + ': la hoja, en el acto'); await hasta(() => x[0].forma || x[0].quitado, 3000, qué + ': el visto'); } igual([!!vkHoja(), x.length && x[0].forma], [false, forma], qué + ': la hoja se va y la forma, en el acto'); const c = vkCopias(); igual([c.length, c[0].querySelectorAll('.hoja-v').length, c[0].inert, vkVer()], [1, 1, true, 1], qué + ': la copia y su marca');
@@ -409,7 +409,7 @@
     const key = await tableroMovil(); await sinTareas(); await jwCli('sf-zeta', SG_Z); const t = await M.personal.tarea({ txt: 'Tarea JT613', fecha: '2026-11-10', clientes: [CLIENTE] }), s = await M.sesiones._test.crear({ txt: 'Sesión JT613', clase: 'fotovideo', fecha: '2026-11-24', hora: '09:30', clientes: [CLIENTE] }); const de = async id => (await M._in.idbGet('tareas', id)) || {};
     try {
       await enMovilPagina(async () => {
-        const C = await nubeCara(key); relojEn('2026-11-10T10:00:00+01:00');
+        const C = await nubeCara(key); C.corte.demora = 250; relojEn('2026-11-10T10:00:00+01:00');
         try {
           await M.movil.releer(); await irMovil('#tareas/hoy', `#movil [data-a="tver"][data-id="${t.id}"]`); await vkDedo('tarea', () => clicCara(`#movil [data-a="tver"][data-id="${t.id}"]`), '[data-ed-a="guardar"]', 'larga', { antes: h => vkPon(h.querySelector('[data-ed="txt"]'), 'Otra JT613'), cola: /Otra JT613/, hecho: async () => (await de(t.id)).txt === 'Otra JT613' });
           await irMovil('#ses/' + s.id, '#movil .mv-ses-h h1'); await vkDedo('nombre', () => vkPide('sesnom'), '[data-sc-a="si"]', 'larga', { antes: h => vkPon(h.querySelector('[data-sc]'), 'Sesión dos JT613'), hecho: async () => (await de(s.id)).txt === 'Sesión dos JT613' });
@@ -428,7 +428,7 @@
     await M._in.editarCliente(CLIENTE, o => ({ ...o, acuerdo: { pago: 'mensual', importe: 450, dia: 5, plazo: 15, renegociar: '2027-01-19' }, acuerdoAt: new Date(Date.now() - 60000).toISOString() })); await M._in.loadClients(); await CB().leer(true); const lid = CLIENTE + '-a1', co = async k => (await M._in.idbGet('cobros', 'jt614-' + k)) || {}, ca = async () => json(await M._in.idbGet('campanas', cid));
     try {
       await enMovilPagina(async () => {
-        const C = await nubeCara(key);
+        const C = await nubeCara(key); C.corte.demora = 250;
         try {
           relojEn('2027-01-10T10:00:00+01:00'); await M.movil.releer(); await irMovil('#cmp/' + cid, '#movil [data-a="cmpnom"]');
           await vkDedo('nombre de la campaña', () => vkPide('cmpnom'), '[data-cn-a="si"]', 'larga', { antes: h => vkPon(h.querySelector('[data-cn="nombre"]'), 'Campaña JT614'), hecho: async () => /Campaña JT614/.test(await ca()) });
@@ -447,7 +447,7 @@
     const key = await tableroMovil(); await sinTareas(); await M.personal.tarea({ txt: 'Tarea JT615', fecha: '2026-11-10', clientes: [CLIENTE] });
     try {
       await enMovilPagina(async () => {
-        const C = await nubeCara(key); relojEn('2026-11-10T10:00:00+01:00');
+        const C = await nubeCara(key); C.corte.demora = 250; relojEn('2026-11-10T10:00:00+01:00');
         try {
           await M.movil.releer(); await irMovil('#tareas/hoy', '#movil [data-a="tfil"]'); const l = await vkDedo('filtro', () => clicCara('#movil [data-a="tfil"]'), '[data-a2="listo"]', 'corta'); cerca(l[0].fin - l[0].ya, 540, 220, 'cuánto dura');
           await vkDedo('para quién', () => vkPide('ncliente'), '[data-a2="listo"]', 'corta'); W.location.hash = '#ajustes/avisos'; await espera(400); await vkDedo('cuándo avisar', () => vkPide('avcuando', { k: 'tar' }), '[data-av-a="listo"]', 'corta', { antes: h => { const b = [...h.querySelectorAll('button[data-op], [data-av-op], .op')].find(x => !x.classList.contains('on')); if (b) b.click(); } });
@@ -461,7 +461,7 @@
     const key = await tableroMovil(); await sinTareas(); const t = await M.personal.tarea({ txt: 'Tarea JT616', fecha: '2026-11-10', clientes: [CLIENTE] });
     try {
       await enMovilPagina(async () => {
-        const C = await nubeCara(key); relojEn('2026-11-10T10:00:00+01:00');
+        const C = await nubeCara(key); C.corte.demora = 250; relojEn('2026-11-10T10:00:00+01:00');
         const ver = `#movil [data-a="tver"][data-id="${t.id}"]`, abre = async v => { clicCara(ver); const h = await hojaCara('[data-ed-a="guardar"]', 'su hoja'); await espera(360); if (v != null) vkPon(h.querySelector('[data-ed="txt"]'), v); return h.querySelector('[data-ed-a="guardar"]'); }, mudo = async (qué, f) => { const l = await vkOye(async () => { await f(); await espera(120); ok(!vkCopias().length && !vkVer(), qué + ': hay copia'); }); igual(l.filter(x => x.forma), [], qué); };
         try {
           await M.movil.releer(); await irMovil('#tareas/hoy', ver); let b = await abre('   '); await mudo('sin texto', () => mvClic(b)); ok(vkHoja(), 'sin texto: se cierra'); await mudo('la × o Cancelar', async () => { M.movil._cerrar ? M.movil._cerrar() : W.document.querySelector('#movil .velo').click(); }); const si = vkHoja('[data-desc="si"]'); if (si) mvClic(si); await hasta(() => !vkHoja(), 3000, 'fuera'); await espera(420);
@@ -488,7 +488,7 @@
     const key = await tableroMovil(); await sinTareas(); await M.personal.nuevoEsporadico('Taller JT618'); paginaCerrada(); const esp = (await vkTarea('Taller JT618')).id, cuántas = async t => ((await M._in.idbAll('tareas')) || []).filter(x => x.txt === t).length;
     try {
       await enMovilPagina(async () => {
-        const C = await nubeCara(key); relojEn('2026-11-10T10:00:00+01:00');
+        const C = await nubeCara(key); C.corte.demora = 250; relojEn('2026-11-10T10:00:00+01:00');
         try {
           await M.movil.releer(); await irMovil('#tareas/hoy', '#movil .mv-nb [data-nueva]'); gdEscribe('Quién JT618'); let l = await vkDedo('para quién', l8Quien, '[data-de="listo"]', 'corta', { hecho: async () => (await cuántas('Quién JT618')) === 1 }); await jvListo();
           await irMovil('#esp/' + esp, '#movil [data-a="espnuevo"]'); l = await vkDedo('crear una sesión', async () => { clicCara('#movil [data-a="espnuevo"]'); (await hasta(() => vkHoja('[data-en="sesion"]'), 4000, '«Nuevo»')); await espera(360); vkHoja('[data-en="sesion"]').click(); }, '[data-ct-a]:not([data-ct-a="no"])', 'larga', { antes: h => vkPon(h.querySelector('[data-ct="txt"]'), 'Sesión JT618'), hecho: async () => (await cuántas('Sesión JT618')) === 1 });

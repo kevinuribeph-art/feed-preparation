@@ -319,6 +319,6 @@
 #mesa .en-q svg :is(path,circle),#mesa .en-mas svg path,#mesa .en-l svg path,#mesa .en-s svg :is(path,circle){vector-effect:non-scaling-stroke}
 #mesa .en-f .en-t span.en-cad{display:inline;color:var(--chg);font-weight:400}#mesa .en-f .en-t span.en-sc{white-space:normal}   /* its line goes on below: «caduca», the last, is never the one lost (second round) */   /* a WeTransfer link expires: only Kevin sees it (D-312) */
 #mesa .cont>.cont-der .en-t b,#mesa .cont>.cont-der .en-t span{white-space:normal;overflow:visible;text-overflow:clip}   /* the agreement's column, 280–340 px: its lines go on below, never cut (D-312) */
-@media (prefers-reduced-motion:reduce){#mesa .en-q:hover,#mesa .en-s:hover,#mesa .en-p:hover{transition:none}}
+@media (prefers-reduced-motion:reduce){#mesa .en-q:hover,#mesa .en-s:hover,#mesa .en-p:hover{transition:none}#mesa .en-mas:active{transform:none}}
 `;
 })();

@@ -1437,6 +1437,6 @@
   #mesa .cmp-tl{height:120px}
 }
 @media (max-width:720px){#mesa .cmp-cab{flex-wrap:wrap}#mesa .cmp-t p{white-space:normal}}
-@media (prefers-reduced-motion:reduce){#mesa .cmp-linea,#mesa .cmp-pill,#mesa .cmp-vuelta,#mesa .cmp-bl,#mesa .pp-ep.cmp .cmp-oc,#mesa .cmp-pl .cmp-chv{transition:none}}
+@media (prefers-reduced-motion:reduce){#mesa .cmp-linea,#mesa .cmp-pill,#mesa .cmp-vuelta,#mesa .cmp-bl,#mesa .pp-ep.cmp .cmp-oc,#mesa .cmp-pl .cmp-chv{transition:none}#mesa .pp-ep.cmp .cmp-oc:active{transform:none}}
 `;
 })();

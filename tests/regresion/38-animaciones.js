@@ -8,7 +8,7 @@
   // lo que se pide mover desde aquí: la clase de cada cosa, qué cambia y en cuánto. Se apunta al pedirlo: con el Mac cargado, mirar después llegaba tarde
   async function mvOye(fn) {
     const P = W.Element.prototype, a0 = P.animate, l = [];
-    P.animate = function (k, o) { const c = typeof this.className === 'string' ? this.className : ''; l.push({ c: '.' + (c || this.localName).split(' ').join('.') + (o.pseudoElement || ''), k: [...new Set(k.flatMap(x => Object.keys(x)))].filter(x => !/^(offset|easing)$/.test(x)).sort().join('+'), ms: o.duration, de: k[0], el: this }); return a0.apply(this, arguments); };
+    P.animate = function (k, o) { const c = typeof this.className === 'string' ? this.className : ''; l.push({ c: '.' + (c || this.localName).split(' ').join('.') + (o.pseudoElement || ''), k: [...new Set(k.flatMap(x => Object.keys(x)))].filter(x => !/^(offset|easing)$/.test(x)).sort().join('+'), ms: o.duration, de: k[0], el: this }); const an = a0.apply(this, arguments); l[l.length - 1].an = an; return an; };
     try { await fn(l); } finally { P.animate = a0; }
     return l;
   }
@@ -157,6 +157,9 @@
   // ---- movimientos-tarjeta-filtros · lote 3 ---- los botones pequeños (D-1192 a D-1198): cada uno mueve su propio dibujo cuando se pulsa con el ratón o el dedo
   const tfDe = (l, k) => l.filter(x => x.k === k).map(x => x.ms), tfIco = b => [...b.querySelectorAll('svg path')].map(p => p.getAttribute('d'));
 
+  // la segunda vez que se pide sigue a la primera (su reloj no para aunque el botón ya no esté), y un visto se ha visto entero si acabó antes de que su fila se fuera: sin plazos
+  const mvSigue = async (x, f, qué) => { const y = () => x.filter(f); await hasta(() => y().length, 3000, qué + ': el primero'); return async repinta => { await repinta(y()[0]); await hasta(() => y().length > 1, 3000, qué + ': el segundo'); const [a, b] = y().map(z => z.an.currentTime); ok(Math.abs(a - b) < 40, qué + ' empieza otra vez: ' + json([a, b].map(Math.round))); }; };
+  const mvEntero = (l, qué) => { const a = l.filter(x => x.k === 'clipPath'); ok(a.length && a.every(x => x.an.playState === 'finished'), qué + ' se fue antes de dibujar el visto'); };
   prueba('JT583', 'El filtro: sus rayas se vuelven mandos mientras está abierto (0,22 s) y vuelven a ser las de siempre al cerrarlo, también pulsando fuera; cerrado se ve como antes; con el teclado, al momento (D-1192)', IM1_CON(MV(async () => {
     await tablero([pub(1)]); await im1Abre(); const b = () => im9D('[data-pp="pt-dfil"]'), m = c => W.getComputedStyle(b().querySelector('.pt-mf.' + c)), nueve = l => l.filter(x => x.k === 'opacity+transform' && x.ms === 220).length;
     const cerrado = () => igual([...['a1', 'a2', 'a3'].map(c => m(c).transform + m(c).opacity), ...['b1', 'b2', 'b3', 'c1', 'c2', 'c3'].map(c => m(c).opacity), ['a1', 'a2', 'a3'].map(c => b().querySelector('.' + c).getAttribute('d')).join()], ['none1', 'none1', 'none1', '0', '0', '0', '0', '0', '0', 'M3 6h18,M7 12h10,M10 18h4'], 'cerrado, no son sus tres rayas'); cerrado();
@@ -166,25 +169,27 @@
   })));
 
   prueba('JT584', 'El visto de una tarea se dibuja de izquierda a derecha dentro de su círculo al marcarla con el ratón, con los colores de siempre; al desmarcarla, con el teclado o por la Mesa, no se mueve; y un dibujo a mitad lo sigue por donde iba (D-1194)', IM1_CON(MV(async () => {
-    await tablero([pub(1)]); for (const t of ['Uno JT584', 'Dos JT584']) await M.personal.tarea({ txt: t, fecha: '2026-11-10' }); await im1Abre();
+    await tablero([pub(1)]); for (const t of ['Uno JT584', 'Dos JT584', 'Tres JT584']) await M.personal.tarea({ txt: t, fecha: '2026-11-10' }); await im1Abre();
     const ck = t => im9A('.pt-df').find(f => f.textContent.includes(t)).querySelector('.pp-ck'), v = l => l.filter(x => /pp-ck.*::before/.test(x.c)).map(x => [x.k, x.ms, x.de.clipPath]);
     let l = await mvOye(async () => { mvClic(ck('Uno')); await espera(120); }); igual(v(l), [['clipPath', 260, 'inset(0 100% 0 0)']], 'al marcar'); ok(ck('Uno').checked, 'no quedó hecha'); await hasta(async () => ((await M._in.idbAll('tareas')) || []).some(t => t.txt === 'Uno JT584' && t.hecha), 3000, 'que se guarde');
     await hasta(() => !ck('Uno').getAnimations({ subtree: true }).some(a => a.effect.pseudoElement === '::before'), 2000, 'que acabe'); l = await mvOye(async () => { mvClic(ck('Uno')); await espera(120); }); igual(v(l), [], 'al desmarcar');
     l = await mvOye(async () => { ck('Dos').click(); await espera(120); }); igual(v(l), [], 'un clic de la Mesa');
+    await mvOye(async x => { mvClic(ck('Tres')); await (await mvSigue(x, y => /pp-ck.*::before/.test(y.c), 'el visto'))(() => { const c = ck('Tres'); c.replaceWith(c.cloneNode(true)); }); });
   })));
 
   prueba('JT585', '«Por cobrar»: la factura se cobra en el acto, su círculo se llena de verde y la fila espera a que el visto acabe (0,32 s) antes de irse; dos clics seguidos cobran una; con el teclado, sin espera (D-1194)', IM1_CON(MV(async () => {
     await hfCli2(); await tablero([pub(1)]); await im1Cobros(); await im1Abre(); const o = () => q('.pt-t[data-t="cob"] .pt-o'), id = o().dataset.id, n = () => CB().todos ? CB().todos().filter(r => r.cobrada === '2026-11-10').length : ['jt-c', 'jt-d', 'jt-f'].filter(i => (CB().get(i) || {}).cobrada === '2026-11-10').length, n0 = n();
-    let t0, visto = false; const l = await mvOye(async () => { t0 = performance.now(); const b = o(); mvClic(b); mvClic(b, 2); ok(b.classList.contains('va'), 'no se llena'); await hasta(() => CB().get(id).cobrada, 2000, 'que se cobre'); visto = performance.now() - t0 < 300 ? o() && o().dataset.id === id : null; await hasta(() => !o() || o().dataset.id !== id, 3000, 'que se vaya'); });
-    const ms = performance.now() - t0; ok(visto !== false, 'se fue antes de dibujar el visto'); ok(ms >= 300, 'se fue a los ' + Math.round(ms) + ' ms'); igual([tfDe(l.filter(x => /pt-o/.test(x.c)), 'backgroundColor'), tfDe(l, 'clipPath'), n() - n0], [[140], [260], 1], 'el círculo, su visto y cuántas'); ok(!o() || !o().classList.contains('va'), 'la siguiente sale llena');
+    let t0; const l = await mvOye(async x => { t0 = performance.now(); const b = o(); mvClic(b); mvClic(b, 2); ok(b.classList.contains('va'), 'no se llena'); await hasta(() => CB().get(id).cobrada, 2000, 'que se cobre'); mvClic(b); await hasta(() => !o() || o().dataset.id !== id, 3000, 'que se vaya'); mvEntero(x, 'la factura'); });
+    const ms = performance.now() - t0; ok(ms >= 300, 'se fue a los ' + Math.round(ms) + ' ms'); igual([tfDe(l.filter(x => /pt-o/.test(x.c)), 'backgroundColor'), tfDe(l, 'clipPath'), n() - n0], [[140], [260], 1], 'el círculo, su visto y cuántas'); ok(!o() || !o().classList.contains('va'), 'la siguiente sale llena');
     await espera(1050); if (o()) { const b = o(), i = b.dataset.id; mvTecla(); const k = await mvOye(async () => { b.click(); ok(!b.classList.contains('va'), 'con el teclado se llena'); await hasta(() => !o() || o().dataset.id !== i, 3000, 'la otra'); }); igual(tfDe(k, 'clipPath'), [], 'con el teclado se dibuja'); }
   })));
 
   prueba('JT586', '«Retrasadas»: al marcar una con el ratón se guarda en el acto y la fila se va cuando el visto acaba; un entregable de campaña, igual; y «Deshacer» la devuelve vacía (D-1194)', IM6_CON(MV(async () => {
     await tablero([pub(1)]); await M.personal.tarea({ txt: 'Tarde JT586', fecha: '2026-11-08' }); await M.campanas.cargar([{ id: 'ca-jt586', cliente: CLIENTE, nombre: 'Campaña JT586', ancla: { fecha: '2026-11-07' }, entregables: [{ nombre: 'Cartel JT586', d: 0, estado: 'pendiente' }] }]);
     await im1Abre(); q('.pt-dia [data-pp="pt-retr"], [data-pp="pt-retr"]').click(); await hasta(im6R, 3000, 'la ventana'); await espera(500);
-    const va = async (t, hecho) => { const b = im6Fi(t).querySelector('[data-pp="pt-rok"]'), t0 = performance.now(); let antes = null; mvClic(b); ok(b.classList.contains('va'), 'no se llena: ' + t); await hasta(hecho, 2000, 'que se guarde: ' + t); if (performance.now() - t0 < 300) antes = !!im6Fi(t); await hasta(() => !im6Fi(t), 3000, 'que se vaya: ' + t); ok(antes !== false && performance.now() - t0 >= 300, t + ' se fue antes de dibujar el visto'); };
+    const va = async (t, hecho) => { const b = im6Fi(t).querySelector('[data-pp="pt-rok"]'), t0 = performance.now(); await mvOye(async x => { mvClic(b); mvClic(b, 2); ok(b.classList.contains('va'), 'no se llena: ' + t); await hasta(hecho, 2000, 'que se guarde: ' + t); await hasta(() => !im6Fi(t), 3000, 'que se vaya: ' + t); mvEntero(x, t); }); ok(performance.now() - t0 >= 300, t + ' se fue enseguida'); };
     await va('Tarde JT586', async () => ((await M._in.idbAll('tareas')) || []).some(t => t.txt === 'Tarde JT586' && t.hecha)); await im6Desh(); const f = im6Fi('Tarde JT586'); ok(f && !f.querySelector('.pt-o').classList.contains('va'), '«Deshacer» no la devuelve vacía'); await espera(900);
+    const b = im6Fi('Tarde JT586').querySelector('.pt-o'); b.classList.add('va'); mvClic(b); await espera(150); ok(((await M._in.idbAll('tareas')) || []).some(t => t.txt === 'Tarde JT586' && !t.hecha), 'con su visto aún a la vista, otro clic la guarda otra vez'); b.classList.remove('va'); await espera(500);
     await va('Cartel JT586', async () => ((await M._in.idbGet('campanas', 'ca-jt586')) || {}).entregables[0].estado === 'hecho');
   })));
 
@@ -192,13 +197,16 @@
     await tablero([pub(1)]); await paginaAbierta(); await M.personal.nuevaSesion({ cliente: CLIENTE }); const b = () => q('.detail:not([hidden]) [data-ns="ojo"]'); await hasta(b, 3000, 'el diálogo'); const d0 = b().innerHTML;
     let l = await mvOye(async () => { mvClic(b()); igual([b().getAttribute('aria-pressed'), b().title], ['false', 'Solo para ti'], 'en el acto'); await espera(60); }); igual([tfDe(l, 'opacity+transform'), tfDe(l, 'opacity')], [[240], [140]], 'al taparlo'); await hasta(() => !mvSobra(), 2000, 'que no quede nada'); igual(tfIco(b()).length, 4, 'tachado');
     l = await mvOye(async () => { mvClic(b()); await espera(60); }); igual(tfDe(l, 'opacity+transform'), [240], 'al destaparlo'); await hasta(() => !mvSobra(), 2000, 'que no quede nada, 2'); igual(b().innerHTML, d0, 'no es el ojo de siempre');
+    mvClic(b()); await hasta(() => !mvSobra(), 3000, 'tapado otra vez'); await mvOye(async x => { const raya = y => y.k === 'opacity+transform'; mvClic(b()); await hasta(() => x.some(raya), 3000, 'la raya que se va');
+      const ya = x.filter(raya).length; mvClic(b()); await hasta(() => x.filter(raya).length > ya, 3000, 'que se tache al tocar otra vez a mitad'); igual(x.filter(raya).pop().de.transform, 'scale(0.01)', 'otro toque a mitad'); }); await hasta(() => !mvSobra(), 2000, 'que no quede nada, 3'); await mvOye(async x => { mvClic(b()); await hasta(() => x.length && x.every(y => y.an.playState === 'finished') && !mvSobra() && b().innerHTML === d0, 3000, 'que vuelva al de siempre'); });
     l = await mvOye(async () => { mvTecla(); b().click(); await espera(60); }); igual(l.length, 0, 'con el teclado se mueve'); M._in.closeDetail && M._in.closeDetail();
   }));
 
   prueba('JT588', 'El + de «Nuevo» en una campaña da un cuarto de vuelta (0,26 s), y el ojo de su brief se tacha aunque la página se vuelva a dibujar (D-1193, D-1195)', MV(async () => {
     try { const { id } = await mvCmp(); await paginaAbierta(); M.personal._p.abrirCamp(id, { t: 'personal' }); const n = () => q('[data-pp="cmp-nuevo"]'), o = () => q('[data-pp="cmp-ojo"]'); await hasta(() => n() && o(), 5000, 'la campaña');
       let l = await mvOye(async () => { mvClic(n()); await espera(60); }); igual(l.filter(x => x.c === '.svg' || /svg/.test(x.c)).map(x => [x.k, x.ms, x.de.transform]), [['transform', 260, 'rotate(-90deg)']], 'el +'); im3Tecla('Escape'); await espera(80);
-      const e0 = o().getAttribute('aria-pressed'); l = await mvOye(async () => { mvClic(o()); await hasta(() => o().getAttribute('aria-pressed') !== e0, 4000, 'el ojo'); await espera(60); }); ok(tfDe(l, 'opacity+transform').includes(240), 'el ojo no se tacha: ' + json(mvDe(l, /./))); await hasta(() => !mvSobra(), 2000, 'que no quede nada'); } finally { await cnFin(); }
+      const e0 = o().getAttribute('aria-pressed'); l = await mvOye(async () => { mvClic(o()); await hasta(() => o().getAttribute('aria-pressed') !== e0, 4000, 'el ojo'); await espera(60); }); ok(tfDe(l, 'opacity+transform').includes(240), 'el ojo no se tacha: ' + json(mvDe(l, /./))); await hasta(() => !mvSobra(), 2000, 'que no quede nada');
+      const e1 = o().getAttribute('aria-pressed'); await mvOye(async x => { mvClic(o()); await hasta(() => o().getAttribute('aria-pressed') !== e1, 4000, 'el ojo, de vuelta'); await (await mvSigue(x, y => y.k === 'opacity+transform', 'la raya que se va'))(() => { const c = o(), n = c.cloneNode(true); n.querySelectorAll('[data-va]').forEach(y => y.remove()); c.replaceWith(n); }); }); await hasta(() => !mvSobra(), 2000, 'que no quede nada, 2'); } finally { await cnFin(); }
   }));
 
   prueba('JT589', 'La campana de una tarea: con aviso lleva sus ondas, propio o general, y con «Sin aviso» va sola; las ondas salen (0,24 s) solo al ponerlo, nunca al abrir (D-1196)', MV(async () => {
@@ -218,7 +226,7 @@
   prueba('JT591', 'El iPhone: la casilla sigue por donde iba si la pantalla se dibuja a mitad; el + da su vuelta; el ojo se tacha; «Entregado» se llena de verde; y nada de esto se mueve al abrir una pantalla (D-1193 a D-1195)', MV(async () => {
     try { const { id, key } = await mvCmp(); await sinTareas(); const A = M.personal.nuevoId('tarea'); await M.personal.tarea({ id: A, txt: 'Tarea JT591' });
       await enMovilPagina(async () => { const C = await nubeCara(key), Q = s => W.document.querySelector('#movil ' + s);
-        try { const k = `[data-a="hecha"][data-id="${A}"]`; await irMovil('#tareas/sinfecha', '#movil ' + k); let l = await mvOye(async x => { mvClic(Q(k)); await hasta(() => Q(k).getAttribute('aria-checked') === 'true', 4000, 'marcada'); await hasta(() => x.some(y => y.k === 'clipPath'), 2000, 'que se dibuje'); const c = Q(k); c.replaceWith(c.cloneNode(true)); await hasta(() => x.filter(y => y.k === 'clipPath').length === 2, 2000, 'que siga'); const d = x.filter(y => y.k === 'clipPath')[1].el; const a = d.getAnimations()[0]; ok(!a || a.currentTime > 15, 'empieza otra vez'); });
+        try { const k = `[data-a="hecha"][data-id="${A}"]`; await irMovil('#tareas/sinfecha', '#movil ' + k); let l = await mvOye(async x => { mvClic(Q(k)); await hasta(() => Q(k).getAttribute('aria-checked') === 'true', 4000, 'marcada'); await (await mvSigue(x, y => y.k === 'clipPath', 'el visto'))(() => { const c = Q(k); c.replaceWith(c.cloneNode(true)); }); });
           await hasta(() => !M.movil._ST.guardando, 20000, 'que se guarde'); const o = '[data-a="cmpojo"][data-ap="acciones"]'; l = await mvOye(async () => { await irMovil('#cmp/' + id, '#movil ' + o); await espera(80); }); igual(l.filter(x => /path|\.g$|casilla|\.svg/.test(x.c)).map(x => x.c + x.k), [], 'al abrir se mueve algo');
           l = await mvOye(async () => { mvClic(Q(o)); await hasta(() => Q(o).getAttribute('aria-pressed') === 'true', 4000, 'el ojo'); await espera(60); }); ok(tfDe(l, 'opacity+transform').includes(240), 'el ojo no se tacha'); await hasta(() => !M.movil._ST.guardando, 20000, 'que se guarde el ojo'); await hasta(() => !mvSobra(), 2000, 'que no quede nada');
           l = await mvOye(async () => { mvClic(Q('.mv-cadd:not(:disabled)')); await espera(60); }); ok(l.some(x => x.k === 'transform' && x.ms === 260 && x.de.transform === 'rotate(-90deg)'), 'el + no gira'); } finally { await C.fin(); } }); } finally { await cnFin(); await sinTareas(); }
@@ -240,6 +248,12 @@
       for (const [h, s] of [['#hoy', '#movil .tabs'], ['#clientes', '#movil .titulo'], [`#mes/${key}/lista`, '#movil .mesnav'], [`#pub/${key}/r1`, '#movil .pub-h'], ['#tareas/sinfecha', '#movil [data-nueva]']]) { await irMovil(h, s); await espera(60); const l = [...W.document.querySelectorAll('#movil button:not(:disabled)')].filter(b => b.getClientRects().length); igual(l.filter(b => !hunde(b) && !b.matches(FILAS)).map(b => b.className + '|' + (b.dataset.a || b.dataset.ir || '')), [], 'no se hunden en ' + h); igual(l.filter(b => hunde(b) && b.matches('.fila,.campo,.op,.cli,.tarea')).map(b => b.className), [], 'una fila se hunde en ' + h); }
     });
   });
+
+  prueba('JT594', 'Un botón que se hunde se pulsa también en su mismo borde: si el clic le cae a lo de detrás, es suyo, y una sola vez; soltado fuera, no (D-1198)', IM1_CON(async () => {
+    await tablero([pub(1)]); await im1Abre(); const b = () => im9D('[data-pp="pt-dfil"]'), ve = () => b().getAttribute('aria-expanded'); let n = 0; const oye = e => { if (e.target.closest('[data-pp="pt-dfil"]')) n++; }; D.addEventListener('click', oye, true);
+    const borde = dx => { const r = b().getBoundingClientRect(), o = { bubbles: true, cancelable: true, detail: 1, clientX: r.right + dx, clientY: r.top + r.height / 2 }, c = b(); c.dispatchEvent(new W.PointerEvent('pointerdown', { ...o, clientX: r.right - .4 })); c.parentElement.dispatchEvent(new W.MouseEvent('click', o)); };
+    try { borde(3); await espera(60); igual([ve(), n], ['false', 0], 'soltado fuera'); borde(-.4); await hasta(() => ve() === 'true', 2000, 'que se abra desde su borde'); igual(n, 1, 'cuántos clics'); } finally { D.removeEventListener('click', oye, true); im3Tecla('Escape'); }
+  }));
   // ---- /movimientos-tarjeta-filtros · lote 3 ----
 
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

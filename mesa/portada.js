@@ -903,7 +903,7 @@
   // Al quitar una, la siguiente ocupa su sitio: un doble clic, o la tecla sin soltar, no la tocan. Con el teclado, el foco va a la siguiente
   let tRet = -1e9, velo = false;
   async function alRetr(k, el, e) {
-    const ya = (e && e.detail > 1) || performance.now() - tRet < 450; tRet = performance.now(); if (ya) return;
+    const ya = (e && e.detail > 1) || performance.now() - tRet < 450 || (k === 'pt-rok' && el.classList.contains('va')); tRet = performance.now(); if (ya) return;   // «va»: done already, its tick is still seen
     const p = P(), id = el.dataset.id, ent = !!id && id.includes('|'), hoy = I().hoy(), filas = [...venEl().querySelectorAll('.pt-rf')], i = filas.findIndex(f => f.dataset.id === id), sig = filas[i + 1] || filas[i - 1], sigId = sig && sig.dataset.id;
     const foco = () => { tRet = performance.now(); const a = D.activeElement, v = venEl(); if (V && V.k === 'retr' && v && (!a || a === D.body)) ((sigId && v.querySelector(`.pt-rf[data-id="${window.CSS.escape(sigId)}"] .pt-rti`)) || v.querySelector('.pt-v')).focus({ preventScroll: true }); };
     // un entregable: lo que se le hace, su aviso y su vuelta atrás
@@ -919,7 +919,7 @@
     if (k === 'pt-rok') {
       visto = hechoYa(el, e); p.alVer(visto);
       if (ent) await enSu(y => { y.estado = 'hecho'; }, t => `«${t}», hecho.`);
-      else { const r = p.TK.get(id), antes = r && p.copia(r); if (r && (await p.marcar(id, true))) { const paso = p.H.u[p.H.u.length - 1], luego = p.copia(p.TK.get(id)); await visto; p.pintar(); avisa(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, [antes], [luego]) }); } else await p.refrescar(); }
+      else { const r = p.TK.get(id), antes = r && p.copia(r); if (r && (await p.marcar(id, true))) { const paso = p.H.u[p.H.u.length - 1], luego = p.copia(p.TK.get(id)); await visto; p.repasar(); avisa(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, [antes], [luego]) }); } else await p.refrescar(); }
     } else if (k === 'pt-rdel') { if (ent) await enSu((y, r) => { r.entregables = r.entregables.filter(z => z !== y); }, t => `«${t}», borrado.`); else await p.eliminar(id); }
     else if (k === 'pt-rdia') {
       const v = el.dataset.v; if (v === 'otro') { p.pedirFecha(el.getBoundingClientRect(), { valor: '', alCerrar: () => { const b = venEl() && venEl().querySelector(`.pt-rf[data-id="${window.CSS.escape(id)}"] [data-v="otro"]`); if (b && (!D.activeElement || D.activeElement === D.body)) b.focus({ preventScroll: true }); } }, x => { if (x) dia(x).then(foco); }); return; }
@@ -1066,7 +1066,7 @@
     if (k === 'pt-prog') venAbrir('prog');
     else if (k === 'pt-esp') venAbrir('esp');
     else if (k === 'pt-cob') { if (I().finanzas && !seguida(e)) I().finanzas.ir('ingresos'); }
-    else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) { unaVez(e); p.alVer(hechoYa(el, e)); p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); } }   // si era la última, la tarjeta se encoge y sube la de debajo
+    else if (k === 'pt-cobrar') { const ya = seguida(e) || el.classList.contains('va'); tCobro = performance.now(); if (!ya) { unaVez(e); p.alVer(hechoYa(el, e)); p.cobrar(el.dataset.id).then(ok => { if (!ok) el.classList.remove('va'); if (e && !e.detail) alTitulo(); }); } }   // si era la última, la tarjeta se encoge y sube la de debajo
     else if (k === 'pt-dent') unaVez(e);
     else if (k === 'pt-tar') { const hoy = I().hoy(), m = miraD(hoy); venAbrir('tareas', { vista: m.v === 'm' ? 'mes' : 'semana', sem: Math.round(p.difD(cuentas.lunes(hoy), m.l) / 7) }); }   // por lo que se está mirando
     else if (k === 'pt-retr') venAbrir('retr', { dia: !!el.closest('.pt-dia') });

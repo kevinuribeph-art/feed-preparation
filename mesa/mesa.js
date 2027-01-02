@@ -175,7 +175,7 @@
     const vale = () => MVT.si() && !MVT.tecla() && (MOVIL || !locked), dib = b => b.querySelector('svg');
     const clase = b => SON.find(s => b.matches(s[1]));
     const est = (b, k) => k === 'visto' ? String(b.localName === 'input' ? b.checked : b.getAttribute('aria-checked') || b.getAttribute('aria-pressed'))
-      : k === 'filtro' ? b.getAttribute('aria-expanded') : String(!!b.querySelector(k === 'ojo' ? RAYA : ONDA));
+      : k === 'filtro' ? b.getAttribute('aria-expanded') : String([...b.querySelectorAll(k === 'ojo' ? RAYA : ONDA)].some(n => !n.closest('[data-va]')));   // the line going away isn't the button's: with it counted, a second press in time read the eye the other way round
     const quien = b => b.localName + QUIEN.filter(a => b.hasAttribute(a)).map(a => `[${a}="${window.CSS.escape(b.getAttribute(a))}"]`).join('');
     const limpio = b => { const s = dib(b), c = s && s.cloneNode(true); if (c) c.querySelectorAll('[data-va]').forEach(x => x.remove()); return c ? c.innerHTML : ''; };
     const caja = b => (b.matches('.casilla') ? b : b.querySelector('.casilla'));
@@ -235,6 +235,16 @@
       campana(b, q) { const s = dib(b); return q.a !== 'true' || MVT.poco() ? [] : [traza(s, s.querySelector('path[d^="M4 2"]'), 4, 2, .01, 1, 240), traza(s, s.querySelector(ONDA), 22, 8, .01, 1, 240)]; },
     };
     const TODOS = SON.slice(0, 4).map(s => s[1]).join(',');
+    // A button that sinks leaves the pointer out at its very edge, and the browser gives the click to what is behind (its row, and nothing
+    // happens, or that opens). It is the button's, if it was let go where the button was when it was pressed (D-1198; as Finanzas does)
+    let pulsado = null;
+    window.addEventListener('pointerdown', e => { const b = e.target.closest ? e.target.closest('button') : null; pulsado = b && { b, r: b.getBoundingClientRect() }; }, true);
+    window.addEventListener('click', e => {
+      const p = pulsado, b = p && p.b; pulsado = null; if (!b || !e.detail || b.disabled || !b.isConnected || b.contains(e.target) || !e.target.contains(b)) return;
+      if (e.clientX < p.r.left || e.clientX > p.r.right || e.clientY < p.r.top || e.clientY > p.r.bottom) return;
+      e.stopImmediatePropagation(); e.preventDefault(); const { detail, clientX, clientY, metaKey, ctrlKey, shiftKey, altKey } = e;
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail, clientX, clientY, metaKey, ctrlKey, shiftKey, altKey }));
+    }, true);
     window.addEventListener('click', e => {
       if (!e.detail || !e.target.closest || !vale()) return; const b = e.target.closest(TODOS), s = b && clase(b); if (!s || b.disabled) return;
       sigue(b, s, s[0] === 'visto' && b.localName === 'input' ? String(!b.checked) : s[0] === 'mas' ? '' : est(b, s[0]), s[0] === 'visto' || s[0] === 'ojo' ? 1500 : 600);   // an input is already the other way when its click is heard

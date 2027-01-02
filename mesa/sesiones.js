@@ -596,7 +596,7 @@
     if (k === 'mat-mas' && !S.vista) { S.cosa = a.dataset.fam; pintarYa(); const i = P.ov.querySelector('[data-hj="mat-in"]'); if (i) i.focus({ preventScroll: true }); return true; }
     if (k === 'mat-pl' && !S.vista) { elegirPl(apId, a.dataset.pl); return true; }
     if (k === 'mat-nueva' && !S.vista) { comoNueva(apId); return true; }
-    if (k === 'mat-en' && !S.vista) { guardarEn(apId); return true; }
+    if (k === 'mat-en' && !S.vista) { guardarEn(apId, a, e); return true; }
     if (k === 'cli-x' && !S.vista) { quitarCli(a.dataset.c); return true; }
     if (k === 'fin' && !S.vista) { cambiar(x => { if (!x.fecha || x.fin) return false; x.fin = P.finNuevo(x); P.senAjusta(x, 0); }).then(() => { const i = P.ov && (P.ov.querySelector('[data-hj="fin-hora"]') || P.ov.querySelector('[data-hj="fin-fecha"]')), g = i && M.controles && M.controles.gemelo && M.controles.gemelo(i); if (g) (g.firstChild || g).focus({ preventScroll: true }); }); return true; }
     if (k === 'fin-x' && !S.vista) { cambiar(x => { if (!x.fin) return false; delete x.fin; }).then(() => { const b = P.ov && P.ov.querySelector('[data-hj="fin"]'); if (b) b.focus({ preventScroll: true }); }); return true; }
@@ -688,11 +688,12 @@
       .then(() => { if (!foco) return; S.cosa = fam; pintarYa(); const i = P.ov && P.ov.querySelector('[data-hj="mat-in"]'); if (i) i.focus({ preventScroll: true }); });   // Enter: another one
   }
   // «Guardar en …»: this session's list goes to its template; one step of ⌘Z with the session, which isn't retouched any more
-  function guardarEn(apId) {
+  function guardarEn(apId, b, e) {
     const r = rec(), y = r && ap(r, apId), m = y && y.material; if (!m || !m.plantilla || !matRec(m.plantilla)) return;
     const now = P.ahoraISO(), T = { ...P.copia(matRec(m.plantilla)), lista: P.hondo(matDe(y, { sesion: { clase: 'fotovideo' } }).L), at: now }, x = P.copia(r);
     const yy = ap(x, apId); yy.material = { ...yy.material, lista: P.hondo(T.lista) }; delete yy.material.retocada; x.at = now;
-    P.hacer([{ id: T.id, despues: T }, { id: x.id, despues: x }]).then(() => P.pintar());
+    const c = I().confirma(b, { e });   // its button goes: the tick stays in its place (D-1204)
+    P.hacer([{ id: T.id, despues: T }, { id: x.id, despues: x }]).then(bien => { if (c) { if (bien) c.ya('sola', () => (P.ov ? P.ov.querySelectorAll('.pp-ma-plr > *, .pp-ma-bar > *, .pp-ma-ft, .pp-ma-w') : [])); else c.quitar(); } P.pintar(); });
   }
   // «+ Guardar como plantilla» / «Como plantilla nueva»: its name in the mesa's dialog; the session takes it
   function comoNueva(apId) {
@@ -705,8 +706,8 @@
       const r1 = rec() || r, y = ap(r1, apId); if (!y) { X.closeDetail(); return; }
       const now = P.ahoraISO(), id = P.nuevoId('ml'), T = { id, tipo: 'material', txt: n, lista: P.hondo(matDe(y, { sesion: { clase: 'fotovideo' } }).L), orden: plantillas().reduce((o, t) => Math.max(o, +t.orden || 0), 0) + 1, creada: now, at: now };
       const x = P.copia(r1), yy = ap(x, apId); yy.material = { ...(yy.material || { hechos: [] }), lista: P.hondo(T.lista), plantilla: id }; delete yy.material.retocada; x.at = now;
-      hecho = true; await P.hacer([{ id, despues: T }, { id: x.id, despues: x }]);
-      X.closeDetail(); P.pintar();
+      hecho = true; const c = X.confirma(ev.submitter, { e: ev }), bien = await P.hacer([{ id, despues: T }, { id: x.id, despues: x }]);
+      X.closeDetail(c, bien ? 'larga' : false); P.pintar();
     });
     i.focus();
   }
@@ -987,7 +988,7 @@
     cz.addEventListener('change', ev => { const t = ev.target; if (!t.matches('[data-ns="cli-mas"]')) return; const v = t.value; t.value = ''; if (v === '__nuevo') { nuevoEsp(); return; } if (v && P.cliDe(v) && !E.clientes.includes(v)) { E.clientes.push(v); setTimeout(() => pintarCli('[data-ns="cli-mas"]'), 0); } });
     cz.addEventListener('mx-accion', nuevoEsp);
     cz.addEventListener('click', ev => { const b = ev.target.closest('[data-ns="cli-x"]'); if (!b) return; E.clientes = E.clientes.filter(c => c !== b.dataset.c); pintarCli('[data-ns="cli-mas"]'); });
-    f.addEventListener('submit', ev => { ev.preventDefault(); crear(); });
+    f.addEventListener('submit', ev => { ev.preventDefault(); crear(ev); });
     if (M.controles && M.controles.mejorar) M.controles.mejorar(det);
     nom.focus(); nom.select();
     vigilarCierre(det);
@@ -1007,8 +1008,8 @@
     if (d.origen && d.origen.isConnected) d.origen.focus({ preventScroll: true });
   }
   // made: the session and «/…» turned into its name (in a note, «Detalles» or a text) are one step of ⌘Z; then its sheet opens
-  async function crear() {
-    const d = DLG; if (!d || !P.puede()) return;
+  async function crear(ev) {
+    const d = DLG; if (!d || !P.puede()) return; const c = I().confirma(ev && ev.submitter, { e: ev });
     const E = d.estado, X = I(), nombre = String(E.nombre || '').trim() || nombreDe(E.clase);
     d.hecho = true;
     const now = P.ahoraISO(), r = { id: P.nuevoId('ss'), tipo: 'sesion', txt: nombre, creada: now, at: now, sesion: { clase: E.clase, visible: !!E.visible, plantilla: PLANTILLA.v, apartados: (PLANTILLA[E.clase] || PLANTILLA.fotovideo).map(apartado) } };
@@ -1021,10 +1022,10 @@
       if (k && !k._b) { const n = P.copia(k); if (d.campo === 'nota') n.txt = t; else if (t) n.detalles = t; else delete n.detalles; n.at = now; cambios.push({ id: k.id, despues: n }); }   // a task not made yet stays unmade (D-204)
       P.cerrarCard(true);
     }
-    X.closeDetail(); DLG = null;
+    X.closeDetail(c); DLG = null;   // it closes first and is saved after: the tick comes when it is (D-1203)
     if (d.campo === 'nueva') { const i = P.campoN(d.ven); if (i) i.value = ''; P.vaciarNueva(d.ven, true); }   // what it took from the field goes, as with a task (D-587)
     else if (P.CARD) P.cerrarCard(true);
-    await P.hacer(cambios);
+    const bien = await P.hacer(cambios); if (c) { if (bien) c.ya('larga'); else c.quitar(); }
     P.pintar(); P.abrirCard(r.id);
   }
 
@@ -1034,12 +1035,12 @@
     X.showDialog('pp-esp', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>Nuevo esporádico</h3><form class="form pp-espf" autocomplete="off"><label for="pp-esp-n">Nombre</label><input id="pp-esp-n" type="text" maxlength="60" required><p class="ferr" hidden></p><div class="row"><button type="submit" class="btn">Crear esporádico</button></div></form>`);
     const det = X.root().querySelector('.detail'), f = det.querySelector('form'), i = f.querySelector('input'), err = f.querySelector('.ferr');
     f.addEventListener('submit', async ev => {
-      ev.preventDefault(); const n = i.value.trim(); if (!n) return;
+      ev.preventDefault(); const n = i.value.trim(); if (!n || hecho) return;
       if ([...X.CL.map(c => c.name), ...P.esps().map(e => e.txt)].some(x => String(x).toLowerCase() === n.toLowerCase())) { err.textContent = 'Ya hay un cliente con ese nombre.'; err.hidden = false; return; }
       const now = P.ahoraISO(), e2 = { id: P.nuevoId('es'), tipo: 'esporadico', txt: n, creada: now, at: now, estado: 'lead', estadoAt: now };   // born a lead (D-637)
-      hecho = true; await P.hacer([{ id: e2.id, despues: e2 }]);
+      hecho = true; const c = X.confirma(ev.submitter, { e: ev }), bien = await P.hacer([{ id: e2.id, despues: e2 }]);
       if (P.cestPoner) P.cestPoner('esporadicos', 'lead');   // its list shows it (D-640)
-      X.closeDetail(); P.pintar(); if (alCrear) alCrear(e2);
+      X.closeDetail(c, bien ? 'larga' : false); P.pintar(); if (alCrear) alCrear(e2);
     });
     const mo = new MutationObserver(() => { if (det.hidden || det.dataset.dlg !== 'pp-esp') { mo.disconnect(); if (!hecho && alCerrar) setTimeout(alCerrar, 0); } });
     mo.observe(det, { attributes: true, attributeFilter: ['hidden', 'data-dlg'] });
@@ -1227,23 +1228,23 @@
     f.addEventListener('submit', async ev => {
       ev.preventDefault(); if (b.disabled) return;
       if (X.CL.some(c => String(c.name).trim().toLowerCase() === String(e0.txt).trim().toLowerCase())) { X.closeDetail(); X.toast(`Ya hay un cliente mensual que se llama «${e0.txt}»: cambia antes el nombre del esporádico.`, { ms: 7000 }); return; }
-      b.disabled = true;
+      const ve = X.confirma(b, { e: ev }); b.disabled = true;   // ve: D-1203
       // its id stays (D-378): its web (its account, its comments, its invoices) goes with it; the server never changes a client's id
-      let c; try { c = await M.addClient({ id: e0.id, name: e0.txt, servicio: tipo, estado: est, ...(est === est0 ? { motivo: e0.motivo, estadoAt: e0.estadoAt } : {}) }); } catch (err) { X.toast('No se pudo: ' + ((err && err.message) || err)); b.disabled = false; return; }
+      let c; try { c = await M.addClient({ id: e0.id, name: e0.txt, servicio: tipo, estado: est, ...(est === est0 ? { motivo: e0.motivo, estadoAt: e0.estadoAt } : {}) }); } catch (err) { if (ve) ve.quitar(); X.toast('No se pudo: ' + ((err && err.message) || err)); b.disabled = false; return; }
       let sinIvaMal = false; try { if (e0.sinIva && C && C.ivaPoner) await C.ivaPoner(c.id, true); } catch (err) { sinIvaMal = true; }   // its «Sin IVA» goes with it (D-377); if not, said
       try { if (C) for (const r of C.vivos(e0.id)) await C.parche(r.id, { cliente: c.id }); }   // its payments go with it first (D-234)
-      catch (err) { X.toast('No se pudo pasar sus cobros: ' + ((err && err.message) || err), { ms: 8000 }); b.disabled = false; return; }
+      catch (err) { if (ve) ve.quitar(); X.toast('No se pudo pasar sus cobros: ' + ((err && err.message) || err), { ms: 8000 }); b.disabled = false; return; }
       const now = P.ahoraISO(), cambios = [];
       // a session or a task shared with others: only its part (D-217, D-834)
       const pasa = x => { if (x.tipo === 'esporadico' || !P.conCli(x, e0.id)) return false; if (x.tipo === 'sesion') ponerClis(x, P.clis(x).map(id => id === e0.id ? c.id : id)); else X.deQuien.cambiar(x, e0.id, c.id); return true; };
       for (const k of P.vivos()) { const n = P.copia(k); if (pasa(n)) { n.at = now; cambios.push({ id: k.id, despues: n }); } }
       const ne = P.copia(P.TK.get(e0.id)); ne.pasado = { cliente: c.id, at: now }; ne.at = now; cambios.push({ id: e0.id, despues: ne });
-      await P.escribir(cambios);
+      const bien = await P.escribir(cambios);
       P.remapH(pasa, e0.id);   // its own steps go: it can't come back unpassed
       if (P.st.tf.q.includes(e0.id)) P.st.tf = { ...P.st.tf, q: P.st.tf.q.map(id => (id === e0.id ? c.id : id)) };
-      X.closeDetail(); if (P.CARD && P.CARD.id === e0.id) P.cerrarCard(true);
+      X.closeDetail(ve, bien ? 'larga' : false); if (P.CARD && P.CARD.id === e0.id) P.cerrarCard(true);
       P.cvistaPoner('mensuales', est); if (P.st.esp === e0.id) P.salirEsp(false); await P.refrescar(); P.pintar();
-      X.toast((tipo === 'contenido' ? `«${e0.txt}» ya es de solo contenido${sigue ? '.' : ': tiene su pestaña arriba.'}` : `«${e0.txt}» ya es mensual: sus meses los crea Claude.`) + (sinIvaMal ? ' No se pudo pasar su «Sin IVA»: ponlo en «Editar cliente · Cobros».' : ''), sinIvaMal ? { ms: 9000 } : undefined);
+      X.trasVisto(ve, () => X.toast((tipo === 'contenido' ? `«${e0.txt}» ya es de solo contenido${sigue ? '.' : ': tiene su pestaña arriba.'}` : `«${e0.txt}» ya es mensual: sus meses los crea Claude.`) + (sinIvaMal ? ' No se pudo pasar su «Sin IVA»: ponlo en «Editar cliente · Cobros».' : ''), sinIvaMal ? { ms: 9000 } : undefined));
     });
   }
 
@@ -1303,11 +1304,11 @@
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const lista = [...l.querySelectorAll('.pp-pql-f')].map(r => ({ id: r.dataset.id || undefined, grupo: r.querySelector('.pp-pql-g').value, pregunta: r.querySelector('.pp-pql-p').value })).filter(x => pqUna(x.pregunta));
-      const nueva = pqNormal(lista), m = pqRec();
+      const nueva = pqNormal(lista), m = pqRec(), c = X.confirma(e.submitter, { e }); let bien = true;
       if (JSON.stringify(nueva.map(g => [g.nombre, g.items.map(i => i.p)])) !== JSON.stringify(L.map(g => [g.nombre, (g.items || []).map(i => i.p)]))) {
-        if (nueva.length) await pqGuardar(nueva, true); else if (m) await P.hacer([{ id: PQ_ID, despues: null }]);
+        if (nueva.length) bien = !!(await pqGuardar(nueva, true)); else if (m) bien = await P.hacer([{ id: PQ_ID, despues: null }]);
       }
-      X.closeDetail(); P.pintar();
+      X.closeDetail(c, bien ? 'larga' : false); P.pintar();
     });
     (l.querySelector('.pp-pql-p') || f.querySelector('[data-pql="mas"]')).focus();
   }
@@ -1344,12 +1345,12 @@
         const nombres = ED.map(x => x.txt.replace(/\s+/g, ' ').trim());
         if (nombres.some(n => !n)) { err.textContent = 'Cada plantilla necesita su nombre.'; err.hidden = false; return; }
         if (new Set(nombres.map(n => n.toLowerCase())).size !== nombres.length) { err.textContent = 'Hay dos plantillas con el mismo nombre.'; err.hidden = false; return; }
-        const now = P.ahoraISO(), cambios = [], quedan = new Set(ED.map(x => x.id));
+        const now = P.ahoraISO(), cambios = [], quedan = new Set(ED.map(x => x.id)), c = X.confirma(e.submitter, { e }); let bien = true;
         ED.forEach((x, i) => { const o = matRec(x.id), n = { ...(o ? P.copia(o) : { id: x.id, tipo: 'material', creada: now }), txt: nombres[i], lista: matNormal(x.lista), orden: i, at: now };
           if (!o || JSON.stringify([o.txt, o.lista, +o.orden || 0]) !== JSON.stringify([n.txt, n.lista, n.orden])) cambios.push({ id: x.id, despues: n }); });
         for (const t of plantillas()) if (!quedan.has(t.id) && t.id !== MAT_ID) cambios.push({ id: t.id, despues: null });   // the sessions keep their copy (D-208)
-        if (cambios.length) await P.hacer(cambios);
-        X.closeDetail(); P.pintar();
+        if (cambios.length) bien = await P.hacer(cambios);
+        X.closeDetail(c, bien ? 'larga' : false); P.pintar();
       });
       const fo = foco && det.querySelector(foco); (fo || f.querySelector('.pp-mpl-n')).focus();
     };

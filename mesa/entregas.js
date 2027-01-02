@@ -168,7 +168,7 @@
   // ---------- doing ----------
   // its fields close; a new one still without «qué» goes, without a word (as a task without a title, D-204); the focus back on its
   // row, or on «+ Entrega» if it went
-  async function cerrarCampos(foco) {
+  async function cerrarCampos(foco, c) {   // c: «Listo» pressed (D-1204)
     const was = UI.abierta, nueva = was && UI.nueva === was;
     UI.abierta = null; UI.nueva = null;
     // decided over what is saved: the field being written goes in first and every write in course ends (a click right after a
@@ -176,6 +176,7 @@
     await soltarCampo(was); await E().esperar(); await new Promise(r => setTimeout(r, 0));   // and its cache, after it
     const nuevaVacia = nueva && !String((E().get(was) || {}).que || '').trim();
     if (nuevaVacia) { try { await E().borrar(was); } catch (e) { /* it stays, «Sin título» */ } }
+    if (c) { if (nuevaVacia) c.quitar(); else c.ya('sola', () => I().root().querySelectorAll('.cont-izq .en-f > *')); }
     pintar();
     if (foco) enfocar(nuevaVacia ? '.cont-izq [data-en="nueva"]' : `.cont-izq .en-f[data-id="${I().cssq(was)}"] .en-q`);
   }
@@ -229,9 +230,10 @@
     const k = b.dataset.en, f = b.closest('.en-f'), id = (f && f.dataset.id) || (b.closest('.en-ed') && b.closest('.en-ed').dataset.id);
     if (k === 'ck' || k === 'campo') return;
     if (e.detail > 1) return;                       // the second click of a double click does nothing (lesson 57)
+    const c = k === 'cerrar' ? I().confirma(b, { e }) : null;
     if (k === 'abrir' || k === 'cerrar' || k === 'borrar' || k === 'nueva') await soltarCampo();
     if (k === 'abrir') { const otra = UI.abierta !== id; if (UI.abierta) await cerrarCampos(!otra); if (otra) { UI.abierta = id; pintar(); enfocar('.cont-izq .en-ed [data-k="que"]'); } }
-    else if (k === 'cerrar') await cerrarCampos(true);
+    else if (k === 'cerrar') await cerrarCampos(true, c);
     else if (k === 'borrar' && id) borrar(id);
     else if (k === 'nueva') nueva();
     else if (k === 'nueva-sesion' || k === 'nueva-reunion') { if (M.personal && M.personal.nuevaSesion) M.personal.nuevaSesion({ cliente: cliAbierto(), clase: k === 'nueva-reunion' ? 'reunion' : undefined }); }   // a meeting, a kind of session (D-291)

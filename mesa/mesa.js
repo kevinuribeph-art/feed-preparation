@@ -266,6 +266,63 @@
     };
   })();
   MVT.boton = BOTON;
+  // ---- movimientos-tarjeta-filtros · lote 4 (D-1202 a D-1206) ---- confirming something: its window goes into the button he pressed
+  // `const c = confirma(button, { e })`, when it is pressed and before it is disabled. Then, with the order of saving and closing each
+  // place already had: closeDetail(c, 'larga') where it saves and then closes; closeDetail(c) and c.ya('larga') once it is saved where
+  // it closes first; c.ya('sola', hueco) where no window closes; c.quitar() if it failed. It is null (and everything goes as always)
+  // with the keyboard, with a click made by code, with nothing to move, or in the batería. What draws it is visto.js, the piece common
+  // to Finanzas; here, only what is the Mesa's. It is an ornament: if it breaks, the console says so and it is saved and closed the same.
+  // · tras(c, fn): what is said under it once it went well waits for the tick to be going · pisa(el, z): something has opened, and a tick
+  // in its place goes at once (the rest, under it) · c.sale, c.sitio(): as in visto.js
+  const CONFIRMA = (() => {
+    const vivos = new Set(), tocan = (a, b) => !!(a && b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    let clic = { d: 0, t: -1e9, x: 0, y: 0 }, doble = null;   // doble: where he has just confirmed. The second of a double click falls on what was under the window: it presses nothing
+    window.addEventListener('click', e => {
+      const t = performance.now(); if (doble && t < doble.t && e.detail && Math.abs(e.clientX - doble.x) < 24 && Math.abs(e.clientY - doble.y) < 24) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      clic = { d: e.detail, t, x: e.clientX, y: e.clientY };
+    }, true);
+    const mano = e => !!e && (e.type === 'submit' ? !MVT.tecla() && clic.d > 0 && performance.now() - clic.t < 80 : e.type === 'click' && e.detail > 0);
+    function confirma(boton, o = {}) {
+      if (!boton || !MVT.si() || !window.VistoComun || !mano(o.e || window.event) || boton.closest('[inert]')) return null;
+      for (const x of vivos) if (x.boton === boton && !x.dicho) return null;   // it is already saving
+      const det = boton.closest('.detail'), hoja = o.hoja || (det && det.firstElementChild) || null, velo = o.velo || det, en = o.en || root; let v;
+      try { v = window.VistoComun.prepara({ hoja, velo, boton, en, quieto: MVT.poco() }); } catch (e) { console.error(e); return null; }
+      const prueba = f => { try { f(); } catch (e) { console.error(e); c.quitar(); } }, z = hoja && hoja.parentElement === en ? getComputedStyle(hoja).zIndex : '';
+      // its drawing, just put: hidden for whoever looks for an open window (as detSale's), at the height of what it copies and without
+      // darkening the bar of Finanzas, which is out of the Mesa (D-816)
+      const suya = () => {
+        const n = [...en.children].find(x => x.getAttribute('data-visto') === '' && !x._c); if (!n) return; n._c = c; c.capa = n; n.hidden = true;
+        if (z && z !== 'auto') n.style.zIndex = z; if (!MOVIL) n.style.clipPath = 'inset(0 0 0 var(--md-barra,0px))'; if (o.alPoner) o.alPoner(n, c);
+      };
+      const c = {
+        boton, dicho: false, capa: null, sale: v.sale, sitio: v.sitio, viva: v.viva,
+        tapa() { if (!v.viva() || !hoja || !hoja.isConnected || hoja.closest('[hidden]')) { c.quitar(); return false; } prueba(() => { v.tapa(); if (v.viva()) suya(); }); return v.viva() && !!c.capa; },
+        ya(forma = 'larga', hueco) {
+          if (c.dicho || !v.viva()) return false; c.dicho = true;
+          prueba(() => { v.ya(forma); if (!c.capa) suya(); for (const x of vivos) if (x !== c && tocan(x.sitio(), v.sitio())) x.quitar(); if (hueco) hueca(v, hueco); }); return true;
+        },
+        quitar() { if (!c.dicho) doble = null; v.quitar(); },   // it failed: the next click counts
+        suelta() { if (!c.dicho) c.quitar(); }   // on the way out, without having saved
+      };
+      doble = { t: performance.now() + 400, x: clic.x, y: clic.y };
+      vivos.add(c); v.fin.then(() => vivos.delete(c)); return c;
+    }
+    // a button that goes when it is confirmed: what takes its place (hueco(): the nodes that can fall there) shows once the tick is drawn.
+    // It is there from the start, only not seen
+    const hueca = (v, hueco) => {
+      const ya = performance.now(), van = new Set(), mira = () => {
+        const pasa = performance.now() - ya; if (pasa > 320 || !v.viva()) return;
+        for (const n of hueco()) if (n && !van.has(n) && tocan(v.sitio(), n.getBoundingClientRect())) { van.add(n); const a = MVT.anima(n, { opacity: 0 }, { opacity: 1 }, 150, 'ease', { delay: 320, fill: 'backwards' }); if (a) a.currentTime = pasa; }
+        requestAnimationFrame(mira);
+      }; mira();
+    };
+    const pisa = (el, z) => {
+      if (!vivos.size) return; if (!el) { for (const c of vivos) if (c.capa) c.quitar(); return; }   // it covers it all
+      const r = el.getBoundingClientRect(), x = r.width * .03 + 2, y = r.height * .03 + 2, R = { left: r.left - x, right: r.right + x, top: r.top - y, bottom: r.bottom + y };   // it is still growing to its size
+      for (const c of vivos) { if (!c.capa) continue; if (tocan(c.sitio(), R)) c.quitar(); else if (z) c.capa.style.zIndex = z; }
+    };
+    return { confirma, pisa, tras: (c, f) => { if (c && c.dicho) c.sale.then(f); else f(); } };
+  })();
   // ---- mesa-dentro · lote 3 (D-810) ---- the width the Mesa decides its layout with: the window less the bar at its left. Nobody puts a
   // bar yet (0: the window, as always, and nothing of this does a thing); lot 5 will, with Finanzas in its frame. One place says it:
   // · util(): the useful width, px · mira('(max-width:720px)'): matchMedia over it, live and with its «change» · barra(): the bar, px;
@@ -7229,6 +7286,7 @@ ${TK_FUENTES}
   let detVa = null;
   const detFuera = () => { const g = detVa; detVa = null; if (g) g.remove(); };
   function detEntra(d) {
+    CONFIRMA.pisa(d.firstElementChild, '4');   // what was confirmed a moment ago, if it is in its place
     const de = detVa ? getComputedStyle(detVa).opacity : 0; detFuera();   // one that opens as another goes: from the veil there is, no flash
     MVT.anima(d, { opacity: de }, { opacity: 1 }, 200); MVT.anima(d.firstElementChild, { transform: 'scale(.97)' }, { transform: 'none' }, 200);
   }
@@ -7240,19 +7298,24 @@ ${TK_FUENTES}
     MVT.anima(c, { transform: tr === 'none' ? 'scale(1)' : tr }, { transform: 'scale(.97)' }, 200, MVT.E, o);
     MVT.luego(MVT.anima(g, { opacity: op }, { opacity: 0 }, 200, MVT.E, o), () => { if (detVa === g) detVa = null; g.remove(); });
   }
-  function closeDetail() {
+  // c, forma: what he has just confirmed (D-1203). Its copy goes into the button pressed and the window doesn't go out on its own too; with
+  // `forma`, it is already saved and the tick comes now
+  function closeDetail(c, forma) {
     repeCancel();
     if (M.diseno && M.diseno.vistaLibre) M.diseno.vistaLibre();   // the designed slide's photo (up to 15 MB) goes with the window (E11)
     if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; save(); renderFeed(); renderBar(); }
-    const d = root && root.querySelector('.detail'); if (!d) return;
+    const d = root && root.querySelector('.detail'); if (!d) { if (c) c.quitar(); return; }
     const wasPrev = d.dataset.prev; if (d.dataset.dlg === 'addmode') pendingAdd = null;
     if (d.dataset.dlg === 'editclient' && avStage) { if (avStage.id) avDiscard(); else avStage = null; }
     if (d.dataset.dlg === 'editclient') { edCid = null; if (M.cobrosUI && M.cobrosUI.cerrado) M.cobrosUI.cerrado(); solasPedir(); }   // its agreement typed whole: the invoice of its month, if it's due (D-533)
-    detSale(d); d.hidden = true; d.innerHTML = ''; delete d.dataset.slot; delete d.dataset.dlg; delete d.dataset.prev; delete d.dataset.file; pickOpen = null; ig = null;
+    if (c && forma === false) { c.quitar(); c = null; }   // it closes, but it wasn't saved
+    const tapado = !!c && c.tapa(); if (tapado) detFuera(); else detSale(d);
+    d.hidden = true; d.innerHTML = ''; delete d.dataset.slot; delete d.dataset.dlg; delete d.dataset.prev; delete d.dataset.file; pickOpen = null; ig = null;
     if (M.video && M.video.cerrado) M.video.cerrado();   // the video being watched goes with its window (D-601)
     arribaFija(true);
     toastSitio();   // the notices back where always (D-616)
     if (wasPrev && prevOnce) { prevOnce = false; renderFeed(); }
+    if (tapado && forma) c.ya(forma);
   }
   // the free editor loads on its own (async script): «Editar …» waits for it a few seconds; a script that failed is said at once
   async function waitLibre(id, k, opts) {
@@ -7523,7 +7586,7 @@ ${TK_FUENTES}
   const msgDe = e => String((e && e.message) || e || 'error desconocido');
   const fallo = e => { try { console.error(e); } catch (x) { /* */ } toast('No se pudo: ' + msgDe(e), { ms: 8000, key: 'fallo' }); };
   window.addEventListener('unhandledrejection', e => { if (shellReady()) fallo(e.reason); });
-  async function submitForm(form) {
+  async function submitForm(form, c) {   // c: what he confirms (D-1203)
     const kind = form.dataset.form, err = form.querySelector('.ferr');
     // without the field: a new client starts on day 1; editing («Solo contenido», without it, D-368), the stored one stays as it is
     const name = form.elements.name.value.trim(), handle = normHandle(form.elements.handle ? form.elements.handle.value : ''), cyc = form.elements.cycleDay ? form.elements.cycleDay.value.trim() : kind === 'newclient' ? '1' : '';
@@ -7540,13 +7603,13 @@ ${TK_FUENTES}
       if (tipo === 'esporadico') {                // made as always (D-207): in the personal page, «Esporádicos»
         if (!(M.personal && M.personal.nuevoEsporadico)) return fail('La página personal aún se está cargando: vuelve a intentarlo en un momento.');
         const r = await M.personal.nuevoEsporadico(name); if (r && r.error) return fail(r.error);
-        closeDetail(); toast(`Esporádico «${name}» creado.`); return;
+        closeDetail(c, 'larga'); CONFIRMA.tras(c, () => toast(`Esporádico «${name}» creado.`)); return;
       }
       const ed = form.elements.entregasDia ? form.elements.entregasDia.value.trim() : '';
       if (ed && (!/^\d+$/.test(ed) || !okCd(+ed))) return fail('Las entregas, antes de un día del 1 al 28.');
       const pago = form.elements.pago && ACU_PAGO.has(form.elements.pago.value) ? form.elements.pago.value : 'mensual';
-      const c = await M.addClient({ name, handle, cycleDay, servicio: tipo === 'contenido' ? 'contenido' : undefined, pago, entregasDia: ed ? +ed : undefined });
-      closeDetail(); await M.openClient(c.id); toast(`Cliente «${c.name}» creado.`);
+      const n = await M.addClient({ name, handle, cycleDay, servicio: tipo === 'contenido' ? 'contenido' : undefined, pago, entregasDia: ed ? +ed : undefined });
+      closeDetail(c, 'larga'); await M.openClient(n.id); CONFIRMA.tras(c, () => toast(`Cliente «${n.name}» creado.`));
     } else {
       const av = avStage && avStage.cid === cid ? avStage : null;
       const metricas = form.elements.metricas ? form.elements.metricas.value.trim() : undefined;   // D-292: optional, only https
@@ -7555,7 +7618,7 @@ ${TK_FUENTES}
       if (ed && (!/^\d+$/.test(ed) || !okCd(+ed))) return fail('Las entregas, antes de un día del 1 al 28.');
       await M.updateClient(cid, { name, handle, cycleDay, ...(metricas !== undefined ? { metricas } : {}), ...(ed !== undefined ? { entregasDia: ed ? +ed : '' } : {}), ...(av ? { foto: av.id } : {}) });
       if (av) avStage = null;                       // kept: the dialog no longer owns it
-      closeDetail();
+      closeDetail(c, 'larga');
       if (M.personal && M.personal.abierta && M.personal.abierta()) M.personal.render();   // opened from the page (D-233)
     }
   }
@@ -8162,7 +8225,9 @@ ${TK_FUENTES}
     });
     root.addEventListener('submit', e => {
       e.preventDefault(); const f = e.target.closest('form[data-form]'); if (!f) return;
-      submitForm(f).catch(x => { const err = f.isConnected && f.querySelector('.ferr'); if (err) { err.textContent = 'No se pudo guardar: ' + msgDe(x); err.hidden = false; } else fallo(x); });   // D-113
+      if (f._va) return; f._va = true;   // the second of two clicks, or a click and Intro: once
+      const c = CONFIRMA.confirma(e.submitter, { e });
+      submitForm(f, c).catch(x => { const err = f.isConnected && f.querySelector('.ferr'); if (err) { err.textContent = 'No se pudo guardar: ' + msgDe(x); err.hidden = false; } else fallo(x); }).finally(() => { f._va = false; if (c) c.suelta(); });   // D-113
     });
     root.addEventListener('input', e => {
       if (!e.target.matches) return;
@@ -8343,7 +8408,7 @@ ${TK_FUENTES}
     else if (act === 'tfil') trayFiltro(a.dataset.v);
     else if (act === 'close') closeDetail();
     else if (act === 'carpeta-borrar') { const id = a.dataset.id; closeDetail(); const r = await M.borrarCarpeta(id); if (r && r.error) toast(r.error); }
-    else if (act === 'repe') { const f = repeAsk; repeAsk = null; closeDetail(); if (f) f(a.dataset.m); }
+    else if (act === 'repe') { const c = a.dataset.m === 'usar' ? CONFIRMA.confirma(a, { e }) : null, f = repeAsk; repeAsk = null; closeDetail(c, 'larga'); if (f) f(a.dataset.m); }
     else if (act === 'unpick') { const s = slot(a.dataset.slot), f = s && s.photos[+a.dataset.k]; if (publicadaNo(s)) return; if (f && s.design && (isCarousel(s.type) || isReel(s.type)) && (M.files[f] || {}).design) { toast(`Para cambiar diapositivas, usa «Editar».`); refreshDetail(); return; } unassign(a.dataset.slot, +a.dataset.k); refreshDetail(); }
     else if (act === 'left') { move(a.dataset.slot, +a.dataset.k, -1); openDetail(a.dataset.slot, +a.dataset.k - 1); }
     else if (act === 'right') { move(a.dataset.slot, +a.dataset.k, 1); openDetail(a.dataset.slot, +a.dataset.k + 1); }
@@ -11194,7 +11259,7 @@ ${TK_FUENTES}
     if ((M.libre && M.libre.abierto && M.libre.abierto()) || (M.diseno && M.diseno.abierto && M.diseno.abierto())) return 'el editor está abierto';
     if (!root) return null;
     const d = root.querySelector('.detail'); if (d && !d.hidden) return 'hay una ventana abierta';
-    if (root.querySelector('.cpmenu')) return 'hay un menú abierto';
+    if (root.querySelector('.cpmenu:not([data-visto] *)')) return 'hay un menú abierto';   // (the drawing of one just confirmed is none, D-1203)
     const a = document.activeElement;
     if (memoEdit != null || (a && root.contains(a) && (a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit|file|color)$/.test(a.type || ''))))) return 'hay un campo en edición';
     return null;
@@ -14320,7 +14385,7 @@ ${TK_FUENTES}
   };
   M._in = {
     movil: MOVIL_IN,   // the iPhone's core (D-267)
-    mueve: MVT,   // what moves: its times, its curves and when it doesn't (D-1102)
+    mueve: MVT, confirma: CONFIRMA.confirma, trasVisto: CONFIRMA.tras, pisaVisto: CONFIRMA.pisa,   // what moves: its times, its curves and when it doesn't (D-1102)
     anchura,   // the useful width, its bar and its matchMedia (mesa-dentro, D-810)
     conMes, sinMes, sinMesMano, conMesTablero,   // the month in a post's name (D-415)
     AYUDA_LOGO, copias: { abrir: abrirCopias, cerrar: () => cerrarCopias(false) },

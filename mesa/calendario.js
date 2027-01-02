@@ -479,7 +479,7 @@
   }
   function onClick(e) {
     const X = I(); if (!X || !e.target.closest) return;
-    const dv = e.target.closest('#mesa .detail[data-dlg="venc"] [data-cal]'); if (dv) { enVenc(dv); return; }   // the vencidas' window (D-120)
+    const dv = e.target.closest('#mesa .detail[data-dlg="venc"] [data-cal]'); if (dv) { enVenc(dv, e); return; }   // the vencidas' window (D-120)
     if (e.target.closest('#mesa .bar .cvenc[data-cal="venc"]')) { abrirVencidas(); return; }   // a client of «Solo contenido»: in its bar (D-372)
     const sec = e.target.closest('#mesa .side > .cal'); if (!sec) return;
     const root = X.root(), client = root.classList.contains('client');
@@ -681,7 +681,7 @@
     const i = c.querySelector('.vform input[data-v="motivo"], .vform input[data-v="dia"]'); if (i && !desdeFuera) i.focus();
     else if (dentro && !c.contains(document.activeElement)) { const x = c.querySelector('.x'); if (x) x.focus(); }   // the focus stays in it: on the × (D-155)
   }
-  async function enVenc(b) {
+  async function enVenc(b, e) {
     const X = I(), S = X && X.S, li = b.closest('li[data-k]'), a = b.dataset.cal;
     if (a === 'av-ses') { const id = b.dataset.id; X.closeDetail(); if (id && M.personal && M.personal._p) M.personal._p.abrirCard(id); return; }   // a sporadic client's session (D-378)
     if (a === 'av-abrir') {                    // a notice opens its post (D-372); one of another month of the client, in its board (D-418)
@@ -717,10 +717,10 @@
       if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(dia || '')) { X.toast('Elige un día.'); return; }
       const iso = hora ? X.madridISO(dia, hora) : dia, ya = X.ahora();
       if (hora ? Date.parse(iso) <= ya : dia <= X.hoy()) { X.toast(hora ? 'Elige un día y una hora por delante.' : 'Elige un día por delante.'); return; }
-      const r = X.setDate(v.id, iso);
-      if (r !== true) { if (r !== 'fuera de la mesa' && r !== 'publicada') X.toast('No se pudo: ' + r + '.'); return; }   // the mesa's setDate says why
-      vabre = null;
-      X.toast(`${nom} pasa al ${X.fmtDate(iso)}. ⌘Z lo deshace.`, { key: 'venc-accion', ms: 6000 });
+      const c = X.confirma(b, { e }), r = X.setDate(v.id, iso);   // c: D-1204
+      if (r !== true) { if (c) c.quitar(); if (r !== 'fuera de la mesa' && r !== 'publicada') X.toast('No se pudo: ' + r + '.'); return; }   // the mesa's setDate says why
+      vabre = null; if (c) c.ya('sola', () => X.root().querySelectorAll('.detail[data-dlg="venc"] li[data-k], .detail[data-dlg="venc"] .card > p'));
+      X.trasVisto(c, () => { const y = X.slot(v.id); if (y && y.date === iso) X.toast(`${nom} pasa al ${X.fmtDate(iso)}. ⌘Z lo deshace.`, { key: 'venc-accion', ms: 6000 }); });   // undone meanwhile: nothing to say
     }
     vencPintar();
   }

@@ -3424,7 +3424,8 @@
       case 'tpl-save': guardarPlantilla(); return;
       case 'tpl-quitar': quitarPlantilla(); return;
       case 'tpl-del': { const t = E.plant.find(q => q.id === b.dataset.id); if (t) preguntar(`¿Borrar la plantilla «${t.nombre}»?`, 'Se borra para este cliente; las diapositivas ya hechas con ella no cambian.', [['seguir', 'Cancelar', 'btn2'], ['borrar', 'Borrar', 'btn']], v => { if (v === 'borrar') guardarCliente(l => ({ ...l, plantillas: (l.plantillas || []).filter(q => q.id !== t.id) })); }); return; }
-      case 'crop': { const el = selEl(); if (!el || el.t !== 'foto') return; E.crop = E.crop === el.id ? null : el.src && (!el.lock || esFotoDz(el)) ? el.id : null; panel(); pedir(); return; }
+      case 'crop': { const el = selEl(); if (!el || el.t !== 'foto') return; const c = E.crop === el.id && b && b.closest('.lb-panel') ? I().confirma(b) : null;   // its «Listo» (D-1204), not «Encuadrar» nor its key
+        E.crop = E.crop === el.id ? null : el.src && (!el.lock || esFotoDz(el)) ? el.id : null; if (c) c.ya('sola', () => E.el.querySelectorAll('.lb-panel .lb-btns > *, .lb-panel .lb-plc > :not(.lb-btns), .lb-panel .lb-acc > button')); panel(); pedir(); return; }
       case 'crop-c': onEl(el => setPhoto(el, { cx: 0.5, cy: 0.5, z: 1 })); return;
       case 'encajar': onEl(el => { if (el.t === 'foto') encajar(el, el.fit != null ? el.fit : 0); }); return;
       case 'llenar': onEl(el => { if (el.t === 'foto') llenar(el); }); return;

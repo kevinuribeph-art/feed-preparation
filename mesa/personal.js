@@ -1997,8 +1997,8 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     root.classList.toggle('pp-card-on', tab);   // the board under it takes no keys, nor the focus (inert)
     root.querySelectorAll(':scope > .appbar, :scope > .bar, :scope > .main').forEach(el => { el.inert = tab; });
     setTimeout(() => { if (CARD && CARD.id === id) CARD.peq = false; }, 600);   // the second click of the double click that opened it
-    if (ext) { ext.pintar(r, { ...o, forzar: true }); return true; }
-    ov.innerHTML = htmlCard(r, CARD.ed);
+    if (ext) { ext.pintar(r, { ...o, forzar: true }); X.pisaVisto(ov && ov.firstElementChild, '3'); return true; }   // over what was confirmed a moment ago (D-1205)
+    ov.innerHTML = htmlCard(r, CARD.ed); X.pisaVisto(ov.firstElementChild, '3');
     if (M.controles && M.controles.mejorar) M.controles.mejorar(ov);
     activarCampos();
     if (CARD.ed) enfocar(null); else ov.firstChild.focus({ preventScroll: true });
@@ -2343,7 +2343,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     retomar();
   }
   function salirDQ() { const g = DQ; if (!g) return; cerrarDQ(false); if (g.o.guarda && g.toca) g.o.poner(g.per ? PERS : g.l.slice()); }
-  function dqListo(q) { const g = DQ; if (!g) return; cerrarDQ(true); g.o.poner(q); }
+  function dqListo(q, c) { const g = DQ; if (!g) return; if (c) c.tapa(); cerrarDQ(true); g.o.poner(q); if (c) c.ya('corta'); }   // c: «Listo» pressed (D-1203)
   function dqMarca(i) {                        // a row: its client added or taken away; «Sin cliente», none
     const g = DQ, L = dqLista(), o = L && L.querySelector(`.mx-o[data-i="${i}"]`); if (!o) return;
     const c = o.dataset.c; g.toca = true; g.l = !c ? [] : g.l.includes(c) ? g.l.filter(x => x !== c) : [...g.l.filter(cliOk), c];   // (a client that is gone doesn't stay the first of the new ones)
@@ -2358,7 +2358,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     else if (k === 'trabajo') { g.cara = 'quien'; g.elige = true; g.ya = performance.now(); dqDibuja(); }
     else if (k === 's-personal' || k === 's-trabajo') { g.per = k === 's-personal'; g.toca = true; dqMarcas(); colocarDQ(); if (e.detail > 0 || !g.per) dqFoco(); }
     else if (k === 'quita') { const i = [...g.pop.querySelectorAll('.pp-dqb')].indexOf(b); g.toca = true; g.l = g.l.filter(x => x !== b.dataset.c); dqMarcas(); colocarDQ(); const bs = g.pop.querySelectorAll('.pp-dqb'); (e.detail > 0 || !bs.length ? dqLista() : bs[Math.min(i, bs.length - 1)]).focus({ preventScroll: true }); }
-    else if (k === 'listo') dqListo(g.per ? PERS : g.l.slice());
+    else if (k === 'listo') dqListo(g.per ? PERS : g.l.slice(), I().confirma(b, { e, hoja: g.pop }));
   }
   // its keys, before anything under it (alTeclear): Tab goes round inside; in the list ↑ ↓, Home, End and the first letters move, Enter and
   // Space mark; Esc closes it. The Enter that opened it, held or pressed twice, answers nothing
@@ -2445,7 +2445,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   let creandoCampo = false;                    // a second Enter while the first is being saved: nothing (review of lot 5)
   async function crearDesdeCampo(q, ven) {     // q: whose, once it has been asked
     if (creandoCampo) return; creandoCampo = true;
-    try { await crearDesdeCampo0(q, ven); } finally { creandoCampo = false; }
+    try { return await crearDesdeCampo0(q, ven); } finally { creandoCampo = false; }
   }
   // the client chosen for a new task was deleted before saving it: it is made without them, and says so, as what Finanzas makes (D-888)
   const decirSin = (pide, r) => { const t = r && I().deQuien.sin(I().deQuien.lista(pide), r); if (t) I().toast(t, { ms: 6000, key: 'pp-sincli' }); };
@@ -2464,6 +2464,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     pintar();
     const n = campoN(ven); if (n) n.focus();
     if (!noSeVe(r, !ven) && !ven && EXT.portada) EXT.portada.creada(r);
+    return r;
   }
   let cerradaT = 0;
   const verCamp = id => { if (M.campanasUI && M.campanasUI.abrir) M.campanasUI.abrir(id, { t: 'pp' }); };
@@ -2842,13 +2843,13 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     if (est !== 'cancelado' && !n) { const ok = await estadoAplicar(id, est, ''); if (o.alFin) o.alFin(ok); return; }
     estadoPregunta(id, est, n, o);
   }
-  async function estadoAplicar(id, est, motivo) {
+  async function estadoAplicar(id, est, motivo, c) {   // c: what he confirms, its question already closed (D-1203)
     const X = I(), E = X.estado, r = estRec(id), antes = r ? E.de(r) : null, nombre = r ? r.name || r.txt : '';
     const res = await M.estadoCliente(id, est, { motivo });
-    if (!res || res.error) { X.toast('No se pudo cambiar el estado: ' + ((res && res.error) || 'error'), { ms: 7000 }); return false; }
+    if (!res || res.error) { if (c) c.quitar(); X.toast('No se pudo cambiar el estado: ' + ((res && res.error) || 'error'), { ms: 7000 }); return false; }
     const mens = (X.CL || []).some(c => c.id === id);
     const tab = mens && antes === 'activo' && est !== 'activo' ? ': sin pestaña arriba' : mens && est === 'activo' && antes !== 'activo' ? ': con su pestaña arriba' : '';
-    X.toast(`«${nombre}» pasa a «${E.nombre(est)}»${tab}.`, { key: 'estado-cli' });
+    if (c) c.ya('larga'); X.trasVisto(c, () => X.toast(`«${nombre}» pasa a «${E.nombre(est)}»${tab}.`, { key: 'estado-cli' }));
     if (st.on && page) pintar();
     return true;
   }
@@ -2866,11 +2867,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     const rc = el.getBoundingClientRect(), A = I().anchura, x = o.x != null ? o.x : A.barra() + A.util() / 2 - rc.width / 2, y = o.y != null ? o.y : innerHeight / 3;
     el.style.left = `${Math.max(A.barra() + 8, Math.min(x, innerWidth - rc.width - 8))}px`; el.style.top = `${Math.max(8, Math.min(y, innerHeight - rc.height - 8))}px`;
     let hecho = false;
-    const fin = async si => {
-      if (hecho) return; hecho = true;
+    const fin = async (si, ev) => {
+      if (hecho) return; hecho = true; const c = si && ev ? X.confirma(el.querySelector('[data-q="si"]'), { e: ev, hoja: el }) : null;
       const mot = si && est === 'cancelado' ? (el.querySelector('.pp-estq-m') || {}).value || '' : '';
-      const f = m.foco; cerrarMenu();
-      const ok = si ? await estadoAplicar(id, est, mot) : false;
+      const f = m.foco; if (c) c.tapa(); cerrarMenu();
+      const ok = si ? await estadoAplicar(id, est, mot, c) : false;
       if (o.alFin) o.alFin(ok);
       if (f && f.isConnected) f.focus({ preventScroll: true });
     };
@@ -2878,7 +2879,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(false); return; }
       if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('pp-estq-m') && !e.isComposing) { e.preventDefault(); e.stopPropagation(); fin(true); }
     } };
-    el.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) fin(b.dataset.q === 'si'); });
+    el.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) fin(b.dataset.q === 'si', e); });
     document.addEventListener('pointerdown', m.fuera, true); document.addEventListener('keydown', m.tecla, true);
     window.addEventListener('blur', cerrarMenu); window.addEventListener('resize', cerrarMenu);
     (el.querySelector('.pp-estq-m') || el.querySelector('[data-q="si"]')).focus();

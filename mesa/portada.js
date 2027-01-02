@@ -345,7 +345,7 @@
   }
   // Esc la cierra y el tabulador no sale de ella. Lo que se abra encima (la rueda de un filtro, una tarjeta grande, un menú) y lo que se esté arrastrando tienen antes sus teclas
   function venTecla(e) {
-    const el = venEl(), root = I().root(); if (!V || !el || G || P().CARD || P().st.arr || (M.controles && M.controles.abierto && M.controles.abierto()) || root.querySelector('.cpmenu, .detail:not([hidden]), .pp-ov, .pp-dq, .dv:not([hidden]), .av-pop, .lock')) return;
+    const el = venEl(), root = I().root(); if (!V || !el || G || P().CARD || P().st.arr || (M.controles && M.controles.abierto && M.controles.abierto()) || [...root.querySelectorAll('.cpmenu, .detail:not([hidden]), .pp-ov, .pp-dq, .dv:not([hidden]), .av-pop, .lock')].some(x => !x.closest('[data-visto]'))) return;
     if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); venCerrar(true); return; }
     if (e.key === 'Enter' && D.activeElement && D.activeElement.matches('[data-pp="trango"]')) { e.preventDefault(); if (V.k === 'tareas') { const s = P().st; if (s.vista === 'mes') s.tmes = 0; else s.tsem = 0; P().pintar(); } return; }
     if (e.key === 'Enter' && D.activeElement === el.querySelector('.pt-vh h2') && VENTANAS[V.k].clic) { e.preventDefault(); VENTANAS[V.k].clic('pt-vhoy', D.activeElement, { detail: 2 }); return; }   // en el título, como el doble clic
@@ -519,16 +519,17 @@
   const SU_WEB = { red: 'En su web sigue por aprobar: sube con el próximo envío.', sesion: 'No has entrado en la web de los clientes: sube con el próximo envío.', cambios: 'Tiene más cambios sin enviar: su web cambia cuando se los envíes.', cliente: 'El cliente acaba de contestar en su web: míralo en su tablero.' };
   async function aprobar(el, e) {
     const ya = (e && e.detail > 1) || performance.now() - tApr < 700; tApr = performance.now(); if (ya || VAN.has(el.dataset.id)) return;   // VAN: las que aún se están guardando
-    const id = el.dataset.id; VAN.add(id); try { await aprobarla(id); } finally { VAN.delete(id); }
+    const id = el.dataset.id; VAN.add(id); const c = I().confirma(el, { e }); try { await aprobarla(id, c); } finally { VAN.delete(id); if (c) c.suelta(); }
   }
-  async function aprobarla(id) {
+  async function aprobarla(id, c) {   // c: what he confirms (D-1204)
+    const siguen = () => (venEl() ? venEl().querySelectorAll('.pt-ef') : []);
     const p = P(), X = I(), x = laDe(id); if (!x) return; const t0 = datos(p.calcular(p.D)).tiene(x);   // desde cuándo la tenía: al deshacer, mientras su web vuelve, sigue diciéndolo (VUELVE)
     const filas = [...venEl().querySelectorAll('.pt-ef')], sig = filas[filas.findIndex(f => f.dataset.id === id) + 1], sigId = sig && sig.querySelector('[data-pp="pt-vapr"]') ? sig.dataset.id : null, key = 'pt-apr-' + id;
     const foco = () => { const a = D.activeElement, v = venEl(); if (v && (!a || a === D.body)) ((sigId && v.querySelector(`.pt-ef[data-id="${window.CSS.escape(sigId)}"] [data-pp="pt-vapr"]`)) || v.querySelector('.pt-v')).focus({ preventScroll: true }); };
     if (x.tipo !== 'post') {
       if (!(await entregable(x, 'aprobar', 'aprobado'))) { avisa('No se ha podido aprobar. Vuelve a intentarlo.', { key }); await p.refrescar(); return; }
-      const paso = p.H.u[p.H.u.length - 1]; await p.refrescar(); foco();
-      avisa('Aprobada.', { action: 'Deshacer', ms: 6000, key, onAction: async () => { if (p.H.u[p.H.u.length - 1] === paso) await p.deshacer(false); else await entregable(x, 'aprobado', 'aprobar'); await p.refrescar(); } });
+      const paso = p.H.u[p.H.u.length - 1]; if (c) c.ya('sola', siguen); await p.refrescar(); foco();
+      I().trasVisto(c, () => p.H.u[p.H.u.length - 1] === paso && avisa('Aprobada.', { action: 'Deshacer', ms: 6000, key, onAction: async () => { if (p.H.u[p.H.u.length - 1] === paso) await p.deshacer(false); else await entregable(x, 'aprobado', 'aprobar'); await p.refrescar(); } }));
       return;
     }
     const o = await X.espera.aprobar(x.B.key, x.s.id);
@@ -544,7 +545,8 @@
       if (M.web && M.web.estadoYa) { if (t0) VUELVE.set(id, t0); M.web.estadoYa(v.s, v.B, x.clientes).catch(() => 'red').then(w => { VUELVE.delete(id); if (w) avisa('Vuelve a «En revisión». ' + (w === 'cambios' || w === 'cliente' ? SU_WEB[w] : 'En su web sigue aprobada: cambia con el próximo envío.'), { key, ms: 7000 }); return p.refrescar(); }).catch(() => 0); }
       await p.refrescar(); return true;
     }, yo = { n: X.zN(), volver, que: suNombre(x) }; APR.push(yo); if (APR.length > 30) APR.shift();
-    const dilo = (t, ms) => avisa(t, { action: 'Deshacer', ms, key, onAction: volver });
+    if (c) c.ya('sola', siguen);
+    const dilo = (t, ms) => X.trasVisto(c, () => { if (!vuelta) avisa(t, { action: 'Deshacer', ms, key, onAction: volver }); });   // undone meanwhile with ⌘Z: nothing to say
     dilo(o.medio ? 'Aprobada. Su colaboración se pone al día al abrir el otro tablero.' : 'Aprobada.', 6000);
     if (M.web && M.web.estadoYa) M.web.estadoYa(o.s, o.B, x.clientes).then(w => { if (w && !vuelta) dilo('Aprobada. ' + SU_WEB[w], 8000); });   // su web, sola y al momento (D-925); si no puede, se dice
     await p.refrescar(); foco();
@@ -733,7 +735,7 @@
     else if (k === 'hora') { if (T.rh) { horaVale(); horaCierra(); } else horaAbre(); }
     else if (k === 'listo') { horaVale(); horaCierra(); }
     else if (k === 'sinh') { tN().hora = ''; if (T.rh) horaCierra(); P().camposNueva(T.ven); calDibuja(); avDibuja(); }
-    else if (k === 'crear') campoCrear(e.detail > 0);
+    else if (k === 'crear') campoCrear(e.detail > 0, b, e);
   }
   const FLE = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
   function tTecla(e) {
@@ -751,11 +753,12 @@
     }
     return false;
   }
-  function campoCrear(raton) {
+  async function campoCrear(raton, b, e) {
     const p = P(), ven = T.ven, i = tCampo(); if (T.rh) { horaVale(); horaCierra(); }
     if (!i.value.trim()) { i.focus({ preventScroll: true }); avisa('Escribe antes la tarea.', { key: 'pt-tdo' }); return; }
     if (p.nuevaDe(ven) == null) return tFalta(true);
-    cerrar(true); if (raton) unSolo(); p.crearDesdeCampo(undefined, ven);
+    const c = raton ? I().confirma(b, { e, hoja: T.pop }) : null; if (c) c.tapa();   // D-1203
+    cerrar(true); if (raton) unSolo(); const r = await p.crearDesdeCampo(undefined, ven); if (c) { if (r) c.ya('larga'); else c.quitar(); }
   }
   // creada con el ratón, el segundo clic de uno doble cae en lo que había debajo: no pulsa nada ni se lleva el foco
   // Lo que se va al pulsarlo deja a otra cosa debajo del ratón: el segundo clic de uno doble no la toca. Con el teclado, nada

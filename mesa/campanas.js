@@ -664,7 +664,7 @@
     det.querySelector('.card.dlg').classList.add('cmp-dlgc');
     if (M.controles && M.controles.mejorar) M.controles.mejorar(f);
     const err = f.querySelector('.ferr'), di = m => { err.textContent = m; err.hidden = !m; };
-    f.addEventListener('submit', async ev => { ev.preventDefault(); const b = f.querySelector('[type="submit"]'); b.disabled = true; let m = null; try { m = await alGuardar(f); } catch (e) { m = String((e && e.message) || e); } if (m) { di(m); b.disabled = false; return; } X.closeDetail(); });
+    f.addEventListener('submit', async ev => { ev.preventDefault(); const b = f.querySelector('[type="submit"]'), c = X.confirma(b, { e: ev }); b.disabled = true; let m = null; try { m = await alGuardar(f); } catch (e) { m = String((e && e.message) || e); } if (m) { if (c) c.quitar(); di(m); b.disabled = false; return; } X.closeDetail(c, 'larga'); });   // c: D-1203
     const bd = f.querySelector('[data-cmp-del]'); if (bd) bd.addEventListener('click', async () => { X.closeDetail(); await borrar(); });
     const pr = f.querySelector('input[type="text"]'); if (pr) { pr.focus(); pr.select(); }
     return f;
@@ -975,9 +975,9 @@
       if (!nombre) { di('Ponle un nombre.'); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { di('Elige la fecha de su día clave.'); return; }
       const m = otroCliente({ cliente: quien }, nombre) || otroCliente({ cliente: quien }, diaClave); if (m) { di(m); return; }
-      const b = f.querySelector('[type="submit"]'); b.disabled = true;
-      let r = null; try { r = await K().nueva({ cliente: quien, nombre, diaClave: diaClave || 'Apertura', fecha, aprox }); } catch (e) { di(String((e && e.message) || e)); b.disabled = false; return; }
-      X.closeDetail();
+      const b = f.querySelector('[type="submit"]'), c = X.confirma(b, { e: ev }); b.disabled = true;
+      let r = null; try { r = await K().nueva({ cliente: quien, nombre, diaClave: diaClave || 'Apertura', fecha, aprox }); } catch (e) { if (c) c.quitar(); di(String((e && e.message) || e)); b.disabled = false; return; }
+      X.closeDetail(c, r ? 'larga' : false);
       if (!r) return;
       const p = P(); if (p) p.hacerCamp(r.id, null, r);
       // chosen in the logo's menu, another client than where it was: «‹ <client>» goes to that client's board (B6 of lot 4's review)

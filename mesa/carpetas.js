@@ -431,8 +431,8 @@
     const form = I().root().querySelector('.detail form[data-form="cp-nueva"]');
     form.addEventListener('submit', e => {
       e.preventDefault(); e.stopPropagation();
-      const r = M.crearCarpeta(form.nombre.value, padre);
-      I().closeDetail();
+      const c = I().confirma(e.submitter, { e }), r = M.crearCarpeta(form.nombre.value, padre);
+      I().closeDetail(c, r.error || r.ya ? false : 'larga');
       if (r.error) I().toast(r.error); else if (r.ya) I().toast('Ya hay una carpeta con ese nombre aquí.');
     });
   }

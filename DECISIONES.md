@@ -893,6 +893,9 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1112 · 02/01/2027 · El envío a la web, en la ventana de los avisos: un botón que se llena con lo que de verdad ha subido y acaba en un tic, «Enviado», un momento
 - D-1113 · 02/01/2027 · La pastilla de un selector se desliza a la opción elegida en 0,22 s: «Feed · Historias» en el Mac y los del iPhone; con el teclado, al momento
 - D-1114 · 02/01/2027 · iPhone: al marcar una tarea, la casilla se llena en 0,12 s y su tic crece en 0,22 s; al desmarcarla, 0,1 s
+- D-1212 · 02/01/2027 · Safari: una foto leída del disco se copia a memoria antes de volver a guardar su ficha (si no, se queda en gris o se pierde); en Chrome no se copia nada
+- D-1213 · 02/01/2027 · Una miniatura guardada que ya no se puede leer vuelve a bajar de la nube en vez de quedarse en gris, tres veces como mucho
+- D-1214 · 02/01/2027 · Safari: una tarea con foto se cambia, se borra y vuelve con ⌘Z sin perder la foto ni el cambio
 
 ## Sustituidas
 

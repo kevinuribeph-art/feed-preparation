@@ -62,6 +62,7 @@
     '36-inicio-mesa.js',                        // la fecha y las cuatro tarjetas de arriba del inicio
     '37-varios-aparatos.js',                    // varios aparatos a la vez: el motor de cambios
     '38-animaciones.js',                        // lo que se mueve al cambiar algo
+    '39-fotos-en-safari.js',                    // las fotos que se vuelven a guardar
     '99-pasar.js',                              // el botón, `?auto` y `?solo=`: siempre el último
   ];
   // ---- /índice ----

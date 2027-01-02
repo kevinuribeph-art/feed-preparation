@@ -310,7 +310,7 @@
 #mesa .en-ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px 12px;margin:0 0 10px 32px;padding:12px;border-radius:var(--r-md);background:var(--bg-2)}
 #mesa .en-ed .en-w{grid-column:span 1}#mesa .en-ed .mx-f{display:flex;width:100%}#mesa .en-ed .mx-f .mx-in{flex:1;min-width:0}#mesa .en-ed label{display:block;margin:0 0 5px;font-size:12px;font-weight:400;color:var(--ink-2)}
 #mesa .en-acc{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:8px}
-#mesa .en-mas{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0;padding:6px 8px 6px 4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:400;color:var(--acc-ink);cursor:pointer}
+#mesa .en-mas{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0;padding:6px 8px 6px 4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:400;color:var(--acc-ink);cursor:pointer;transition:transform var(--d1) var(--ease)}#mesa .en-mas:active{transform:scale(.96)}
 #mesa .en-mas:hover{background:var(--acc-soft)}#mesa .en-mas svg{width:16px;height:16px}
 #mesa .en-acu{display:block;width:100%;margin:2px 0 10px;padding:4px 0;border:0;background:none;font:inherit;font-size:13px;line-height:1.45;text-align:left;color:var(--ink-2);cursor:pointer}
 #mesa .en-acu:hover{color:var(--ink)}

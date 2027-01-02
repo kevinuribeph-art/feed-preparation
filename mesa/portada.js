@@ -482,7 +482,7 @@
     const suya = x.clientes.map(c => ({ c, r: X.envDe(x.s, { client: c }) })), con = suya.filter(y => y.r && y.r.visible !== false && y.r.estado === 'por_aprobar');   // de una colaboración, quién la tiene si no la tienen los dos
     const desde = t ? `${con.length && con.length < suya.length ? con.map(y => nombre(y.c)).join(' y ') + ' lo tiene' : 'Lo tiene'} desde ${n ? `el ${elDia(X.localDay(t))}, ${pl(n, 'día', 'días')}` : 'hoy'}` : suya.some(y => y.r) ? 'En su web no sale por aprobar' : X.espera.leido() ? 'Aún no se la has enviado' : 'No se ha podido leer si se la has enviado';
     return filaEsp(x, `${quien}, sale el ${elDia(x.dia)}`, `<p${pronto}>${esc(desde)}</p>${t ? `<p class="s">${!dr ? 'Aún no se lo has recordado' : dr === d.hoy ? 'Se lo has recordado hoy' : `Se lo recordaste el ${elDia(dr)}`}</p>` : ''}`,
-      (t ? boton('pt-vcop', x, 'Copiar recordatorio', 'btn') : abrirla(x)) + boton('pt-vapr', x, 'Marcar aprobada'));
+      (t ? boton('pt-vcop', x, 'Copiar recordatorio', 'btn').replace('>Copiar recordatorio<', '><span>Copiar recordatorio</span><') : abrirla(x)) + boton('pt-vapr', x, 'Marcar aprobada'));
   }
   // lo que escribe el cliente entra como texto. De una colaboración, lo último, y de quién es
   function filaPide(x, d) {
@@ -499,7 +499,14 @@
     const suyo = x.clientes.map(c => X.envDe(x.s, { client: c })).find(r => r && r.nombre), t = `Hola, tienes por aprobar «${suyo ? suyo.nombre : suNombre(x)}», que sale el ${elDia(x.dia)}. Lo ves en clientes.uribevisuals.studio. ¡Gracias!`;
     try { await navigator.clipboard.writeText(t); } catch (e) { avisa('No se ha podido copiar el recordatorio. Vuelve a intentarlo.', { key: 'pt-cop' }); return; }
     let n = 0; try { n = await X.espera.recordar(x.s.id); } catch (e) { /* se dice abajo */ }
-    avisa(n ? `Copiado: «${t}»` : 'Copiado, pero no se ha podido apuntar que se lo has recordado.', { key: 'pt-cop', ms: 6000 }); await P().refrescar();
+    avisa(n ? `Copiado: «${t}»` : 'Copiado, pero no se ha podido apuntar que se lo has recordado.', { key: 'pt-cop', ms: 6000 }); await P().refrescar(); copiado(el.dataset.id);
+  }
+  // Su visto, delante del texto y ya pintada la fila (D-1197): el texto le deja el sitio y el botón mide lo mismo
+  function copiado(id) {
+    const b = enPag(`.pt-v [data-pp="pt-vcop"][data-id="${window.CSS.escape(id)}"]`), m = I().mueve; if (!b) return; const v = b.querySelector('.pt-cv'); if (v) v.remove();
+    b.insertAdjacentHTML('afterbegin', `<i class="pt-cv" aria-hidden="true">${P().ICO.hecho}</i>`); b.classList.add('ya'); const y = b.firstChild;
+    if (m && !m.tecla()) { m.boton.visto(y.firstChild); m.anima(b.lastElementChild, { transform: 'none' }, { transform: getComputedStyle(b.lastElementChild).transform }, 200); }
+    setTimeout(() => { if (y.isConnected) { y.remove(); b.classList.remove('ya'); } }, 1800);
   }
   // un entregable de campaña, de un estado a otro: un paso del ⌘Z de la página, como en su campaña
   async function entregable(x, de, a) {
@@ -900,17 +907,19 @@
     const p = P(), id = el.dataset.id, ent = !!id && id.includes('|'), hoy = I().hoy(), filas = [...venEl().querySelectorAll('.pt-rf')], i = filas.findIndex(f => f.dataset.id === id), sig = filas[i + 1] || filas[i - 1], sigId = sig && sig.dataset.id;
     const foco = () => { tRet = performance.now(); const a = D.activeElement, v = venEl(); if (V && V.k === 'retr' && v && (!a || a === D.body)) ((sigId && v.querySelector(`.pt-rf[data-id="${window.CSS.escape(sigId)}"] .pt-rti`)) || v.querySelector('.pt-v')).focus({ preventScroll: true }); };
     // un entregable: lo que se le hace, su aviso y su vuelta atrás
+    let visto = null;
     const enSu = async (fn, txt) => {
       const c0 = id.split('|')[0], x0 = ((I().camp.get(c0) || {}).entregables || []).find(y => y.id === id.split('|')[1]), n = await enEntregable(id, y => y.estado !== 'hecho' && y.estado !== 'aprobado', fn);
       if (!n) { avisa('No se ha podido guardar. Vuelve a intentarlo.', { key: 'pt-ret' }); await p.refrescar(); return; }
-      const paso = p.H.u[p.H.u.length - 1]; await p.refrescar();
+      const paso = p.H.u[p.H.u.length - 1]; await visto; await p.refrescar();
       avisa(txt(x0.nombre || 'Entregable'), { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: async () => { if (p.H.u[p.H.u.length - 1] === paso) await p.deshacer(false); else avisa('Ha cambiado algo después: deshazlo con ⌘Z o en su campaña.', { key: 'pt-ret' }); await p.refrescar(); } });
     };
     const dia = d => (ent ? enSu(y => { delete y.d; y.fecha = d; }, t => `«${t}» pasa ${alDia(d, hoy)}.`) : pasar([id], d));
     if (k === 'pt-rtod') { await pasar(retrasadas(datos(p.calcular(p.D))).filter(x => x.k).map(x => x.k.id), hoy); foco(); return; }
     if (k === 'pt-rok') {
+      visto = hechoYa(el, e); p.alVer(visto);
       if (ent) await enSu(y => { y.estado = 'hecho'; }, t => `«${t}», hecho.`);
-      else { const r = p.TK.get(id), antes = r && p.copia(r); if (r && (await p.marcar(id, true))) { const paso = p.H.u[p.H.u.length - 1], luego = p.copia(p.TK.get(id)); p.pintar(); avisa(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, [antes], [luego]) }); } else await p.refrescar(); }
+      else { const r = p.TK.get(id), antes = r && p.copia(r); if (r && (await p.marcar(id, true))) { const paso = p.H.u[p.H.u.length - 1], luego = p.copia(p.TK.get(id)); await visto; p.pintar(); avisa(`«${r.txt}», hecha.`, { action: 'Deshacer', ms: 6000, key: 'pt-ret', onAction: () => volver(paso, [antes], [luego]) }); } else await p.refrescar(); }
     } else if (k === 'pt-rdel') { if (ent) await enSu((y, r) => { r.entregables = r.entregables.filter(z => z !== y); }, t => `«${t}», borrado.`); else await p.eliminar(id); }
     else if (k === 'pt-rdia') {
       const v = el.dataset.v; if (v === 'otro') { p.pedirFecha(el.getBoundingClientRect(), { valor: '', alCerrar: () => { const b = venEl() && venEl().querySelector(`.pt-rf[data-id="${window.CSS.escape(id)}"] [data-v="otro"]`); if (b && (!D.activeElement || D.activeElement === D.body)) b.focus({ preventScroll: true }); } }, x => { if (x) dia(x).then(foco); }); return; }
@@ -1049,6 +1058,7 @@
   // Al cobrar una, la siguiente ocupa su sitio: un doble clic, o la tecla Intro sin soltar, no la cobran; si era la última, tampoco abre
   // Ingresos encima del «Deshacer». Con el teclado, el foco va al título de la tarjeta, nunca al círculo de la siguiente
   let tCobro = -1e9;
+  const hechoYa = (el, e) => { const m = I().mueve; return m && m.boton ? m.boton.hecho(el, e) : null; };   // su círculo se llena y su visto se dibuja antes de que la fila se vaya (D-1194)
   const seguida = e => (e && e.detail > 1) || performance.now() - tCobro < 500;
   const alTitulo = () => { const a = D.activeElement, t = enPag('.pt-t[data-t="cob"] h2'); if (t && (!a || a === D.body)) (t.querySelector('button') || t).focus({ preventScroll: true }); };
   function clic(k, el, e) {
@@ -1056,7 +1066,7 @@
     if (k === 'pt-prog') venAbrir('prog');
     else if (k === 'pt-esp') venAbrir('esp');
     else if (k === 'pt-cob') { if (I().finanzas && !seguida(e)) I().finanzas.ir('ingresos'); }
-    else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) { unaVez(e); p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); } }   // si era la última, la tarjeta se encoge y sube la de debajo
+    else if (k === 'pt-cobrar') { const ya = seguida(e); tCobro = performance.now(); if (!ya) { unaVez(e); p.alVer(hechoYa(el, e)); p.cobrar(el.dataset.id).then(() => { if (e && !e.detail) alTitulo(); }); } }   // si era la última, la tarjeta se encoge y sube la de debajo
     else if (k === 'pt-dent') unaVez(e);
     else if (k === 'pt-tar') { const hoy = I().hoy(), m = miraD(hoy); venAbrir('tareas', { vista: m.v === 'm' ? 'mes' : 'semana', sem: Math.round(p.difD(cuentas.lunes(hoy), m.l) / 7) }); }   // por lo que se está mirando
     else if (k === 'pt-retr') venAbrir('retr', { dia: !!el.closest('.pt-dia') });
@@ -1202,7 +1212,7 @@
 #mesa .pt-fn{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;white-space:nowrap}#mesa .pt-fn>span{min-width:0;overflow:hidden;text-overflow:ellipsis}#mesa .pt-fn small{flex:none;font-size:12.5px;color:var(--mute)}#mesa .pt-fn .red{color:var(--red)}
 #mesa .pt-f>b{flex:none;font-weight:800;white-space:nowrap}
 #mesa .pt-o{position:relative;flex:none;display:grid;place-items:center;width:19px;height:19px;margin:0;padding:0;border:1.6px solid var(--mute);border-radius:50%;background:none;color:transparent;cursor:pointer;transition:border-color var(--d1) var(--ease),color var(--d1) var(--ease),transform var(--d1) var(--ease)}
-#mesa .pt-o::before{content:'';position:absolute;inset:-8px}#mesa .pt-o svg{width:12px;height:12px;stroke-width:3}#mesa .pt-o:hover{border-color:var(--ok);color:var(--ok)}
+#mesa .pt-o::before{content:'';position:absolute;inset:-8px}#mesa .pt-o svg{width:12px;height:12px;stroke-width:3}#mesa .pt-o:hover{border-color:var(--ok);color:var(--ok)}#mesa .pt-o.va{border-color:var(--ok);background:var(--ok);color:var(--panel)}
 #mesa .pt-t .pt-no{margin:14px 0 0;font-size:13.5px;line-height:1.4;color:var(--ink-2)}
 /* estrecha: el número baja, lo de la derecha se va debajo y del tercer cliente queda la foto; nada se corta */
 @container (max-width:300px){#mesa .pt-n{font-size:32px}#mesa .pt-w{gap:4px}#mesa .pt-pil{padding:3px 8px;font-size:11.5px}#mesa .pt-t .pt-b{margin:10px 0 8px}#mesa .pt-f{gap:8px;font-size:13.5px}#mesa .pt-fn{gap:5px}#mesa .pt-fn small{font-size:12px}
@@ -1256,7 +1266,7 @@
 #mesa .pt-ef .pt-pf{flex:none;width:64px;height:80px;border-radius:9px}
 #mesa .pt-ex{flex:1;min-width:0;overflow-wrap:anywhere}#mesa .pt-ex :is(h4,p){margin:0;font-size:14.5px;font-weight:400;line-height:1.35;color:var(--ink)}
 #mesa .pt-ex h4{font-size:17px;font-weight:800;letter-spacing:-.01em}#mesa .pt-ex .s{font-size:13px;color:var(--mute)}#mesa .pt-ex .amb{color:var(--chg)}#mesa .pt-ex .mot{white-space:pre-line;color:var(--acc-ink)}
-#mesa .pt-eb{flex:none;display:flex;flex-wrap:wrap;gap:8px}#mesa .pt-eb :is(.btn,.btn2){min-height:36px;padding:0 14px;font-size:13.5px;white-space:nowrap}#mesa .pt-eb .btn2{border-color:transparent;background:var(--bg-2)}#mesa .pt-eb .btn2:hover{border-color:transparent;background:var(--bg-3)}
+#mesa .pt-eb{flex:none;display:flex;flex-wrap:wrap;gap:8px}#mesa .pt-eb :is(.btn,.btn2){min-height:36px;padding:0 14px;font-size:13.5px;white-space:nowrap}#mesa [data-pp="pt-vcop"]{position:relative}#mesa [data-pp="pt-vcop"]>span{display:inline-block}#mesa .pt-cv{position:absolute;left:5px;top:50%;width:15px;height:15px;margin-top:-7.5px}#mesa .pt-cv svg{display:block;width:15px;height:15px;stroke-width:2.6}#mesa [data-pp="pt-vcop"].ya>span{transform:translateX(7px)}#mesa .pt-eb .btn2{border-color:transparent;background:var(--bg-2)}#mesa .pt-eb .btn2:hover{border-color:transparent;background:var(--bg-3)}
 #mesa .pt-vb .pt-ev{margin:0;padding:16px 0 14px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 #mesa .pt-vb .pt-en{margin:0 0 12px;padding:10px 13px;border-radius:10px;background:var(--bg-2);font-size:13.5px;line-height:1.4;color:var(--ink-2)}
 #mesa .pt-vl{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 19px;min-height:24px;margin:12px 0 0;font-size:13px;color:var(--mute)}#mesa .pt-vl span{display:inline-flex;align-items:center;gap:7px}
@@ -1275,6 +1285,10 @@
 #mesa .pt-bf{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;height:30px;margin-left:-6px;border-radius:15px;color:var(--ink2,var(--ink-2))}#mesa .pt-bf.act{background:var(--acc-soft);color:var(--acc-ink-p)}
 #mesa :is(.pt-bfb,.pt-bfx){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:30px;height:30px;margin:0;padding:0 7px;border:0;border-radius:15px;background:none;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;color:inherit;cursor:pointer;transition:background var(--d1) var(--ease),transform var(--d1) var(--ease)}
 #mesa .pt-bfb svg{flex:none;width:16px;height:16px}#mesa .pt-bf.act .pt-bfb{min-width:0;padding:0 3px 0 9px}#mesa .pt-bfb span{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}#mesa .pt-bfx{flex:none;min-width:26px;padding:0}#mesa .pt-bfx svg{width:13px;height:13px}
+#mesa .pt-mf:is(.b1,.b2,.b3,circle){opacity:0}#mesa [aria-expanded="true"] .pt-mf{opacity:1}   /* open, its lines are sliders (D-1192): each in two, with its knob between; closed, the lines of always, whole */
+#mesa [aria-expanded="true"] .pt-mf.a1{transform:translateX(1.217px) scaleX(.5944)}#mesa [aria-expanded="true"] .pt-mf.b1{transform:translateX(17.85px) scaleX(.15)}#mesa [aria-expanded="true"] .pt-mf.c1{transform:translateX(4px)}
+#mesa [aria-expanded="true"] .pt-mf.a2{transform:translateX(1.11px) scaleX(.27)}#mesa [aria-expanded="true"] .pt-mf.b2{transform:translateX(2.81px) scaleX(1.07)}#mesa [aria-expanded="true"] .pt-mf.c2{transform:translateX(-4px)}
+#mesa [aria-expanded="true"] .pt-mf.a3{transform:translateX(-18.75px) scaleX(2.175)}#mesa [aria-expanded="true"] .pt-mf.b3{transform:translateX(4.55px) scaleX(1.175)}#mesa [aria-expanded="true"] .pt-mf.c3{transform:translateX(2px)}
 #mesa .pt-bf:not(.act) .pt-bfb:is(:hover,[aria-expanded="true"]){background:var(--bg-3);color:var(--ink)}#mesa .pt-bf.act :is(.pt-bfb,.pt-bfx):hover{background:color-mix(in srgb,var(--acc) 16%,transparent)}
 #mesa .pt-vnv{flex:none;display:inline-flex;align-items:center;gap:4px;margin:0 auto}#mesa .pt-vnv .pt-vi{margin:0}#mesa .pt-vnv .pp-ant svg{rotate:180deg}#mesa .pt-vnv b{min-width:124px;padding:3px 6px;border-radius:8px;font-size:15px;font-weight:600;text-align:center;white-space:nowrap;cursor:default;-webkit-user-select:none;user-select:none}
 #mesa .pt-vht .pt-vx{margin-left:0}

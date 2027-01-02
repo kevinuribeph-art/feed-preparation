@@ -28,6 +28,7 @@
   // ---------- iconos (Lucide, ISC; un trazo) ----------
   const P = {
     estado: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>',   // Lucide circle-dot: el estado de un cliente, al deslizar su tarjeta (D-643)
+    campanaSi: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/>',   // con sus ondas: va a sonar (D-1196)
     campana: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',   // Lucide bell: los avisos (D-474)
     engranaje: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',   // Lucide «settings»: «Ajustes», en la cabecera de Hoy (D-522)
     menos: '<path d="M5 12h14"/>',   // Lucide «minus»: the steppers of a campaign's sheets (D-423)
@@ -72,6 +73,7 @@
     recarga: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'
   };
   const ic = (n, sw = 1.75) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[n] || ''}</svg>`;
+  const suena = t => t !== 'Sin aviso' && t !== 'Apagado', icAviso = t => ic(suena(t) ? 'campanaSi' : 'campana');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lsG = k => { try { return W.localStorage.getItem(k); } catch (e) { return null; } };
   const lsS = (k, v) => { try { if (v == null) W.localStorage.removeItem(k); else W.localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
@@ -267,7 +269,7 @@
 #movil .cap-h h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em}
 #movil .cap-h .lnk{color:var(--acc-ink);font-weight:400;min-height:var(--tap);display:flex;align-items:center}
 #movil .mv-copia{display:grid;place-items:center;flex:none;width:var(--tap);height:var(--tap);margin-right:auto;border-radius:10px;color:var(--acc-ink)}   /* junto al título (D-901) */
-#movil .mv-copia svg{width:20px;height:20px}#movil .mv-copia:active{background:var(--bg-2)}
+#movil .mv-copia svg{grid-area:1/1;width:20px;height:20px}#movil .mv-copia:active{background:var(--bg-2)}
 #movil .cap-b{padding:14px 16px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line2);font-size:16px;line-height:1.5;white-space:pre-line}
 #movil .cap-b .tono{display:block;margin-top:12px;font-size:14px;color:var(--mute)}
 #movil .cap-b .tono b{color:var(--acc-ink);font-weight:400}
@@ -594,7 +596,7 @@
 #movil .mal button{flex:none;height:var(--tap);padding:0 14px;border-radius:12px;background:var(--panel-2);color:var(--ink);font-weight:600}
 #movil .cifra:disabled{opacity:1}
 #movil .cifra:disabled .v,#movil .cifra:disabled .k{color:var(--faint)}
-#movil .cifra:active:not(:disabled){transform:scale(.97)}
+#movil .cifra:active:not(:disabled){transform:scale(.96)}
 #movil .cifra{transition:transform var(--d1) var(--ease),background var(--d1) var(--ease)}
 #movil .mas{display:block;width:100%;min-height:var(--tap);color:var(--acc-ink);font-weight:400;font-size:15px}
 
@@ -696,8 +698,11 @@
 #movil .hoja .txt{font-size:16px;line-height:1.5;white-space:pre-line;color:var(--ink)}
 #movil .hoja .txt .marca-x{color:var(--mute);text-decoration:line-through}
 #movil .btn:disabled{opacity:.5}
-#movil .btn:active:not(:disabled){transform:scale(.97)}
+#movil .btn:active:not(:disabled){transform:scale(.96)}
 #movil .btn{transition:transform var(--d1) var(--ease),opacity var(--d1) var(--ease)}
+/* every button sinks when pressed (D-1198); the rows, the switches and the tabs, as always */
+#movil :is(.ib,.lnk,.chip,.seg button,.enviar,.back,button.nube,.casilla,.sd,.cd,.mal button,.mv-copia,.mv-tfil,.mv-ficha,.mv-cest,.mv-av-ch,.mv-av-hb,.mv-av-cb,.mv-tacc){transition:transform var(--d1) var(--ease)}#movil :is(.ib,.lnk,.chip,.seg button,.enviar,.back,button.nube,.casilla,.sd,.cd,.mal button,.mv-copia,.mv-tfil,.mv-ficha,.mv-cest,.mv-av-ch,.mv-av-hb,.mv-av-cb,.mv-tacc):active:not(:disabled){transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){#movil :is(.btn,.cifra,.mv-dosb button,.ib,.lnk,.chip,.seg button,.enviar,.back,button.nube,.casilla,.sd,.cd,.mal button,.mv-copia,.mv-tfil,.mv-ficha,.mv-cest,.mv-av-ch,.mv-av-hb,.mv-av-cb,.mv-tacc):active:not(:disabled){transform:none}}
 #movil .estado-op:disabled{opacity:.55}
 #movil .estado-op .porque{display:block;font-size:13px;color:var(--red);font-weight:400;text-wrap:balance}#movil .estado-op:disabled .es{padding:7px 0}   /* only an option with its reason (D-756): the others keep their 54 px */
 #movil .toast{transform:translateY(12px);opacity:0;transition:transform .3s var(--ease),opacity .3s var(--ease);pointer-events:none}
@@ -770,7 +775,7 @@
    el nombre no se mueve al marcarlo, y su hueco está reservado en todas las filas, así que rueda.js ya mide los nombres sin él. Las burbujas, en una línea que se desliza: con una más, la rueda no se mueve bajo el dedo */
 #movil .mv-dosb{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
 #movil .mv-dosb button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;padding:16px 8px;border-radius:16px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);font-size:17px;font-weight:600;color:var(--ink);touch-action:manipulation;transition:transform var(--d1) var(--ease)}
-#movil .mv-dosb button:active{transform:scale(.97)}
+#movil .mv-dosb button:active{transform:scale(.96)}
 #movil .mv-dosb svg{width:24px;height:24px}
 #movil .mv-dq .seg{margin:0}#movil .mv-hueco{visibility:hidden}
 #movil .mv-dq .seg button{display:flex;align-items:center;justify-content:center;gap:7px}
@@ -2431,8 +2436,8 @@
   // botón en el campo (D-582), en acento si lleva su propio aviso, con lo entero en su nombre
   function nbCampana(st, fecha, x) {   // fecha: su día; aún sin hora, «Ese día» (D-856); x: su barra
     const propio = Array.isArray(st.aviso), a = nbAviso(st, x), t = avTipoVer('tar'), corto = propio ? M.avisos.corto(a, fecha) : Array.isArray(a) ? (a.length ? M.avisos.corto(a, fecha) : 'Sin aviso') : t.on ? M.avisos.corto(t.cuando, fecha) : 'Sin aviso';
-    if (x.fijo) return `<button type="button" class="ib${propio ? ' puesta' : ''}" data-a="naviso" aria-label="${esc('Aviso: ' + (propio ? M.avisos.texto(st.aviso, fecha) : avComoTxt('tar', '', '', fecha)))}"${sinRed() ? ' disabled' : ''}>${ic('campana')}</button>`;
-    return `<button type="button" class="chip${propio ? '' : ' mv-nb-avno'}" data-a="naviso" aria-label="${esc('Aviso: ' + (Array.isArray(a) ? M.avisos.texto(a, fecha) : avComoTxt('tar', '', '', fecha)))}"${sinRed() ? ' disabled' : ''}>${ic('campana')}${esc(corto)}</button>`;
+    if (x.fijo) return `<button type="button" class="ib${propio ? ' puesta' : ''}" data-a="naviso" aria-label="${esc('Aviso: ' + (propio ? M.avisos.texto(st.aviso, fecha) : avComoTxt('tar', '', '', fecha)))}"${sinRed() ? ' disabled' : ''}>${icAviso(corto)}</button>`;
+    return `<button type="button" class="chip${propio ? '' : ' mv-nb-avno'}" data-a="naviso" aria-label="${esc('Aviso: ' + (Array.isArray(a) ? M.avisos.texto(a, fecha) : avComoTxt('tar', '', '', fecha)))}"${sinRed() ? ' disabled' : ''}>${icAviso(corto)}${esc(corto)}</button>`;
   }
 
   // ---------- deslizar una fila (D-388; apple-design): una tarea o una nota, hacia la izquierda ----------
@@ -2543,7 +2548,7 @@
     const de = h.post ? `De la publicación ${esc((v.posts.find(p => p.id === h.post) || {}).nombre || '')}` : '';
     const ref = `his|${v.key}|${h.id}`, ok = hayAv() && h.id && !String(h.id).includes('|') && h.fecha && h.fecha.dia && !M.avisos.paso(h.fecha.iso);
     if (ok) AV_CTX.set(ref, { ref, tipo: 'his', nombre: h.nombre ? 'Historia: ' + h.nombre : 'Historia', fecha: h.fecha.iso, fechaTxt: minus1(campoFecha(h.fecha)) });
-    const b = ok ? `<button type="button" class="mv-av-hb" data-a="avcosa" data-ref="${esc(ref)}"${sinRed() || avPropioVer(ref).pend ? ' disabled' : ''}>${ic('campana')}<span>Aviso · ${esc(avCorto(ref, 'his'))}</span></button>` : '';
+    const b = ok ? `<button type="button" class="mv-av-hb" data-a="avcosa" data-ref="${esc(ref)}"${sinRed() || avPropioVer(ref).pend ? ' disabled' : ''}>${icAviso(avCorto(ref, 'his'))}<span>Aviso · ${esc(avCorto(ref, 'his'))}</span></button>` : '';
     return de || b ? `<div class="vpie">${de}${b}</div>` : '';
   }
   function pantHistoria() {
@@ -2676,15 +2681,13 @@
     }
     p.capa._va = true;
   }
-  // Lo que se acaba de tocar y cambia en su sitio: la pastilla de un selector se desliza a la elegida, la casilla de una tarea se llena y su tic
-  // crece, y el calendario de una hoja entra desde su lado. Se mira antes de que el toque haga nada y se mueve en cuanto está dibujado
+  // Lo que se acaba de tocar y cambia en su sitio: la pastilla de un selector se desliza a la elegida y el calendario de una hoja entra
+  // desde su lado (los botones pequeños, en el núcleo: D-1192). Se mira antes de que el toque haga nada y se mueve en cuanto está dibujado
   let TOCA = null;
-  const marcada = c => c.getAttribute('aria-checked') || c.getAttribute('aria-pressed');
   raiz.addEventListener('click', e => {
     TOCA = null; const m = mvt(), t = performance.now(); if (!m || !m.si() || m.tecla()) return;
-    const s = e.target.closest('.seg button'), c = e.target.closest('.casilla'), k = e.target.closest('.hoja [data-cal]');
+    const s = e.target.closest('.seg button'), k = e.target.closest('.hoja [data-cal]');
     if (s) { const g = s.closest('.seg'), on = g.querySelector('button.on'); if (on && on !== s) { const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(); TOCA = { t, g: g.getAttribute('aria-label'), x: b.left - a.left, w: b.width }; } }
-    else if (c) { const q = c.dataset.edCk != null ? `[data-ed-ck="${CSS.escape(c.dataset.edCk)}"]` : c.dataset.id ? `[data-a="${CSS.escape(c.dataset.a || '')}"][data-id="${CSS.escape(c.dataset.id)}"]` : ''; if (q) TOCA = { t, c: '.casilla' + q, v: marcada(c) }; }
     else if (k) TOCA = { t, d: /anterior/i.test(k.getAttribute('aria-label') || '') ? -1 : 1 };
     if (TOCA) requestAnimationFrame(tocado);
   }, true);
@@ -2695,11 +2698,6 @@
       const g = [...raiz.querySelectorAll('.seg')].find(n => n.getAttribute('aria-label') === q.g && ve(n)), on = g && g.querySelector('button.on'); if (!on) return;
       const a = g.getBoundingClientRect(), b = on.getBoundingClientRect(), x = b.left - a.left; if (Math.abs(x - q.x) < 1) return;
       TOCA = null; if (!m.poco()) on.animate([{ left: `${q.x - x}px`, right: `${x + b.width - q.x - q.w}px` }, { left: '0px', right: '0px' }], { duration: 220, easing: m.EM, pseudoElement: '::before' });
-    } else if (q.c) {
-      const c = [...raiz.querySelectorAll(q.c)].find(ve); if (!c || marcada(c) === q.v) return; TOCA = null;
-      const s = c.querySelector('svg'), f = getComputedStyle(c).backgroundColor, tinta = getComputedStyle(raiz).getPropertyValue('--ink').trim();
-      if (marcada(c) === 'true') { m.anima(c, { backgroundColor: 'transparent' }, { backgroundColor: f }, 120, 'ease-out'); m.anima(s, { opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }, 220); }
-      else { m.anima(c, { backgroundColor: tinta }, { backgroundColor: f }, 100, 'ease-out'); m.anima(s, { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.4)' }, 100, 'ease-out'); }
     } else { TOCA = null; capas.querySelectorAll('.hoja.on .selcal-g, .hoja.on .selcal-h b').forEach(n => m.anima(n, { opacity: 0, transform: `translateX(${18 * q.d}px)` }, { opacity: 1, transform: 'none' }, 200)); }
   }
   function dibujar(html) {
@@ -3500,13 +3498,13 @@
     // its due day being saved (D-509): already the new one, with its state of then from the core
     const fv = f => { const o = enCurso(null, f.id, 'cobVence'), r = o && C0.get(f.id); if (!r) return f; const ve = (o.valor || {}).vence || f.vence, e = C0.estado({ ...r, vence: ve }, hoy()); return { ...f, vence: ve, estado: e.k, estadoTxt: e.k === 'retrasada' ? `retrasada ${e.dias} ${e.dias === 1 ? 'día' : 'días'}` : e.k === 'pendiente' ? 'pendiente' : f.estadoTxt }; };
     // su aviso (D-475): de una factura que vence; se abre su hoja y, al cerrarla, vuelven sus cobros
-    const avCb = f => { if (!hayAv() || !f.vence || f.estado === 'sinemitir' || M.avisos.paso(f.vence)) return ''; const ref = 'cob|' + f.id, ape = avPropioVer(ref).pend; AV_CTX.set(ref, { ref, tipo: 'cob', nombre: f.nombre + (f.factura ? ' · ' + f.factura : ''), fecha: f.vence, fechaTxt: 'vence el ' + corto(f.vence) }); return `<button type="button" class="mv-av-cb" data-cb-av="${esc(ref)}"${off || ape ? ' disabled' : ''}${ape ? ' aria-busy="true"' : ''}>${ic('campana')}<span><span class="k">Aviso · </span>${esc(avCorto(ref, 'cob'))}</span>${ape ? GIRA : ''}</button>`; };
+    const avCb = f => { if (!hayAv() || !f.vence || f.estado === 'sinemitir' || M.avisos.paso(f.vence)) return ''; const ref = 'cob|' + f.id, ape = avPropioVer(ref).pend; AV_CTX.set(ref, { ref, tipo: 'cob', nombre: f.nombre + (f.factura ? ' · ' + f.factura : ''), fecha: f.vence, fechaTxt: 'vence el ' + corto(f.vence) }); return `<button type="button" class="mv-av-cb" data-cb-av="${esc(ref)}"${off || ape ? ' disabled' : ''}${ape ? ' aria-busy="true"' : ''}>${icAviso(avCorto(ref, 'cob'))}<span><span class="k">Aviso · </span>${esc(avCorto(ref, 'cob'))}</span>${ape ? GIRA : ''}</button>`; };
     const fac = f0 => { const f = fv(f0); return `<div class="mv-cbf"><span class="t1">${esc(f.nombre)}${f.factura ? ` · <span class="num">${esc(f.factura)}</span>` : ''}${pe(f) ? ' ' + GIRA : ''}</span><span class="t2"><span class="num">${esc(f.importe)}</span> · <span class="${f.estado === 'retrasada' ? 'roja' : f.estado === 'pendiente' ? 'acc' : ''}">${esc(f.estadoTxt)}</span>${f.vence && f.estado !== 'sinemitir' ? ` · ${f.estado === 'retrasada' ? 'vencía' : 'vence'} el ${esc(corto(f.vence))}` : ''}</span>${avCb(f)}${f.estado === 'sinemitir' && uno ? '' : `<span class="mv-cbl${uno || f.estado === 'sinemitir' ? '' : ' tres'}">${f.estado === 'sinemitir' ? '' : `<button type="button" class="lnk mv-cbm" data-cb-f="${esc(f.id)}"${off || pe(f) ? ' disabled' : ''}>Cambiar fecha</button>`}${uno ? '' : `<button type="button" class="lnk mv-cbm" data-cb="${esc(f.id)}"${off || pe(f) ? ' disabled' : ''}>Marcar cobrada</button><button type="button" class="lnk mv-cbm" data-cb-e="${esc(f.id)}" aria-label="Cobrada en efectivo"${off || pe(f) ? ' disabled' : ''}>Efectivo</button>`}</span>`}</div>` };
     const h = hoja(`<h2>${esc(nombre)}</h2><p class="ex">Cobros</p>${l.length ? l.map(fac).join('') : '<p class="ex">Nada por cobrar.</p>'}<p class="ex" style="margin:12px 0 0">Lo demás de los cobros (emitir, IVA, acuerdos), en el escritorio.</p>`
       + `<div class="pie"><div class="botones${uno ? ' cobro' : ''}"${uno ? '' : ' style="grid-template-columns:1fr"'}><button type="button" class="btn sua" data-cb-a="no">Cerrar</button>${uno ? `<button type="button" class="btn sua" data-cb-e="${esc(l[0].id)}" aria-label="Cobrada en efectivo"${off || pe(l[0]) ? ' disabled' : ''}>Efectivo</button><button type="button" class="btn pri" data-cb="${esc(l[0].id)}"${off || pe(l[0]) ? ' disabled' : ''}>Marcar cobrada</button>` : ''}</div></div>`, { etiqueta: 'Cobros de ' + nombre });
     h.addEventListener('click', async e => {
       if (!h.isConnected || !h.classList.contains('on')) return; if (e.target.closest('[data-cb-a]')) return cerrarHojas();
-      const av = e.target.closest('[data-cb-av]'); if (av && !av.disabled) { const c = AV_CTX.get(av.dataset.cbAv); if (c) hojaAviso(c, { alCerrar: () => setTimeout(() => { if (!capas.querySelector('.hoja.on:not([data-permanente])')) C.cobros({ dataset: { c: cid } }); }, 0) }); return; }   // D-475
+      const av = e.target.closest('[data-cb-av]'); if (av && !av.disabled) { const c = AV_CTX.get(av.dataset.cbAv); if (c) hojaAviso(c, { de: av, alCerrar: () => setTimeout(() => { if (!capas.querySelector('.hoja.on:not([data-permanente])')) C.cobros({ dataset: { c: cid } }); }, 0) }); return; }   // D-475
       const cf = e.target.closest('[data-cb-f]'); if (cf) { if (cf.disabled) return; const r = C0.get(cf.dataset.cbF); cerrarHojas(true); if (!r) return aviso(ERR['no existe']); return cobVenceHoja(r, sigueAqui()); }   // its due day (D-509)
       const m = e.target.closest('[data-cb],[data-cb-e]'); if (!m || m.disabled) return; const f = l.find(x => x.id === (m.dataset.cb || m.dataset.cbE)); if (!f) return;
       cerrarHojas(true); cobMarcar(f, nombre, !!m.dataset.cbE);
@@ -3733,7 +3731,12 @@
     const t = b.closest('.cap').querySelector('.cap-t'); if (!t) return;
     try { await navigator.clipboard.writeText(t.textContent); }
     catch (x) { return aviso('No se pudo copiar. Mantén pulsado el texto para copiarlo.', { error: true, ms: 6000 }); }
-    b.innerHTML = ic('check', 2.25); clearTimeout(b._vuelve); b._vuelve = setTimeout(() => { b.innerHTML = ic('copiar'); }, 1800);
+    b.innerHTML = ic('check', 2.25); clearTimeout(b._vuelve); const m = mvt();
+    if (m && m.si() && !m.tecla() && !m.poco()) {   // las hojas se van y el visto se dibuja, uno encima del otro (D-1197)
+      b.insertAdjacentHTML('beforeend', ic('copiar')); const v = b.lastElementChild; m.boton.visto(b.firstElementChild, { delay: 70 });
+      m.luego(m.anima(v, { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.85)' }, 150, 'ease-out', { fill: 'forwards' }), () => v.remove());
+    }
+    b._vuelve = setTimeout(() => { b.innerHTML = ic('copiar'); }, 1800);
     aviso('Caption copiado.', { icono: 'check', ms: 2400 });
   }
 
@@ -4242,7 +4245,8 @@
     if (enCli && RUTA.p !== 'clientes') L.clientes = null;
     else if (enCli) { leerClientes().then(() => { if (L.error.clientes) L.clientes = null; if (RUTA.p === 'clientes') pintarSiQuieto(); }); return; }   // drawn once, when it comes: the old one would show for a moment what was just changed as it was
     // a row on its way out isn't drawn again halfway (D-503), nor one open or under the finger (D-507): closing it draws what waits
-    if (DZ.sale > 0 || DZ.gesto || DZ.abierta) PEND_PINTAR = true; else pintar();
+    const fv = mvt() ? mvt().boton.falta() : 0;   // nor while its tick is being drawn (D-1194): it is saved, the row goes when it ends
+    if (DZ.sale > 0 || DZ.gesto || DZ.abierta) PEND_PINTAR = true; else if (fv > 0) { PEND_PINTAR = true; setTimeout(pintarSiQuieto, fv); } else pintar();
   }
   const pAhora = () => { const v = L.vista; return v && v.key === RUTA.a ? v.posts.find(x => x.id === RUTA.b) : null; };
   async function aqui() { if (!L.vista || L.vista.key !== RUTA.a) return null; const S0 = X().S; if (!S0 || S0.key !== RUTA.a) { const v = await MV().mirar(RUTA.a); if (v && !v.error) L.vista = v; } return X().S; }
@@ -4605,7 +4609,7 @@
   // la campana (D-581): la hoja de la fila «Aviso», que aquí devuelve lo elegido sin escribir (la tarea aún no existe)
   C.naviso = b => {
     const nb = b.closest('[data-nb]'); if (!nb) return; const k = nb.dataset.nb, st = nbDe(k), x = nbCtx(k), fecha = nbFecha(st, x); if (!fecha) return;
-    hojaAviso({ ref: '', tipo: 'tar', nombre: st.txt.trim() || 'Nueva tarea', fecha, fechaTxt: cap1(DS[dow(fecha)]) + ' ' + corto(fecha) }, { elegir: { valor: nbAviso(st, x), alListo: v => { st.aviso = v; nbElegido(k); } } });
+    hojaAviso({ ref: '', tipo: 'tar', nombre: st.txt.trim() || 'Nueva tarea', fecha, fechaTxt: cap1(DS[dow(fecha)]) + ' ' + corto(fecha) }, { de: b, elegir: { valor: nbAviso(st, x), alListo: v => { st.aviso = v; nbElegido(k); } } });
   };
   C.nfecha = () => {
     const sel = nbFecha(NUEVA, nbCtx('t')), de = NB_DE[NUEVA.tipo] || 'la tarea'; let mes = (sel || hoy()).slice(0, 7);
@@ -4764,6 +4768,7 @@
     let modo = p0 == null ? 'tipo' : 'propio';
     const st = avEd(p0 == null ? (AV_PH[c.tipo] ? [] : avTipoVer(c.tipo).cuando) : p0), firma = () => JSON.stringify([modo, modo === 'propio' ? avEdLista(st) : null]), f0 = firma();
     const pinta = () => `<h2>Aviso</h2><p class="ex">${esc([c.nombre, c.fechaTxt].filter(Boolean).join(' · '))}</p>${avRadios(modo, c.tipo, c.como, off, c.ref, c.fecha)}${modo === 'propio' ? avEdHTML(st, c.fecha, off, c.tipo) : ''}${off ? `<p class="ex mv-av-off">${noRed()}</p>` : ''}<div class="pie"><div class="botones mv-conf"><button type="button" class="btn pri" data-av-a="listo"${off ? ' disabled' : ''}>Listo</button></div></div>`;
+    const sigue = o.de && mvt() ? mvt().boton.apunta(o.de) : () => {};   // su campana saca las ondas al ponerlo (D-1196)
     const h = hoja(pinta(), { etiqueta: 'Aviso', cambios: () => firma() !== f0, alCerrar: o.alCerrar });
     if (o.sobre && h._velo) { h.classList.add('mv-av-sobre'); h._velo.classList.add('mv-av-sobre'); }   // sobre las historias a pantalla completa
     const repinta = () => { const y = h.scrollTop; rehacerHoja(h, '<div class="asa" aria-hidden="true"></div>' + pinta()); avEdArmar(st, h); h.scrollTop = y; };
@@ -4779,12 +4784,13 @@
       if (!igual) h._alCerrar = null;   // guardado de fondo: no vuelve a la hoja de antes (la de sus cobros), que lo enseñaría a medias
       cerrarHojas(true);
       if (igual && !(el && valor == null)) return;   // nada cambió: nada que guardar. Al crear, «Como las tareas» dicho con «Listo» sí cuenta: una personal no nacería con él (D-865)
+      sigue();
       if (el) return el.alListo(valor);
       guardar({ slot: c.ref, campo: 'avisoCosa', valor: { cuando: valor }, visto: { cuando: guardado }, nombre: c.nombre });
     });
     return h;
   }
-  C.avcosa = b => { const c = AV_CTX.get(b.dataset.ref); if (!c) return; hojaAviso(c, { sobre: !!b.closest('.ver') }); };
+  C.avcosa = b => { const c = AV_CTX.get(b.dataset.ref); if (!c) return; hojaAviso(c, { de: b, sobre: !!b.closest('.ver') }); };
   // ----- dentro de otra hoja (una tarea, una fecha de una campaña): «Aviso» se despliega en ella y se guarda con su «Guardar» -----
   function avDentro(c) {
     const guardado = M.avisos.propio(c.ref), p0 = avPropioVer(c.ref).v, X0 = { modo: p0 == null ? 'tipo' : 'propio' };

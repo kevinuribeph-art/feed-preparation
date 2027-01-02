@@ -157,6 +157,105 @@
     }
     return { E, EM, poco, si, anima, luego, tecla: () => tecla, hace: () => performance.now() - ult, quieto: v => { if (v !== undefined) quieto = !!v; return quieto; } };
   })();
+  // ---- movimientos-tarjeta-filtros · lote 3 (D-1192 a D-1198) ---- the small buttons: their own icon answers the click
+  // The button is looked at before the click does anything and followed, frame by frame, until it shows something else: then, and only
+  // then, it moves, from what it showed to what it shows. So nobody waits for it, and what is drawn again half way goes on from where it
+  // was. Not with the keyboard nor with a click of the Mesa's own (detail 0), nor for what changes by itself.
+  // · mas: the + turns a quarter · ojo: a line crosses it out · filtro: its lines turn into sliders while it is open · visto: a box is
+  //   filled and its tick is drawn from left to right · campana: its waves come out when an aviso is set (apunta, by whoever saves it)
+  const BOTON = (() => {
+    const { E, anima, luego } = MVT, NS = 'http://www.w3.org/2000/svg', RAYA = 'path[d="m2 2 20 20"]', ONDA = 'path[d^="M22 8"]';
+    const SON = [
+      ['mas', '.pp-cmas,.en-mas,[data-pp="cmp-nuevo"],.mv-nuevo,[data-ed-mas],.mv-cadd', 260],
+      ['ojo', '.pp-hj-ojo,.pp-tn-ojo,.cmp-oc,.mv-cojo', 240],
+      ['filtro', '.pt-bfb', 220],
+      ['visto', 'input.pp-ck,button.casilla,[role="checkbox"]:has(>.casilla)', 320],
+      ['campana', '.av-chip,[data-a="naviso"],[data-a="avcosa"],[data-cb-av]', 240]];
+    const QUIEN = ['pp', 'hj', 'ns', 'a', 'en', 'id', 'k', 'ap', 'q', 'c', 'ed-ck', 'ed-mas', 'ref', 'cb-av', 'av-ref'].map(x => 'data-' + x);   // never what changes with the click
+    const vale = () => MVT.si() && !MVT.tecla() && (MOVIL || !locked), dib = b => b.querySelector('svg');
+    const clase = b => SON.find(s => b.matches(s[1]));
+    const est = (b, k) => k === 'visto' ? String(b.localName === 'input' ? b.checked : b.getAttribute('aria-checked') || b.getAttribute('aria-pressed'))
+      : k === 'filtro' ? b.getAttribute('aria-expanded') : String(!!b.querySelector(k === 'ojo' ? RAYA : ONDA));
+    const quien = b => b.localName + QUIEN.filter(a => b.hasAttribute(a)).map(a => `[${a}="${window.CSS.escape(b.getAttribute(a))}"]`).join('');
+    const limpio = b => { const s = dib(b), c = s && s.cloneNode(true); if (c) c.querySelectorAll('[data-va]').forEach(x => x.remove()); return c ? c.innerHTML : ''; };
+    const caja = b => (b.matches('.casilla') ? b : b.querySelector('.casilla'));
+    const iguales = s => [...document.querySelectorAll(s)].filter(n => !n.closest('.mv-sal'));
+    const Q = new Set(); let cuadro = 0;
+    function sigue(b, [k, , ms], v, hasta) {
+      const s = quien(b), l = iguales(s), c = k === 'visto' && b.localName !== 'input' ? getComputedStyle(caja(b)) : null;
+      for (const x of Q) if (x.b === b && !x.ini) Q.delete(x);
+      Q.add({ b, s, i: l.indexOf(b), n: l.length, k, ms, v, hasta, t: performance.now(), ini: 0, l: [], svg: k === 'ojo' ? limpio(b) : '', c: c && { f: c.backgroundColor, s: c.boxShadow }, tr: k === 'filtro' && v === 'true' ? partes(b).map(n => getComputedStyle(n).transform) : null });
+      if (!cuadro) cuadro = requestAnimationFrame(paso);
+    }
+    function halla(q) { if (q.b.isConnected && q.b.matches(q.s)) return q.b; const l = iguales(q.s); return l.length === q.n ? l[q.i] : l.length === 1 ? l[0] : null; }
+    function paso() {
+      cuadro = 0; const ya = performance.now();
+      for (const q of [...Q]) {
+        const b = MVT.si() ? halla(q) : null;
+        if (!q.ini) {
+          if (!MVT.si() || ya - q.t > q.hasta) { Q.delete(q); continue; }
+          if (!b || (q.k !== 'mas' && est(b, q.k) === q.v)) continue;
+          for (const x of Q) if (x !== q && x.ini && x.s === q.s && x.i === q.i) { x.l.forEach(a => a.cancel()); Q.delete(x); }   // touched again half way: from here
+          q.ini = ya; q.a = est(b, q.k);
+        }
+        const va = ya - q.ini; if (va >= q.ms || (b && q.k !== 'mas' && est(b, q.k) !== q.a)) { Q.delete(q); continue; }
+        if (b && !(q.l[0] && q.l[0].effect.target.isConnected)) { q.b = b; q.l = MUEVE[q.k](b, q).filter(Boolean); if (va > 1) q.l.forEach(a => { a.currentTime = va; }); if (!q.l.length) Q.delete(q); }
+      }
+      if (Q.size && !cuadro) cuadro = requestAnimationFrame(paso);
+    }
+    // a line of an icon drawn from one of its ends: it grows from there with its width, and nothing of it stays when it ends
+    function traza(sv, n, x, y, de, a, ms) {
+      const c = getComputedStyle(n), w = parseFloat(c.strokeWidth), suyo = c.vectorEffect === 'non-scaling-stroke';
+      n.style.transformOrigin = `${x}px ${y}px`; if (!suyo) { n.style.vectorEffect = 'non-scaling-stroke'; n.style.strokeWidth = w * sv.getBoundingClientRect().width / 24 + 'px'; }
+      const an = anima(n, { transform: `scale(${de})` }, { transform: `scale(${a})` }, ms, E, a ? undefined : { fill: 'forwards' });
+      luego(an, () => { n.removeAttribute('style'); }); return an;
+    }
+    function resto(sv, html) { const g = document.createElementNS(NS, 'g'); g.setAttribute('data-va', ''); g.innerHTML = html; sv.append(g); return g; }   // what it was, over what it is, a moment
+    const partes = b => [...b.querySelectorAll('svg .pt-mf')];
+    const FI0 = ['translateX(1.883px) scaleX(.3722)', 'translateX(13.183px) scaleX(.3722)', 'translateX(5.11px) scaleX(.27)', 'translateX(12.41px) scaleX(.27)', 'translateX(9.6px) scaleX(.01)', 'translateX(14.2px) scaleX(.01)', 'none', 'none', 'none'];   // its lines as they are closed, open by the knob in the middle
+    const visto = (n, mas) => anima(n, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }, 260, E, { delay: 60, fill: 'backwards', ...mas });
+    const MUEVE = {
+      mas: b => { const s = dib(b); return [s && s.querySelector('path[d="M12 5v14"]') && anima(s, { transform: 'rotate(-90deg)' }, { transform: 'none' }, 260)]; },
+      ojo(b, q) {
+        const s = dib(b); if (!s || MVT.poco()) return [];
+        if (q.a === 'true') { const g = resto(s, q.svg), an = anima(g, { opacity: 1 }, { opacity: 0 }, 140, 'ease-out', { fill: 'forwards' }); luego(an, () => g.remove()); return [traza(s, s.querySelector(RAYA), 2, 2, .01, 1, 240), an]; }
+        const g = resto(s, '<path d="m2 2 20 20"/>'), an = traza(s, g.firstChild, 2, 2, 1, .01, 240); luego(an, () => g.remove()); return [an];
+      },
+      filtro(b, q) {
+        const l = partes(b); if (l.length !== 9 || MVT.poco()) return []; const abre = q.a === 'true';
+        return l.map((n, i) => { const fin = abre ? getComputedStyle(n).transform : q.tr[i], knob = i > 5, k = (t, o) => (knob ? { transform: t, opacity: o } : { transform: t, opacity: 1 });
+          return abre ? anima(n, k(FI0[i], 0), k(fin, 1), 220) : anima(n, k(fin, 1), k(FI0[i], 0), 220); });
+      },
+      visto(b, q) {
+        const si = q.a === 'true'; if (b.localName === 'input') return [si && visto(b, { pseudoElement: '::before' })];
+        const c = caja(b), s = dib(c), f = getComputedStyle(c);
+        return si ? [anima(c, { backgroundColor: 'transparent', boxShadow: q.c.s }, { backgroundColor: f.backgroundColor, boxShadow: f.boxShadow }, 140, 'ease-out'), visto(s)]
+          : [anima(c, { backgroundColor: q.c.f }, { backgroundColor: f.backgroundColor }, 100, 'ease-out'), anima(s, { opacity: 1 }, { opacity: 0 }, 100, 'ease-out')];
+      },
+      campana(b, q) { const s = dib(b); return q.a !== 'true' || MVT.poco() ? [] : [traza(s, s.querySelector('path[d^="M4 2"]'), 4, 2, .01, 1, 240), traza(s, s.querySelector(ONDA), 22, 8, .01, 1, 240)]; },
+    };
+    const TODOS = SON.slice(0, 4).map(s => s[1]).join(',');
+    window.addEventListener('click', e => {
+      if (!e.detail || !e.target.closest || !vale()) return; const b = e.target.closest(TODOS), s = b && clase(b); if (!s || b.disabled) return;
+      sigue(b, s, s[0] === 'visto' && b.localName === 'input' ? String(!b.checked) : s[0] === 'mas' ? '' : est(b, s[0]), s[0] === 'visto' || s[0] === 'ojo' ? 1500 : 600);   // an input is already the other way when its click is heard
+    }, true);
+    // an open filter closes by pressing anywhere, or by choosing in it
+    for (const n of ['pointerdown', 'click']) window.addEventListener(n, e => { if ((n === 'click' && !e.detail) || !vale()) return; const s = SON[2]; document.querySelectorAll(s[1] + '[aria-expanded="true"]').forEach(b => { if (!b.contains(e.target)) sigue(b, s, 'true', 600); }); }, true);
+    return {
+      // apunta(b): who it is, for later; what it gives starts following it, when what it shows is about to change
+      apunta(b) { const s = b && clase(b); if (!s) return () => {}; const y = quien(b); return () => { if (!vale()) return; const l = b.isConnected ? [b] : iguales(y); if (l.length === 1) sigue(l[0], s, est(l[0], s[0]), 3000); }; },
+      // hecho(b, e): a round box whose row goes when it is marked: it is filled and ticked here, and what it gives is done when it is drawn
+      // (null, with nothing to wait for: the keyboard, «reducir movimiento»). What is saved never waits for it
+      hecho(b, e) {
+        if (!b || !e || !e.detail || !vale() || MVT.poco()) return null; b.classList.add('va'); const y = b._va = {};
+        anima(b, { backgroundColor: 'transparent' }, { backgroundColor: getComputedStyle(b).backgroundColor }, 140, 'ease-out'); const an = visto(dib(b));
+        return new Promise(r => luego(an, r)).then(() => { setTimeout(() => { if (b._va === y) b.classList.remove('va'); }, 600); });
+      },
+      visto,
+      falta: () => { const ya = performance.now(); let m = 0; for (const q of Q) if (q.k === 'visto') m = Math.max(m, q.ini ? q.ms - ya + q.ini : ya - q.t < 60 ? q.ms : 0); return m; },   // ms left of a tick being drawn: whoever takes its row away waits for them
+    };
+  })();
+  MVT.boton = BOTON;
   // ---- mesa-dentro · lote 3 (D-810) ---- the width the Mesa decides its layout with: the window less the bar at its left. Nobody puts a
   // bar yet (0: the window, as always, and nothing of this does a thing); lot 5 will, with Finanzas in its frame. One place says it:
   // · util(): the useful width, px · mira('(max-width:720px)'): matchMedia over it, live and with its «change» · barra(): the bar, px;

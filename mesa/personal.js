@@ -56,7 +56,7 @@
     enlace: svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
     mas3: svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'),
     asa: svg('<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>'),
-    filtro: svg('<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>'), tarea: svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'),   // Lucide list-filter, circle-check
+    filtro: svg('<path class="pt-mf a1" d="M3 6h18"/><path class="pt-mf b1" d="M3 6h18"/><path class="pt-mf a2" d="M7 12h10"/><path class="pt-mf b2" d="M7 12h10"/><path class="pt-mf a3" d="M10 18h4"/><path class="pt-mf b3" d="M10 18h4"/><circle class="pt-mf c1" cx="12" cy="6" r="2.3"/><circle class="pt-mf c2" cx="12" cy="12" r="2.3"/><circle class="pt-mf c3" cx="12" cy="18" r="2.3"/>'), tarea: svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'),   // Lucide list-filter, circle-check
     sinFecha: svg('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m14 14-4 4"/><path d="m10 14 4 4"/>'),   // calendar-x
     fechaX: svg('<path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="m17 22 5-5"/><path d="m17 17 5 5"/>'),   // calendar-x-2, «Sin fecha» in «Tu día», big (D-966)
     borrar: svg('<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),   // trash-2
@@ -1172,7 +1172,9 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   }
   let pendiente = false, componiendo = false;  // a drawing put off while something is being written or chosen
   const notaEnCurso = () => !!(CARD && CARD.ed && enCard(document.activeElement));   // writing in the card (D-182)
-  const ocupada = () => notaEnCurso() || componiendo || !!st.arr || !!DQ || !!(st.esp && EXT.ficha && EXT.ficha.ocupada && EXT.ficha.ocupada()) || !!(st.camp && EXT.camp && EXT.camp.ocupada && EXT.camp.ocupada()) || !!menu || !!(ES() && ES().menuAbierto()) || !!(M.controles && M.controles.abierto && M.controles.abierto() && page && page.contains(M.controles.abierto().de));
+  // The tick being drawn in a box whose row goes (D-1194): what was done is saved already; only the drawing without its row waits for it
+  let viendo = 0; const alVer = v => { if (!v) return; viendo++; v.then(() => { viendo--; retomar(); }); };
+  const ocupada = () => !!viendo || notaEnCurso() || componiendo || !!st.arr || !!DQ || !!(st.esp && EXT.ficha && EXT.ficha.ocupada && EXT.ficha.ocupada()) || !!(st.camp && EXT.camp && EXT.camp.ocupada && EXT.camp.ocupada()) || !!menu || !!(ES() && ES().menuAbierto()) || !!(M.controles && M.controles.abierto && M.controles.abierto() && page && page.contains(M.controles.abierto().de));
   // a drawing put off is done as soon as what held it closes (a control, the menu, a composition, a note left)
   const retomar = () => { if (pendiente && st.on) setTimeout(() => { if (pendiente && st.on && !ocupada()) { pendiente = false; pintar(); } }, 0); };
 
@@ -2981,11 +2983,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     seguir: async f => { quedarse++; try { return await f(); } finally { quedarse--; if (st.on) refrescar(); } },   // opened again with the page open, it stays (as «Usar aquí» of before): varias ventanas, lot 4 (D-562)
     pieza, piezasPintar,   // a piece another tab wrote (varias ventanas, lot 2: D-549)
     quitarYa: () => Promise.all([...QUITAR.keys()].map(quitarAhora)),   // what was waiting to go from its web, now (lot 4, D-558)
-    pintar, refrescar, cargarTK, estadoEsp, cestPoner, estadoPedir, menuEstados, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
+    pintar, refrescar, alVer, cargarTK, estadoEsp, cestPoner, estadoPedir, menuEstados, abrirCard, abrirEsp, salirEsp, cvistaPoner, tareasHTML, espDe, cerrarCard, quitarCard, pintarCard, editar, borrador, pedirFecha, comando, menuSesion, menuEsp,
     TD0, verN, nuevaHTML, entregablesV, enLista, sueltas, tituloN, conTxt, esReunion, nombreC, saliendo: id => SALE.has(id), repasar: () => { if (ocupada()) pendiente = true; else pintar(); },   // «Tu día» (portada.js, D-966)
     nuevaN, nuevaDe, deFiltro, vaciarNueva, campoN, camposNueva, cajaN, ponerNueva, crearDesdeCampo, avisoN, ponAviso, pasoN, cuandoN, diaN, pastillaPon, clasesN, trasClic, cosasV, pasaV, deV, tipoV, tramoV, TRAB, verTareas, verCamp, eliminar,   // the window of Tareas (portada.js, D-938 to D-944) and its field (sesiones.js)
     abrirMenu, cerrarMenu, ES, leerTxt, lsGet, lsSet, enCard, pocoMov, DBL, fotosURL, botonesCard, ponerCard, seleccionando, morfar,
-    get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },
+    get viendo() { return viendo; }, get CARD() { return CARD; }, get ov() { return ov; }, get page() { return page; },
     cardT: { quitar: () => { clearTimeout(cardT); cardT = null; }, poner: f => { clearTimeout(cardT); cardT = setTimeout(f, 400); } }
   };
   M.personal = {

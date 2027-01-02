@@ -13,6 +13,7 @@
   const cuenta = g => g.l.length + (g.pz ? 1 : 0) + g.otros.filter(o => o.on).length;
   const UNI = [['m', 'minutos'], ['h', 'horas'], ['d', 'días'], ['s', 'semanas']];
   const CAMPANA = '<svg class="av-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
+  const suena = t => t !== 'Sin aviso', campana = t => suena(t) ? CAMPANA.replace('</svg>', '<path class="av-on" d="M4 2C2.8 3.7 2 5.7 2 8"/><path class="av-on" d="M22 8c0-2.3-.8-4.3-2-6"/></svg>') : CAMPANA;   // con sus ondas mientras vaya a sonar, por su aviso o por el general (D-1196)
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const raiz = () => (M._in && M._in.root && M._in.root()) || document.getElementById('mesa');
   const MADF = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -39,14 +40,14 @@
   function fila(ref, tipo, fecha, o = {}) {
     if (!ref || !TIPO[tipo] || (fecha && A().paso(fecha))) return '';   // what already passed: its aviso can't arrive (revisión estética, M5)
     const v = valor(ref, tipo, fecha), tit = ` title="${esc('Aviso: ' + v)}"`;
-    if (o.chip) return `<button type="button" class="av-fila av-chip${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog" aria-label="${esc('Aviso: ' + v)}"${tit}>${CAMPANA}<span class="av-v">${esc(corto(ref, tipo, fecha))}</span></button>`;
+    if (o.chip) return `<button type="button" class="av-fila av-chip${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog" aria-label="${esc('Aviso: ' + v)}"${tit}>${campana(corto(ref, tipo, fecha))}<span class="av-v">${esc(corto(ref, tipo, fecha))}</span></button>`;
     return `<button type="button" class="av-fila${o.cls ? ' ' + esc(o.cls) : ''}" data-av-ref="${esc(ref)}" data-av-tipo="${esc(tipo)}" data-av-fecha="${esc(fecha || '')}" aria-haspopup="dialog"${tit}>`
       + `<span class="av-k">Aviso</span><span class="av-v">${esc(v)}</span></button>`;
   }
   function alDia() { if (G && !(G.de && G.de.isConnected)) salir();   // what it hung from was drawn again (B6): closes keeping what changed (segunda ronda, B6)
     document.querySelectorAll('#mesa .av-fila[data-av-ref]').forEach(b => {
       const p = propioDe(b), v = b.querySelector('.av-v'), t = texto(b), w = 'Aviso: ' + valorP(p, b.dataset.avTipo, b.dataset.avRef, b.dataset.avFecha);
-      if (v && v.textContent !== t) v.textContent = t; if (b.title !== w) b.title = w; if (b.hasAttribute('aria-label') && b.getAttribute('aria-label') !== w) b.setAttribute('aria-label', w);
+      if (v && v.textContent !== t) { v.textContent = t; const i = b.querySelector('.av-ic'); if (i && suena(t) !== !!i.querySelector('.av-on')) i.outerHTML = campana(t); } if (b.title !== w) b.title = w; if (b.hasAttribute('aria-label') && b.getAttribute('aria-label') !== w) b.setAttribute('aria-label', w);
     }); }
   document.addEventListener('mesa-avisos', alDia);
 
@@ -154,6 +155,7 @@
     if (!g) return;
     const l = lista(g);
     if (JSON.stringify(l) === g.l0) { if (G === g) cerrar(volver); return; }
+    const sigue = M._in && M._in.mueve && g.de ? M._in.mueve.boton.apunta(g.de) : () => {}; sigue();   // su campana, si va a sonar, saca sus ondas (D-1196)
     const r = await A().cosa(g.ref, l);
     if (!r || !r.ok) { if (M._in && M._in.toast) M._in.toast(r && r.error === 'sin turno' ? 'La Mesa está abierta en otro sitio: el aviso no se guardó.' : 'No se pudo guardar el aviso.', { error: true }); return; }
     if (G === g) cerrar(volver); alDia();
@@ -167,7 +169,7 @@
   const CSS = `#mesa :where(.av-fila){display:flex;align-items:baseline;gap:10px;box-sizing:border-box;width:calc(100% + 16px);min-height:32px;margin:4px -8px 0;padding:4px 8px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink-2);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 #mesa :where(.av-fila):hover{background:var(--bg-2)}#mesa .av-fila:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #mesa .av-fila .av-k{flex:none;color:var(--mute)}#mesa .av-fila .av-v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#mesa :where(.av-fila.av-chip){width:auto;max-width:260px;margin:0;align-items:center;gap:6px}#mesa .av-fila.av-chip .av-ic{flex:none;width:14px;height:14px;color:var(--mute)}
+#mesa :where(.av-fila.av-chip){width:auto;max-width:260px;margin:0;align-items:center;gap:6px}#mesa :where(.av-fila.av-chip){transition:transform var(--d1) var(--ease)}#mesa .av-fila.av-chip:active{transform:scale(.96)}@media (prefers-reduced-motion:reduce){#mesa .av-fila.av-chip:active,#mesa .en-mas:active,#mesa .pp-ep.cmp .cmp-oc:active{transform:none}}#mesa .av-fila.av-chip .av-ic{flex:none;width:14px;height:14px;color:var(--mute)}
 #mesa .pp-cm :where(.av-chip){min-height:28px;margin-left:-8px;font-size:inherit}
 #mesa .pp-cm+.pp-cm:has(>.av-fila){margin-top:4px}`   /* the text in line with its column (revisión estética, B1) */ + `
 #mesa .av-pop{position:fixed;z-index:85;box-sizing:border-box;width:300px;max-width:calc((100vw - var(--md-barra, 0px)) - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:12px;background:var(--panel-2);color:var(--ink);border:1px solid var(--line2);border-radius:var(--r-md);box-shadow:var(--shadow-lg);font:13px/1.35 var(--font);opacity:0;transition:opacity var(--d2) var(--ease)}

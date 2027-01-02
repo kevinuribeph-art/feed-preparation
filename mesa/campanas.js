@@ -1103,7 +1103,7 @@
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().camp && I().estilo && I().showDialog && P() && P().EXT) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('sin núcleo')); } }, 50); }));
   // its line and its page follow its campaigns: drawn again, in place (D-223)
-  const repintar = () => { const p = P(); if (p && M.personal.abierta && M.personal.abierta()) p.pintar(); else { barra(); if (M.entregasUI && M.entregasUI.pintar && I().contCli && I().contCli()) M.entregasUI.pintar(); } };
+  const repintar = () => { const p = P(); if (p && M.personal.abierta && M.personal.abierta()) { if (p.viendo) p.repasar(); else p.pintar(); } else { barra(); if (M.entregasUI && M.entregasUI.pintar && I().contCli && I().contCli()) M.entregasUI.pintar(); } };
   // the board's bar: its pill or its way back (a span of its own at the start of the bar, never written over by the bar's drawing)
   let NODO = null;
   function barraNodo() {
@@ -1259,7 +1259,7 @@
 #mesa .pp-ep.cmp .cmp-lk{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--acc-ink);display:inline-flex;align-items:center;gap:2px;white-space:nowrap;border-radius:var(--r-sm);padding:2px 4px}
 #mesa .pp-ep.cmp .cmp-lk:hover{background:var(--bg-2)}
 #mesa .pp-ep.cmp .cmp-lk svg{width:14px;height:14px}
-#mesa .pp-ep.cmp .cmp-oc{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:var(--mute);opacity:0;transition:opacity var(--d1) ease-out}
+#mesa .pp-ep.cmp .cmp-oc{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:var(--mute);opacity:0;transition:opacity var(--d1) ease-out,transform var(--d1) var(--ease)}#mesa .pp-ep.cmp .cmp-oc:active{transform:scale(.96)}
 #mesa .pp-ep.cmp .cmp-oc.on{opacity:1}
 #mesa .pp-ep.cmp .cmp-oc svg{width:14px;height:14px}
 #mesa .pp-ep.cmp .cmp-k:hover .cmp-oc,#mesa .pp-ep.cmp .cmp-met:hover .cmp-oc,#mesa .pp-ep.cmp .cmp-an:hover .cmp-oc,#mesa .pp-ep.cmp .cmp-oc:focus-visible{opacity:1}

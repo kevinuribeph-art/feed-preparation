@@ -218,6 +218,20 @@ cambia de papel: su línea en el mapa de `CLAUDE.md` y su detalle aquí, en el m
 - **Un clic:** `data-pp` con prefijo `pt-` va a `portada.js`. Cada uno nuevo, con su línea en la tabla de `solomira.js` (`ver` o `cambiar`).
 - **Marcar una factura cobrada:** `_p.cobrar(id)`, una sola para todas las pantallas del inicio (D-911).
 
+## Lo que se mueve (D-1102 a D-1114)
+- **La pieza:** `MESA._in.mueve` (en `mesa.js`, arriba del todo, para las dos caras): `anima(el, de, a, ms, curva, más)` (WAAPI; `null` si no toca, y
+  con «reducir movimiento» se queda solo en lo que aparece), `luego(an, fn)`, `tecla()`, `hace()`, `poco()`, `si()`, `quieto(v)` (lo apaga) y las curvas `E` y `EM`.
+- **La regla:** primero se dibuja lo de verdad, como siempre, y después se mueve. Lo que se va es una copia sin pulsar ni leer. Como lo de casi todo se dibuja
+  entero, quien mueve algo guarda desde cuándo y cada dibujo lo sigue por donde iba. Nada de esto decide ni guarda nada.
+- **Quién mueve qué:** las ventanas, `detEntra`, `detSale` (la copia es `.detail.va[hidden]`: un `querySelector('.detail')` da siempre la de verdad, que va
+  delante, y `.detail:not([hidden])` no la ve); la foto soltada, `vueloDe`, `vuela`; los avisos, `toastsMueve`, `toastVa`; el carrusel, `pasarFoto`; la bandeja,
+  `bandejaNuevas` (`mesa.js`). «Feed · Historias», `ver` (`historias.js`). El mes, `saleMes`, `entraMes` (`calendario.js`). El cobro nuevo, `naceCobro` (`cobros.js`). Las
+  tarjetas del inicio, `mueveTarjetas` (`portada.js`, en `EXT.portada.tras`). El envío, `avance` y `st.fin` (`web.js`; lo llama `vencPintar`).
+- **El iPhone (`movil.js`):** `paso(k, o)` antes de navegar (`entra`, `sale`, `mes`), `pasoGuarda` y `pasoPon` en `dibujar`; `TOCA` y `tocado`, lo que cambia en su sitio (selector,
+  casilla, calendario de una hoja). `VUELTA` distingue «‹» del gesto de Safari. La capa que se va (`.mv-sal`) va siempre detrás de lo nuevo.
+- **Medir una ventana que entra:** su tarjeta crece desde su centro 0,2 s; quien guarde una medida de ella la corrige (`toastSitio`) o usa `offset…`, que no lo nota.
+- **En la batería,** apagado (`mvQuieta`, en `01-herramientas.js`) salvo en `38-animaciones.js`, que lo enciende con `MV(…)`.
+
 ## El buscador (D-982 a D-988)
 - **`buscador.js`** (async, detrás de `portada.js`; solo en `index.html`): ⌘K y la lupa de la barra. Se registra en `MESA.personal._p.EXT.buscador` =
   `{ abrir({foco}), cerrar({ya}), abierto() }` (`abrir` dice si se ha abierto) y llama a `MESA._in.finanzas.digo()`, que suma `buscar` a lo que la Mesa sabe.

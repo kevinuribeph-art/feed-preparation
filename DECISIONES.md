@@ -880,6 +880,19 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1097 · 02/01/2027 · Lo que se aplica en un diseño sale con el original traído; las vistas previas, con la copia; si no llega, con la copia y se dice
 - D-1098 · 02/01/2027 · «Revisar» y el plan miden el original, no la copia
 - D-1099 · 02/01/2027 · Ningún aviso dice «el original está en otro ordenador»: dicen que se trae, o por qué no llega y qué se puede hacer
+- D-1102 · 02/01/2027 · Lo que cambia se ve cambiar, sin que la Mesa espere a nada: el cambio está hecho en el acto y lo que se mueve es solo el dibujo; lo que se va es una copia que no se pulsa ni se lee. Nada se mueve con el teclado, ni lo que llega de otro aparato, ni con la página tapada; con «reducir movimiento», solo aparece y desaparece
+- D-1103 · 02/01/2027 · Las ventanas (una publicación y las demás) entran y salen en 0,2 s: el fondo aparece y la tarjeta sube un poco
+- D-1104 · 02/01/2027 · Una foto soltada en otra casilla va desde donde se suelta hasta su sitio en 0,26 s, y la que estaba allí, al hueco que deja
+- D-1105 · 02/01/2027 · Los avisos de abajo: el nuevo sube en 0,2 s, los que están se apartan con él y el que se va se desvanece en 0,12 s
+- D-1106 · 02/01/2027 · iPhone: abrir algo entra entero desde la derecha (0,38 s) y «‹» lo quita deprisa (0,2 s); con las pestañas de abajo, un enlace o el gesto de volver de Safari, al momento
+- D-1107 · 02/01/2027 · Un carrusel abierto pasa de foto deslizando un poco desde su lado (0,2 s), con la de antes debajo; con las flechas del teclado, al momento
+- D-1108 · 02/01/2027 · Al cambiar de mes en un calendario, lo suyo entra un poco desde el lado al que se va (0,2 s), en el Mac y en el iPhone; también si el mes es de otro tablero
+- D-1109 · 02/01/2027 · Las fotos que llegan a la bandeja aparecen una tras otra (0,2 s, 30 ms entre una y otra); las que ya estaban, quietas, y cambiar de tablero, de carpeta o de filtro no mueve ninguna
+- D-1110 · 02/01/2027 · Un cobro nuevo abre su hueco (0,2 s), aparece y se queda encendido un momento, como una tarea recién creada
+- D-1111 · 02/01/2027 · Las tarjetas del inicio: al cobrar o marcar algo, ruedan solo los dígitos que cambian y la barra crece en 0,5 s
+- D-1112 · 02/01/2027 · El envío a la web, en la ventana de los avisos: un botón que se llena con lo que de verdad ha subido y acaba en un tic, «Enviado», un momento
+- D-1113 · 02/01/2027 · La pastilla de un selector se desliza a la opción elegida en 0,22 s: «Feed · Historias» en el Mac y los del iPhone; con el teclado, al momento
+- D-1114 · 02/01/2027 · iPhone: al marcar una tarea, la casilla se llena en 0,12 s y su tic crece en 0,22 s; al desmarcarla, 0,1 s
 
 ## Sustituidas
 

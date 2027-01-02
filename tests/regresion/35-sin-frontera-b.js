@@ -610,7 +610,8 @@
       // «/fecha» en una nota
       const cn = await naNota('Llamar el\n/fe'); naTecla(cn, 'Enter'); await sigue('«/fecha»'); await cierra('«/fecha»'); P.cerrarCard(true);
       // el día clave de una campaña, desde su «⋯»
-      await cnAbre(id); (await hasta(() => q('[data-pp="cmp-mas"]'), 3000, 'el «⋯» de la campaña')).click(); await clic(await hasta(() => q('.pp-menu [data-a="ancla"]'), 3000, 'cambiar su día clave')); await sigue('el día clave de la campaña'); await cierra('el día clave');
+      await cnAbre(id); await hasta(() => D.activeElement && D.activeElement.matches('.cmp-nom'), 3000, 'el foco en el título de la campaña');   // llega un fotograma después de abrirla: con el Mac cargado, tras el calendario, y se lo quitaba
+      (await hasta(() => q('[data-pp="cmp-mas"]'), 3000, 'el «⋯» de la campaña')).click(); await clic(await hasta(() => q('.pp-menu [data-a="ancla"]'), 3000, 'cambiar su día clave')); await sigue('el día clave de la campaña'); await cierra('el día clave');
     } finally { M.controles.cerrar(); await cnFin(); }
   });
   // ---- /calendario-safari ----

@@ -3751,7 +3751,7 @@
     if ((e.metaKey || e.ctrlKey) && (e.code === 'KeyP' || String(e.key).toLowerCase() === 'p')) e.preventDefault();   // with the editor open ⌘P never prints
     if (E.busy) { if (!e.metaKey) e.preventDefault(); return; }
     if (!E.el.isConnected || !curSlot()) { cerrar(true); return; }
-    { const cpm = I().root && I().root() && I().root().querySelector('.cpmenu');   // a folder's menu (carpetas.js, D-076): its keys, not the editor's
+    { const cpm = I().root && I().root() && I().root().querySelector('.cpmenu:not([data-visto] *)');   // a folder's menu (carpetas.js, D-076): its keys, not the editor's
       if (cpm && M.carpetasUI) { if (e.key === 'Escape') { e.preventDefault(); M.carpetasUI.cerrarMenu(); } return; } }
     if (E.ask) {
       if (e.key === 'Escape') { e.preventDefault(); cerrarPregunta(); }

@@ -720,7 +720,7 @@
       const c = X.confirma(b, { e }), r = X.setDate(v.id, iso);   // c: D-1204
       if (r !== true) { if (c) c.quitar(); if (r !== 'fuera de la mesa' && r !== 'publicada') X.toast('No se pudo: ' + r + '.'); return; }   // the mesa's setDate says why
       vabre = null; if (c) c.ya('sola', () => X.root().querySelectorAll('.detail[data-dlg="venc"] li[data-k], .detail[data-dlg="venc"] .card > p'));
-      X.trasVisto(c, () => { const y = X.slot(v.id); if (y && y.date === iso) X.toast(`${nom} pasa al ${X.fmtDate(iso)}. ⌘Z lo deshace.`, { key: 'venc-accion', ms: 6000 }); });   // undone meanwhile: nothing to say
+      X.trasVisto(c, () => { const y = X.slot(v.id); if (y && X.sameDate(y.date, iso)) X.toast(`${nom} pasa al ${X.fmtDate(iso)}. ⌘Z lo deshace.`, { key: 'venc-accion', ms: 6000 }); });   // undone meanwhile: nothing to say
     }
     vencPintar();
   }
@@ -1122,13 +1122,14 @@
     const o = DV.o, w = DV.el, i = w && w.querySelector('.dv-in'), txt = i ? i.value.trim() : '', P = M.personal;
     if (!o || !o.crear || !txt || !P || !P.crearTarea || DV.creando) return;
     const de = q || (o.crear.personal ? { personal: true } : o.crear.cliente ? { cliente: o.crear.cliente } : o.crear.trabajo ? { clientes: [] } : null);   // trabajo: the window of Tareas filtered by «Trabajo» (D-942)
-    if (!de && P.pregunta && P.pregunta.abrir({ ancla: () => (DV.el === w ? i : null), foco: () => (DV.el === w ? i : null), alElegir: x => { if (DV.el === w) dvTarea(x); } })) return;
+    if (!de && P.pregunta && P.pregunta.abrir({ ancla: () => (DV.el === w ? i : null), foco: () => (DV.el === w ? i : null), alElegir: x => (DV.el === w ? dvTarea(x) : null) })) return;
     DV.creando = true; let r = null;
     try { const cli = (o.crear.donde === 'tablero' || o.crear.donde === 'cont') && o.crear.ve !== false ? o.crear.cliente || null : null; r = await P.crearTarea({ txt, fecha: o.dia, ...de, cli }); } finally { DV.creando = false; }   // cli: the board's ⌘Z reaches it, as a task dragged there (D-373): only one its calendar shows, with the client of when it opened (review of lot 5)
     if (!r) return;
     if (i.isConnected && i.value.trim() === txt) i.value = '';
     if (o.crear.hecha) o.crear.hecha(r);
     if (o.crear.ve === false) { const X = I(); if (X && X.toast) X.toast(`Guardado en Tareas, para el ${DIAS_C[new Date(o.dia + 'T12:00:00Z').getUTCDay()]} ${+o.dia.slice(8)}.`); }
+    return r;
   }
   function dvCrear(i) {   // one of its buttons: the window goes and its making opens, with that day
     const x = DV.cr && DV.cr[i]; if (!x || x.off) return;

@@ -529,7 +529,7 @@
     if (x.tipo !== 'post') {
       if (!(await entregable(x, 'aprobar', 'aprobado'))) { avisa('No se ha podido aprobar. Vuelve a intentarlo.', { key }); await p.refrescar(); return; }
       const paso = p.H.u[p.H.u.length - 1]; if (c) c.ya('sola', siguen); await p.refrescar(); foco();
-      I().trasVisto(c, () => p.H.u[p.H.u.length - 1] === paso && avisa('Aprobada.', { action: 'Deshacer', ms: 6000, key, onAction: async () => { if (p.H.u[p.H.u.length - 1] === paso) await p.deshacer(false); else await entregable(x, 'aprobado', 'aprobar'); await p.refrescar(); } }));
+      I().trasVisto(c, () => p.H.u.includes(paso) && avisa('Aprobada.', { action: 'Deshacer', ms: 6000, key, onAction: async () => { if (p.H.u[p.H.u.length - 1] === paso) await p.deshacer(false); else await entregable(x, 'aprobado', 'aprobar'); await p.refrescar(); } }));
       return;
     }
     const o = await X.espera.aprobar(x.B.key, x.s.id);

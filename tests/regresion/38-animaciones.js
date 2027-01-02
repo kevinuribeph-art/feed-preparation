@@ -497,6 +497,25 @@
       });
     } finally { relojVuelve(); await sinTareas(); }
   }));
+
+  prueba('JT619', '«Listo» de «¿Para quién?» espera a que se guarde (D-1202): si falla, sin visto y lo dice; y un menú que se está yendo ya no es un menú abierto', NT_CON(MV(async () => {
+    const t = await M.personal.tarea({ txt: 'Falla JT619', fecha: '2026-11-24' }); await M.personal.render(); await M.personal._p.cargarTK(); M.personal._p.abrirCard(t.id); const abre = async () => { (await hasta(() => q('.pp-card button.pp-ccli') || q('.pp-card .pp-cqz'), 3000, 'su cliente')).click(); await hasta(dqPop, 2000, 'para quién'); if (!dqFila('sf-zeta').offsetParent && dqBoton('s-trabajo')) { dqBoton('s-trabajo').click(); await espera(40); } dqFila('sf-zeta').click(); await espera(60); };
+    await espera(450); await abre(); M._in.clearToasts(); const v = vkFalla('tareas'); let l; try { l = await vkOye(async x => { mvClic(dqBoton('listo')); await hasta(() => x.length && (x[0].quitado || x[0].forma), 5000, 'que se quite'); await vkNada('falla'); await hasta(() => /No se pudo/.test(coToast()), 3000, 'que lo diga'); }); } finally { v(); }
+    igual(l.filter(x => x.forma), [], 'hay visto y no se guardó'); ok(!json(await vkTarea('Falla JT619')).includes('sf-zeta'), 'se guardó'); await espera(450); M._in.clearToasts();
+    await abre(); await vkPulsa('sin fallo', () => dqBoton('listo'), 'corta', async () => json(await vkTarea('Falla JT619')).includes('sf-zeta'), { abierta: true }); M.personal._p.cerrarCard(true);
+    const js = async f => (await (await W.fetch('../mesa/' + f, { cache: 'no-store' })).text()); for (const f of ['descargar.js', 'libre.js']) { const x = await js(f); ok(!/querySelector\('\.cpmenu'\)/.test(x) && x.includes('.cpmenu:not([data-visto] *)'), f + ' toma el dibujo por un menú abierto'); }
+  })));
+
+  prueba('JT620', 'El mensaje de que ha ido bien no se pierde mientras se va el visto (D-1204): «Aprobada.» de un entregable aunque llegue otro paso, y su «Deshacer» deshace lo suyo; y «Mover» a la fecha que tenía al nacer, escrita de otra forma', MV(IM1_CON(async () => {
+    await tablero([pub(1), pub(2)]); M.setEstado('r2', 'aprobado'); M._test.setSlot('r2', { notionDate: '2026-11-12T18:00:00.000+01:00', date: M._in.madridISO('2026-11-03', '18:00') }); await M.flush(); await M.campanas.cargar([{ id: 'ca-jt620', cliente: CLIENTE, nombre: 'Campaña JT620', ancla: { fecha: '2026-12-10' }, entregables: [{ nombre: 'Cartel JT620', d: 0, estado: 'aprobar' }] }]);
+    const t = await M.personal.tarea({ txt: 'Otra JT620', fecha: '2026-11-24' }), est = async () => (await M._in.idbGet('campanas', 'ca-jt620')).entregables[0].estado, fila = () => im3a('.pt-ef').find(f => f.textContent.includes('Cartel JT620')); await im4Abre(); ok(fila(), 'el entregable no está'); M._in.clearToasts(); await M.personal._p.cargarTK();
+    await vkOye(async x => { mvClic(fila().querySelector('[data-pp="pt-vapr"]')); await hasta(() => x.length && x[0].forma, 4000, 'el visto'); const u = M.personal._test.H().u; await M.personal._p.cambiar(t.id, r => { r.txt = 'Otra JT620 b'; return r; }); igual(M.personal._test.H().u, u + 1, 'otro paso: no lo hay'); await hasta(() => /Aprobada\./.test(im4Av()), 3000, '«Aprobada.» se pierde'); await vkNada('aprobada'); }); igual(await est(), 'aprobado', 'no se aprueba');
+    qa('.toasts .toast button').find(b => /Deshacer/.test(b.textContent)).click(); await hasta(async () => (await est()) === 'aprobar', 4000, 'su «Deshacer»'); ok(await vkTarea('Otra JT620 b'), 'deshace lo otro'); paginaCerrada(); await espera(450); relojVuelve(); reloj('2026-11-05', '10:00');
+    try {
+      await revisarV(); (await hasta(() => q('.side > .cal .cvenc'), 3000, '«N vencidas»')).click(); await hasta(() => filaV('r2'), 3000, 'su fila'); enFilaV('r2', 'v-rep'); await espera(60); M._in.clearToasts(); vkPon(filaV('r2').querySelector('input[data-v="dia"]'), '2026-11-12');
+      await vkPulsa('mover', () => filaV('r2').querySelector('[data-cal="v-rep-ok"]'), 'sola', () => String(slot('r2').date).startsWith('2026-11-12')); ok(/\+01:00$/.test(slot('r2').date), 'no vuelve a la suya: ' + slot('r2').date); await hasta(() => /pasa al/.test(coToast()), 2000, 'su mensaje se pierde'); M._in.closeDetail();
+    } finally { M._in.clearToasts(); relojVuelve(); await M._test.campBorrarTodo(); }
+  })));
   // ---- /movimientos-tarjeta-filtros · lote 4 ----
 
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

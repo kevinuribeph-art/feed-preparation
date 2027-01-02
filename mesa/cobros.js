@@ -292,7 +292,7 @@
 
   // ---------- drawing again ----------
   const morf = (el, html) => { const p = P(); if (p && p.morfar) p.morfar(el, html); else el.innerHTML = html; };
-  const pane = () => { const r = I().root && I().root(); return r ? r.querySelector('.detail[data-dlg="editclient"] .co-pane') : null; };
+  const pane = () => { const r = I().root && I().root(); return r ? r.querySelector('.detail[data-dlg="editclient"]:not([data-visto]) .co-pane') : null; };
   function pintar() {
     const d = pane(); if (d) morf(d, tabla(d.dataset.coCli));
     const p = P(); if (p && p.st && p.st.esp && p.pintar) p.pintar();   // a sporadic client's page (D-377)

@@ -2343,7 +2343,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     retomar();
   }
   function salirDQ() { const g = DQ; if (!g) return; cerrarDQ(false); if (g.o.guarda && g.toca) g.o.poner(g.per ? PERS : g.l.slice()); }
-  function dqListo(q, c) { const g = DQ; if (!g) return; if (c) c.tapa(); cerrarDQ(true); g.o.poner(q); if (c) c.ya('corta'); }   // c: «Listo» pressed (D-1203)
+  function dqListo(q, c) { const g = DQ; if (!g) return; if (c) c.tapa(); cerrarDQ(true); const r = g.o.poner(q); if (c) Promise.resolve(r).then(v => (v ? c.ya('corta') : c.quitar()), () => c.quitar()); }   // c: «Listo» pressed (D-1203); its tick, once it is kept: every `poner` says whether it was
   function dqMarca(i) {                        // a row: its client added or taken away; «Sin cliente», none
     const g = DQ, L = dqLista(), o = L && L.querySelector(`.mx-o[data-i="${i}"]`); if (!o) return;
     const c = o.dataset.c; g.toca = true; g.l = !c ? [] : g.l.includes(c) ? g.l.filter(x => x !== c) : [...g.l.filter(cliOk), c];   // (a client that is gone doesn't stay the first of the new ones)
@@ -2427,7 +2427,7 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
   // «whose» closes its eye (D-378)
   function decir(id, q) {
     const v = x => JSON.stringify(I().deQuien.quien(x)), C = CARD && CARD.id === id ? CARD : null, s0 = !!(C && C.sinDecir); let igual = false; if (C) C.sinDecir = false;
-    return cambiar(id, x => { const a = v(x), n = ponerDe(x, q === PERS ? 'personal' : q); igual = v(n) === a; return igual ? null : n; }).then(bien => { if (C && !bien && !igual) C.sinDecir = s0; pintar(); quienCard(id); return avisoNace(id, C); });   // not written: it still has to be said
+    return cambiar(id, x => { const a = v(x), n = ponerDe(x, q === PERS ? 'personal' : q); igual = v(n) === a; return igual ? null : n; }).then(bien => { if (C && !bien && !igual) C.sinDecir = s0; pintar(); quienCard(id); const va = bien || igual; return Promise.resolve(avisoNace(id, C)).then(() => va); });   // not written: it still has to be said
   }
   function deCard() {
     if (DQ) { if (performance.now() - DQ.t0 > 400) salirDQ(); return; }

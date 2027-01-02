@@ -87,7 +87,7 @@ Aquí, el mapa y las reglas.
   `matchMedia` por ancho: `MESA._in.anchura.mira('(max-width:720px)')`, y el ancho útil, `MESA._in.anchura.util()`. En el CSS, `@media` como siempre, solo
   `(min-width:Npx)` o `(max-width:Npx)` unidas con «and» (MD1). Un ancho en `vw`, siempre
   `(100vw - var(--md-barra, 0px))`, y nunca `innerWidth` para decidir un diseño (MD20). Un menú con coordenadas de ventana, con su tope izquierdo en
-  `MESA._in.anchura.barra()` más su margen; un fantasma de arrastre, sin sumarla. Libres, `movil.js` y `entrada.js`.
+  `MESA._in.anchura.barra()` más su margen; un fantasma de arrastre, sin sumarla. Libres, `movil.js` y `entrada.js`; `visto.js` solo mira con él si la ventana cambia de ancho (D-1202).
 
 ## Publicar
 - Cloudflare Pages publica desde `main` la carpeta `mesa/` en `mesa.uribevisuals.studio` y `portal/` en `uribevisuals-clientes.pages.dev`

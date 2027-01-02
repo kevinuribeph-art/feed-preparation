@@ -8,7 +8,8 @@
   // lo que se pide mover desde aquí: la clase de cada cosa, qué cambia y en cuánto. Se apunta al pedirlo: con el Mac cargado, mirar después llegaba tarde
   async function mvOye(fn) {
     const P = W.Element.prototype, a0 = P.animate, l = [];
-    P.animate = function (k, o) { const c = typeof this.className === 'string' ? this.className : ''; l.push({ c: '.' + (c || this.localName).split(' ').join('.') + (o.pseudoElement || ''), k: [...new Set(k.flatMap(x => Object.keys(x)))].filter(x => !/^(offset|easing)$/.test(x)).sort().join('+'), ms: o.duration, de: k[0], el: this }); const an = a0.apply(this, arguments); l[l.length - 1].an = an; return an; };
+    P.animate = function (k, o) { if (this.closest('[data-visto]')) return a0.apply(this, arguments);   // lo del visto al confirmar lo oye vkOye: pide cada cosa con otra forma (D-1202)
+      const c = typeof this.className === 'string' ? this.className : ''; l.push({ c: '.' + (c || this.localName).split(' ').join('.') + (o.pseudoElement || ''), k: [...new Set(k.flatMap(x => Object.keys(x)))].filter(x => !/^(offset|easing)$/.test(x)).sort().join('+'), ms: o.duration, de: k[0], el: this }); const an = a0.apply(this, arguments); l[l.length - 1].an = an; return an; };
     try { await fn(l); } finally { P.animate = a0; }
     return l;
   }

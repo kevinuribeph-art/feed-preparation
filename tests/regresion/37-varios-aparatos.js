@@ -359,4 +359,180 @@
   });
   // ---- /varios-aparatos · lote 9 ----
 
+  // ---------- varios-aparatos · lote 11 · traer el original (D-1092 a D-1099) ----------
+  // Una foto inventada con detalle fino (letra pequeña, pelo, una trama) y siempre igual; su copia, como la hace nube-fotos.js
+  async function orDibuja(w, h) {
+    const c = D.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); let s = 7; const az = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#d8c3a5'); g.addColorStop(0.5, '#8e8d8a'); g.addColorStop(1, '#3b4a54'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.lineWidth = 1.2; for (let i = 0; i < 1500; i++) { const a = az() * w, b = az() * h; x.strokeStyle = `hsla(${20 + az() * 30},${30 + az() * 40}%,${15 + az() * 60}%,.8)`; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + az() * 160 - 80, b + az() * 160, a + az() * 240 - 120, b + az() * 300); x.stroke(); }
+    for (let y = h * 0.1; y < h * 0.3; y += 6) { x.fillStyle = y / 6 % 2 < 1 ? '#f4efe6' : '#4a3a30'; x.fillRect(w * 0.1, y, w * 0.25, 3); }
+    x.fillStyle = '#151515'; for (let i = 0; i < 26; i++) { x.font = `${12 + i * 2}px sans-serif`; x.fillText('Una carta con letra pequeña, café de filtro 3,50 · 0123456789 abcdefghijk', w * 0.38, h * 0.1 + i * h * 0.03); }
+    return new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
+  }
+  async function orCopia(b, w, h) {
+    const k = Math.min(1, 2560 / Math.max(w, h)), cw = Math.round(w * k), ch = Math.round(h * k), m = await W.createImageBitmap(b, { resizeWidth: cw, resizeHeight: ch, resizeQuality: 'high' }), c = D.createElement('canvas'); c.width = cw; c.height = ch;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(m, 0, 0, cw, ch); m.close(); return { c: await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)), cw, ch };
+  }
+  const OR_HECHAS = new Map();
+  // Un aparato que solo tiene copias, con los originales arriba en un almacén de mentira. O.pone(id, w, h): la foto entra con su copia;
+  // O.mac(id): esta Mesa pasa a tener su original (lo que saldría del Mac); O.copia(id): vuelve a tener solo la copia
+  async function orMundo() {
+    const F = ftMundo(), O = { F, filas: new Map(), obj: new Map(), http: [], red: true, cambia: null, puerta: null, f: new Map() }, rpc0 = F.sv.rpc, de = 'https://prueba.supabase.co/storage/v1/object/authenticated/';
+    F.sv.rpc = async (fn, a) => {
+      if (fn !== 'mesa_archivos_ver') return rpc0(fn, a);
+      if (!O.red) throw Object.assign(new Error('sin conexión'), { status: 0, codigo: 'red' });
+      return { ok: true, archivos: a.huellas.filter(h => O.filas.has(h)).map(h => ({ sha256: h, ...O.filas.get(h) })) };
+    };
+    Object.assign(F.al, { proyecto: { url: 'https://prueba.supabase.co', publica: 'sb_publishable_de_prueba' }, trozoBaja: 0, red: async (url, op) => {
+      const r = /^bytes=(\d+)-(\d+)$/.exec(op.headers.Range || ''), b = url.startsWith(de) && O.obj.get(url.slice(de.length)); O.http.push({ ruta: url.slice(de.length), rango: op.headers.Range || '', cache: op.cache });
+      if (O.puerta) await O.puerta; if (!O.red) throw new TypeError('Failed to fetch');
+      if (!b) return new W.Response('{"statusCode":"404","error":"not_found"}', { status: 400 });
+      let y = r ? b.slice(+r[1], +r[2] + 1) : b; if (O.cambia) y = await O.cambia(y); return new W.Response(y, { status: r ? 206 : 200 });
+    } });
+    const guarda = async (id, rec) => { await M._in.diario.sinDiario('files', 'readwrite', s => s.put(rec, id)); M._in.soltarArchivo(id); await M._in.loadThumbs([id]); };
+    O.pone = async (id, w, h, { arriba = true, apuntada = true } = {}) => {
+      const k = w + 'x' + h; if (!OR_HECHAS.has(k)) { const b = await orDibuja(w, h), c = await orCopia(b, w, h); OR_HECHAS.set(k, { b, ...c, sha: await ftHuella(b), mini: await ftJpeg(Math.round(w / 12), Math.round(h / 12)) }); }
+      const x = OR_HECHAS.get(k), ref = { __blob: 'pendiente', sha256: x.sha, tam: x.b.size, tipo: 'image/jpeg', nombre: id + '.jpg', fecha: 1, ruta: 'files/' + '0'.repeat(64) + '.jpg', trabajo: { sha256: '0'.repeat(64), tam: x.b.size, tipo: 'image/jpeg', w: x.cw, h: x.ch } };
+      if (apuntada) O.filas.set(x.sha, { tam: x.b.size, tipo: 'image/jpeg', almacen: 'originales', ruta: x.sha + '.jpg', arriba }); if (arriba) O.obj.set('originales/' + x.sha + '.jpg', x.b);
+      const base = { name: id + '.jpg', size: x.b.size, type: 'image/jpeg', w, h, lastModified: 1, thumb: x.mini };
+      O.f.set(id, { x, mac: { ...base, blob: x.b }, copia: { ...base, blob: x.c, copia: { w: x.cw, h: x.ch, ref } } }); await O.copia(id); return x;
+    };
+    O.mac = id => guarda(id, O.f.get(id).mac); O.copia = id => guarda(id, O.f.get(id).copia);
+    O.fin = async () => { O.puerta = null; M._in.clearToasts(); for (const s of M.board().slots) M._test.setSlot(s.id, { photos: [] }); await M.flush(); await ftFin([...O.f.keys()]); };
+    O.pedidos = () => O.http.length; O.hecho = () => { O.http.length = 0; M.nube._trae().suelta(); };   // como si se hubiera soltado: lo siguiente se pide otra vez
+    // nada del original se ha quedado aquí
+    O.limpio = async (id, que) => { const r = await M._in.idbGet('files', id), x = O.f.get(id).x; ok(r.copia && r.copia.ref.sha256 === x.sha && r.blob.size === x.c.size && M.files[id].copia && (!M.blobs[id] || M.blobs[id].size === x.c.size), `${que}: el original se quedó aquí: ` + json({ copia: !!r.copia, b: r.blob.size, m: M.blobs[id] && M.blobs[id].size })); };
+    await ftEncender(F); return O;
+  }
+
+  const orPx = async b => { const m = await W.createImageBitmap(b), r = [m.width, m.height]; m.close(); return r; };
+  const orZernio = () => { const s = ygServidor(() => ({ ok: true, publicUrl: 'https://media.invalid/x.jpg' })); M._in.supa().alCambiar = () => () => {}; return s; };   // web.js también la escucha
+  const orSube = async (id, slotId, o = {}) => { M.zernio.subir([{ fileId: id, slotId, ...o }]); return (await M.waitZernio([id], 20000))[id]; };
+
+  prueba('JT406', 'La regla de la copia (D-1093): basta mientras dé el ancho que daría el original, hasta 1.440 px; por debajo hace falta el original, y una foto que nunca pasó de 2560 px no lo necesita nunca', async () => {
+    await tablero([pub(1)]); const B = M._in.bastaCopia, f = { w: 6000, h: 4000, copia: { w: 2560, h: 1707 } };
+    igual([B(f, 6000), B(f, 3375), B(f, 3373), B(f, 3200), B(f, 1000)], [true, true, false, false, false], 'entera, 1.440 justos, 1.439, 4:5 de una horizontal y un recorte pequeño');
+    igual([B(f, 6000, Infinity), B(f, 2600, 1080), B(f, 2400, 1080)], [false, true, false], 'a otro ancho');
+    igual([B({ w: 2000, h: 1500, copia: { w: 2000, h: 1500 } }, 900), B({ w: 2000, h: 1500, copia: { w: 2000, h: 1500 } }, 900, Infinity), B({ w: 6000, h: 4000 }, 500, Infinity)], [true, true, true], 'una copia del mismo tamaño, o el original aquí');
+  });
+
+  prueba('JT407', 'Programar desde un aparato que solo tiene copias (D-1094): lo que cabe en la copia no pide nada a la nube; lo que no, trae el original una vez y sube exactamente lo mismo que el Mac que lo tiene; el plan lo dice y el original no se queda', async () => {
+    await tablero([pub(1), pub(2)]); await hasta(() => M.zernio, 4000, 'MESA.zernio'); const O = await orMundo(); let srv = null;
+    try {
+      await O.pone('orh', 4500, 3000); await O.pone('orv', 3000, 3750); M._test.setSlot('r1', { photos: ['orh'] }); M._test.setSlot('r2', { photos: ['orv'] }); M._test.setFmt('r1', 'v45'); await M.flush();
+      const de = id => M.plan().flatMap(p => p.files).find(f => f.fileId === id);
+      igual([de('orh').recorte, !!de('orh').original, de('orv').recorte, !!de('orv').original], ['2400x3000', true, '2048x2560', false], 'el plan');
+      srv = orZernio(); const sube = async id => { const n = srv.llamadas.length, s = await orSube(id, id === 'orh' ? 'r1' : 'r2'); igual(s.state, 'ok', 'subir ' + id + ': ' + json(s)); igual(srv.llamadas.length, n + 1, 'una subida'); return srv.llamadas[n].op.cuerpo; };
+      const v = await sube('orv'); igual([O.pedidos(), await orPx(v)], [0, [2048, 2560]], 'la que cabe en la copia');
+      const t = await sube('orh'); igual([O.pedidos(), O.http[0].cache, await ygSha(new W.Blob([t])) === O.f.get('orh').x.sha], [1, 'no-store', false], 'trae el original una vez, sin dejarlo en la caché, y sube su recorte');
+      await O.limpio('orh', 'tras subir'); await O.mac('orh'); const m = await sube('orh');
+      igual([O.pedidos(), await ygSha(t) === await ygSha(m), await orPx(t)], [1, true, await orPx(m)], 'lo que sube con el original traído no es lo del Mac');
+    } finally { if (srv) srv.fin(); await O.fin(); }
+  });
+
+  prueba('JT408', 'Si el original no llega, no sube nada con menos sin decirlo (D-1094): sin red, sin subir todavía, cortado o con otra huella se dice por qué y qué se puede hacer; con conCopia sube la copia, y cuando vuelve, el original', async () => {
+    await tablero([pub(1)]); await hasta(() => M.zernio, 4000, 'MESA.zernio'); const O = await orMundo(), T0 = W.setTimeout; let srv = null;
+    try {
+      const x = await O.pone('orf', 4500, 3000); M._test.setSlot('r1', { photos: ['orf'] }); M._test.setFmt('r1', 'v45'); await M.flush();
+      srv = orZernio(); W.setTimeout = (f, ms, ...a) => T0(f, ms === 1000 || ms === 3000 ? 5 : ms, ...a);   // las dos esperas entre intentos
+      const mal = async (codigo, txt, pon, quita) => { O.hecho(); M.nube._trae().red(); pon(); const s = await orSube('orf', 'r1'); quita();
+        igual([s.state, s.soloCopia, s.codigo, s.motivo, srv.llamadas.length], ['error', true, 'original', codigo, 0], codigo + ': ' + json(s)); ok(s.err.includes('no ha llegado su original: ' + txt) && /con conCopia: true sube su copia, que da 1365 px de ancho en vez de 1440/.test(s.err), 'lo que dice: ' + s.err);
+        await hasta(() => toasts().includes('Una foto no ha subido a Zernio. No ha llegado su original: ' + txt), 4000, 'el aviso de ' + codigo); M._in.clearToasts(); await O.limpio('orf', codigo); };
+      await mal('red', 'sin conexión', () => { O.red = false; }, () => { O.red = true; });
+      const fila = O.filas.get(x.sha); await mal('falta', 'aún no está en la nube', () => { O.filas.set(x.sha, { ...fila, arriba: false }); }, () => { O.filas.set(x.sha, fila); });
+      await mal('cortado', 'llega cortado', () => { O.cambia = b => b.slice(0, b.size - 5); }, () => { O.cambia = null; });
+      await mal('huella', 'lo que ha llegado de la nube no es ese original', () => { O.cambia = async b => { const y = new Uint8Array(await b.arrayBuffer()); y[y.length >> 1] ^= 1; return new W.Blob([y]); }; }, () => { O.cambia = null; });
+      O.hecho(); let s = await orSube('orf', 'r1', { conCopia: true }); igual([s.state, O.pedidos(), await orPx(srv.llamadas[0].op.cuerpo)], ['ok', 0, [1365, 1707]], 'con conCopia');
+      s = await orSube('orf', 'r1'); igual([s.state, O.pedidos(), await orPx(srv.llamadas[1].op.cuerpo)], ['ok', 1, [2400, 3000]], 'al volver');
+    } finally { W.setTimeout = T0; if (srv) srv.fin(); await O.fin(); }
+  });
+
+  // las dos imágenes a 1.440 px de ancho, como las deja Instagram: la diferencia media de luz (de 0 a 255) y su PSNR
+  async function orDif(a, b) {
+    const pinta = async z => { const m = await W.createImageBitmap(z), w = 1440, h = Math.round(1440 * m.height / m.width), k = await W.createImageBitmap(z, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }), c = D.createElement('canvas'); c.width = w; c.height = h; const y = c.getContext('2d', { willReadFrequently: true }); y.drawImage(k, 0, 0); m.close(); k.close(); return y.getImageData(0, 0, w, h).data; };
+    const p = await pinta(a), r = await pinta(b), n = Math.min(p.length, r.length); let s = 0, e = 0; for (let i = 0; i < n; i += 4) { const d = 0.299 * (p[i] - r[i]) + 0.587 * (p[i + 1] - r[i + 1]) + 0.114 * (p[i + 2] - r[i + 2]); s += Math.abs(d); e += d * d; }
+    return { media: +(s / (n / 4)).toFixed(2), psnr: +(10 * Math.log10(255 * 255 / (e / (n / 4)))).toFixed(1) };
+  }
+  // lo que ya cambia una foto al volver a guardarla en JPEG a 1.440, como hace Instagram con todas: la vara de medir
+  async function orVara(b) { const m = await W.createImageBitmap(b), h = Math.round(1440 * m.height / m.width), k = await W.createImageBitmap(b, { resizeWidth: 1440, resizeHeight: h, resizeQuality: 'high' }), c = D.createElement('canvas'); c.width = 1440; c.height = h; c.getContext('2d').drawImage(k, 0, 0); m.close(); k.close(); return orDif(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.75)), b); }
+  prueba('JT409', 'Con la copia, lo que Instagram enseña no pierde (D-1093): a 1.440 px, el recorte de la copia y el del original casi no se distinguen, también en el peor caso que admite la regla', async () => {
+    await tablero([pub(1)]); await hasta(() => M.zernio, 4000, 'MESA.zernio'); const O = await orMundo(); let srv = null;
+    try {
+      await O.pone('orq', 4500, 3000); M._test.setSlot('r1', { photos: ['orq'] }); srv = orZernio(); const sale = async () => { const s = await orSube('orq', 'r1'); igual(s.state, 'ok', json(s)); return srv.llamadas[srv.llamadas.length - 1].op.cuerpo; };
+      const l = {}; for (const [que, c] of [['entera', { fmt: 'h', z: 1 }], ['el peor', { fmt: 'q11', z: 1.18 }]]) { M._test.setFmt('r1', c.fmt); M._test.setCrop('orq', 'r1', { z: c.z }); await M.flush(); await O.copia('orq'); O.hecho(); const a = await sale(); igual(O.pedidos(), 0, que + ': pidió el original'); await O.mac('orq'); const b = await sale(); l[que] = { px: [(await orPx(a))[0], (await orPx(b))[0]], ...(await orDif(a, b)), vara: await orVara(b) }; }
+      ok(l.entera.px[0] === 2560 && l['el peor'].px[0] >= 1440 && l['el peor'].px[0] < 1455, 'los anchos: ' + json(l)); // el margen (D-1093): entera, lo mismo que volver a guardarla en JPEG; en el peor caso, 30 dB y 4 de 255 de media
+      ok(l.entera.psnr >= l.entera.vara.psnr - 1 && l.entera.media <= l.entera.vara.media + 0.5 && l['el peor'].psnr >= 30 && l['el peor'].media <= 4, 'la diferencia: ' + json(l));
+    } finally { if (srv) srv.fin(); await O.fin(); }
+  });
+
+  prueba('JT410', '«Descargar» en «Original» desde un aparato que solo tiene copias (D-1095): trae el original, con su espera a la vista, y baja lo mismo que el Mac; si no llega, dice por qué y deja seguir con la copia, y al final dice cuántas van así', async () => {
+    await tablero([pub(1), pub(2)]); const O = await orMundo(), T0 = W.setTimeout; let suelta = null;
+    try {
+      await O.pone('ord', 4500, 3000); await O.pone('ore', 3000, 3750); M._test.setSlot('r1', { photos: ['ord'] }); M._test.setFmt('r1', 'v45'); M._test.setSlot('r2', { photos: ['ore'] }); await M.flush(); W.setTimeout = (f, ms, ...a) => T0(f, ms === 1000 || ms === 3000 ? 5 : ms, ...a);
+      const abre = async (ids, res = 'orig') => { M.descargar.vaciar(); ids.forEach(i => clicCelda(i, true)); M.descargar.abrir(); const d = await hasta(() => ventanaDl(), 6000, 'la ventana de descarga'); d.querySelector(`input[name="dl-res"][value="${res}"]`).click(); return d; }, baja = (d, b) => conDescarga(async cap => { (b || d.querySelector('[data-dl="ir"]')).click(); await hasta(() => cap(), 20000, 'el archivo'); });
+      O.puerta = new Promise(r => { suelta = r; }); let d = await abre(['r1']); const va = baja(d); await hasta(() => / · trayendo el original…/.test(d.textContent), 6000, 'la espera a la vista'); suelta(); O.puerta = null; const a = await va; igual([O.pedidos(), await orPx(a.blob)], [1, [2400, 3000]], 'una pieza'); await O.limpio('ord', 'tras descargar');
+      await hasta(() => !ventanaDl(), 6000, 'que se cierre'); await O.mac('ord'); d = await abre(['r1']); const m = await baja(d); igual([await ftHuella(a.blob), a.name], [await ftHuella(m.blob), m.name], 'no baja lo mismo que el Mac'); await hasta(() => !ventanaDl(), 6000, 'que se cierre'); await O.copia('ord');
+      O.hecho(); d = await abre(['r2'], '1440'); igual([(await orPx((await baja(d)).blob))[0], O.pedidos()], [1440, 0], 'a 1.440 cabe en la copia'); await hasta(() => !ventanaDl(), 6000, 'que se cierre'); M._in.clearToasts();
+      O.hecho(); O.red = false; M.nube._trae().red(); d = await abre(['r1', 'r2']); d.querySelector('[data-dl="ir"]').click(); const er = d.querySelector('.dl-err'); await hasta(() => !er.hidden && er.textContent, 6000, 'por qué no llega');
+      ok(/^No ha llegado el original de «.+»: sin conexión\. Seguir con la copia de 2560 px$/.test(er.textContent.trim()) && !d.querySelector('[data-dl="ir"]').disabled, 'lo que dice: ' + er.textContent);
+      const z = await baja(d, er.querySelector('[data-dl="concopia"]')), e = await leerZip(z.blob); igual(await Promise.all(e.map(async y => (await orPx(new W.Blob([y.data])))[0])).then(l => l.sort()), [1365, 2048], 'las dos con su copia'); await hasta(() => toasts().includes('2 fotos van con su copia de 2560 px. Está en Descargas.'), 6000, 'cuántas van con su copia: ' + toasts());
+      await O.limpio('ord', 'al final');
+    } finally { W.setTimeout = T0; O.puerta = null; if (suelta) suelta(); if (ventanaDl()) M._in.closeDetail(); M.descargar.vaciar && M.descargar.vaciar(); await O.fin(); }
+  });
+
+  prueba('JT411', 'Bajar de la bandeja una foto de la que aquí solo está su copia (D-1095): baja su original tal cual; si no llega, pregunta con su porqué, y «Bajar la copia» baja la copia', async () => {
+    await tablero([pub(1)]); const O = await orMundo(), T0 = W.setTimeout;
+    try {
+      const x = await O.pone('orb', 4500, 3000); M._in.S.tray = ['orb']; M._in.changed(); M._in.render(); await M.flush(); W.setTimeout = (f, ms, ...a) => T0(f, ms === 1000 || ms === 3000 ? 5 : ms, ...a);
+      const it = () => q('.side > .tray .titem[data-file="orb"]'), boton = () => q('.side > .tray .trayhead [data-act="tdescargar"]'); await hasta(it, 6000, 'la foto en la bandeja'); a43Cmd(it()); await hasta(boton, 6000, '«Descargar»');
+      const a = await conDescarga(async cap => { boton().click(); await hasta(() => cap(), 20000, 'el original'); }); igual([await ftHuella(a.blob), a.name, O.pedidos()], [x.sha, 'orb.jpg', 1], 'no es su original'); await hasta(() => toasts().includes('Descargada «orb.jpg», tal cual.'), 6000, 'el aviso'); await O.limpio('orb', 'tras bajarla');
+      O.hecho(); O.red = false; M.nube._trae().red(); if (!boton()) a43Cmd(it()); boton().click(); const d = await hasta(() => dialogo(), 6000, 'la pregunta'); igual(d.querySelector('h3').textContent, 'No ha llegado el original de «orb.jpg»: sin conexión.', 'lo que dice');
+      const c = await conDescarga(async cap => { d.querySelector('[data-dlb="copia"]').click(); await hasta(() => cap(), 20000, 'la copia'); }); igual(await orPx(c.blob), [2560, 1707], 'no es su copia'); await hasta(() => toasts().includes('su copia de 2560 px'), 6000, 'el aviso de la copia');
+    } finally { W.setTimeout = T0; if (dialogo()) M._in.closeDetail(); M._in.S.tray = []; M._in.changed(); await O.fin(); }
+  });
+
+  prueba('JT412', 'Ampliar en el editor más de lo que da la copia (D-1096): trae el original una vez, con su espera a la vista y sin parar el editor, y al cerrar no queda nada; F enseña el original si la ventana da para más que la copia; si no llega, se dice', async () => {
+    await tablero([pub(1, 'Carrusel')]); const O = await orMundo(), T0 = W.setTimeout, dp = Object.getOwnPropertyDescriptor(W, 'devicePixelRatio'); let suelta = null;
+    try {
+      await O.pone('orz', 4500, 3000); M._test.setSlot('r1', { photos: ['orz'] }); await M.flush(); W.setTimeout = (f, ms, ...a) => T0(f, ms === 1000 || ms === 3000 ? 5 : ms, ...a);
+      await abrirEditor('r1'); const E = ed(), el = compDe(0).els[0], largo = () => (E.bm.get('orz') || {}).long || 0; await dibujado(); await hasta(() => largo() > 0, 8000, 'la foto en el editor'); await espera(100); igual(O.pedidos(), 0, 'sin ampliar pide el original');
+      O.puerta = new Promise(r => { suelta = r; }); el.z = 3; E.zoom = 4; await dibujado(); await hasta(() => O.pedidos() === 1, 6000, 'que lo pida'); await hasta(() => toasts().includes('Trayendo el original…'), 6000, 'la espera a la vista'); ok(largo() <= 2560 && E.bm.get('orz').im, 'mientras tanto no enseña la copia'); accion('add-txt'); igual(compDe(0).els.length, 2, 'mientras llega, el editor no deja trabajar');
+      suelta(); O.puerta = null; await hasta(() => { M.libre._dibujar(); return largo() > 4000; }, 10000, 'la foto con los píxeles del original'); await hasta(() => !toasts().includes('Trayendo'), 6000, 'que se vaya el aviso'); for (let i = 0; i < 3; i++) await dibujado(); igual(O.pedidos(), 1, 'lo pidió más de una vez'); await O.limpio('orz', 'ampliando'); M.libre.cerrar(true);
+      await hasta(() => !M.libre.abierto(), 6000, 'que se cierre'); O.hecho(); Object.defineProperty(W, 'devicePixelRatio', { value: 4, configurable: true });
+      await abrirEditor('r1'); elegir(compDe(0).els[0]); await dibujado(); tecla('f'); const im = await hasta(() => { const i = ed().fv && ed().fv.querySelector('img'); return i && i.naturalWidth === 4500 && i; }, 10000, 'F con el original'); ok(im && /orz\.jpg · 4500 × 3000 px, entera/.test(ed().fv.textContent), 'lo que dice F: ' + ed().fv.textContent); igual(O.pedidos(), 1, 'F lo pide una vez'); tecla('f');
+      O.hecho(); O.red = false; M.nube._trae().red(); tecla('f'); await hasta(() => /copia de 2560 × 1707 px \(no ha llegado el original: sin conexión\)/.test(ed().fv.textContent), 8000, 'F sin red'); M.libre.cerrar(true); await hasta(() => !M.libre.abierto(), 6000, 'que se cierre'); await abrirEditor('r1'); const e2 = compDe(0).els[0]; e2.z = 3; ed().zoom = 4; await dibujado(); await hasta(() => toasts().includes('Con este zoom ves la copia de 2560 px de esta foto. No ha llegado su original: sin conexión.'), 8000, 'el aviso al ampliar sin red'); M.libre.cerrar(true);
+    } finally { W.setTimeout = T0; O.puerta = null; if (suelta) suelta(); if (dp) Object.defineProperty(W, 'devicePixelRatio', dp); else delete W.devicePixelRatio; if (M.libre.abierto()) M.libre.cerrar(true); await O.fin(); }
+  });
+
+  prueba('JT413', 'Lo que se aplica en un diseño sale con el original (D-1097): en el editor y en «Diseñar», igual que en el Mac que lo tiene; si no hace falta, no lo pide; si no llega, sale con la copia y se dice', async () => {
+    await tablero([pub(1, 'Carrusel'), pub(2, 'Carrusel')]); const O = await orMundo(), T0 = W.setTimeout;
+    try {
+      await O.pone('ora', 4500, 3000); await O.pone('orc', 3000, 3750); M._test.setSlot('r1', { photos: ['ora'] }); M._test.setFmt('r1', 'v45'); M._test.setSlot('r2', { photos: ['ora'] }); M._test.setFmt('r2', 'v45'); await M.flush(); W.setTimeout = (f, ms, ...a) => T0(f, ms === 1000 || ms === 3000 ? 5 : ms, ...a);
+      const comp = src => ({ els: [{ id: 'f', t: 'foto', src, x: 0, y: 0, w: 1, h: 1, cx: 0.5, cy: 0.5, z: 1, op: 1, rot: 0 }], bg: '#ffffff' }), dib = async (src, op) => ftHuella(await M.libre.pieza(comp(src), 1440, 1800, op));
+      await dib('orc'); igual(O.pedidos(), 0, 'una que cabe en la copia'); const a = await dib('ora'); igual(O.pedidos(), 1, 'una que no cabe'); const c = await dib('ora', { copia: () => true });
+      await abrirEditor('r1'); accion('add-forma', { v: 'rect' }); await aplicarEditor(); const out = slot('r1').photos[0]; ok(out !== 'ora' && M.files[out].design, 'no aplicó'); const e1 = await ftHuella(await M._in.getBlob(out)), c1 = M._in.lComp(slot('r1'), out), { w: w1, h: h1 } = M.files[out]; await O.limpio('ora', 'tras aplicar');
+      await conKitPrueba(async () => { const k = await M.diseno.cargar('r2', { slides: [{ tipo: 'portada', titulo: 'Portada' }] }); ok(k && !k.error, 'cargar: ' + json(k)); const ap = async () => { const z = await M.diseno.aplicar('r2'); ok(z && z.ok, 'aplicar: ' + json(z)); return ftHuella(await M._in.getBlob(salida('r2')[0])); };
+        M._test.setCrop('ora', 'r2', { z: 1.6 }); O.hecho(); const d1 = await ap(); igual(O.pedidos(), 1, '«Diseñar» no lo pide'); await O.limpio('ora', 'tras «Diseñar»'); O.hecho(); O.red = false; M.nube._trae().red(); M._in.clearToasts(); const d3 = await ap(); await hasta(() => toasts().includes('«ora.jpg» sale con su copia de 2560 px. No ha llegado su original: sin conexión.'), 8000, 'el aviso: ' + toasts());
+        O.red = true; await O.mac('ora'); const d2 = await ap(); igual([d1 === d2, d3 === d2], [true, false], '«Diseñar» no da lo del Mac (o da lo mismo con la copia, y la prueba no prueba nada)'); });
+      const b = await dib('ora'); igual([a === b, c === b, e1 === await ftHuella(await M.libre.pieza(c1, w1, h1))], [true, false, true], 'el editor no da lo del Mac');
+    } finally { W.setTimeout = T0; if (M.libre.abierto()) M.libre.cerrar(true); await O.fin(); }
+  });
+
+  prueba('JT414', '«Revisar» mide el original aunque aquí solo esté su copia (D-1098): una foto que da de sobra no sale como «menos de 1080 px», y ningún aviso dice ya que el original está en otro ordenador', async () => {
+    await tablero([pub(1)]); const O = await orMundo();
+    try {
+      await O.pone('orr', 4500, 3000); M._test.setSlot('r1', { photos: ['orr'] }); M._test.setFmt('r1', 'v45'); M._test.setCrop('orr', 'r1', { z: 1.6 }); await M.flush(); await M._in.esperar(() => M.libre && M.libre.rev, 'libre');
+      const el = { t: 'foto', src: 'orr', x: 0, y: 0, w: 1, h: 1, cx: 0.5, cy: 0.5, z: 1 }, a = await M.libre.rev.medida(el, 1440, 1800), c = await M.libre.rev.medida(el, 1440, 1800, true); cerca(c.px / a.px, 2560 / 4500, 0.01, 'la medida del original y la de la copia');
+      for (const f of ['mesa.js', 'libre.js', 'descargar.js', 'revisar.js', 'historias.js', 'diseno.js', 'nube.js']) { const t = await (await W.fetch('../mesa/' + f + '?or=' + Date.now())).text(); ok(!/original,? (está )?en otro ordenador/.test(t), f + ' aún dice que el original está en otro ordenador'); }
+    } finally { await O.fin(); }
+  });
+
+  prueba('JT415', 'En una ventana que solo mira (D-555), traer un original sigue la regla de bajar una foto: si no es la que baja, lo dice sin pedir nada', async () => {
+    await tablero([pub(1)]); const O = await orMundo();
+    try {
+      await O.pone('orm', 4500, 3000); await vvOtra(); let e = null; try { await M._in.getOriginal('orm'); } catch (x) { e = x; } igual([e && e.codigo, e && e.message, e && e.fid, O.pedidos()], ['mira', 'esta ventana solo mira', 'orm', 0], 'mirando'); await vvUsar();
+      await hasta(() => M.board(), 6000, 'el tablero'); M._in.NUBE.activa = false; e = null; try { await M._in.getOriginal('orm'); } catch (x) { e = x; } igual([e && e.codigo, O.pedidos()], ['apagada', 0], 'con la nube apagada');
+    } finally { if (M._in.mira) await vvUsar(); await O.fin(); }
+  });
+
 BATERIA.llega();   // la última línea: sin ella, la batería da este archivo por roto y no empieza

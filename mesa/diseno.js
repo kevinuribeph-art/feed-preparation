@@ -18,7 +18,7 @@
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
   const ENG = () => window.DisenoMotor;
-  const VERSION = '1.33';   // 1.33: a final photo dropped here goes up whole too (D-1063). 1.31: its items can't be selected in Safari either (-webkit-user-select, D-456). 1.30: a Publicada is not loaded, applied, opened, reformatted, applied again nor retyped (D-370); the images it makes are given with whose they are (D-369). 1.29: the notice of a changed type no longer speaks of Notion (D-367). 1.28: «Espera a que termine la subida a Zernio» (Notion is off, D-361). 1.27: a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) is decoded at its real size, never enlarged, and the small-photo warning counts its real pixels; the final photo fixed from it is what it is, without the mark (D-259). 1.26: an open section with a double click folds 0.2 s after a mouse click (D-200). 1.25: the «Diseño» panel's titles without a datum, a double click on a title puts it back (D-197); <br> as line breaks in its fields (D-198); a section's inside never wider than the panel (D-195). 1.24: the editor's «Diseño» layer (D-193): a slide's free layers and one let go from the kit, drawn here; the panel shared with the editor; a design is no longer opened by «Editar …» to add a photo.   // 1.23: the panel folds as the editor's, one section open at a time and the last one remembered, with no grey explanations (D-177). 1.21: without _sustituir, which nothing used (D-167). 1.20: «+ Diapositiva» on one line at every width (D-166). 1.19: the panel's double clicks, without «Auto» and «Centrar»; the post view's reference after an apply (D-159, D-164, D-165)
+  const VERSION = '1.34';   // 1.34: what is applied comes out with the original, though only the copy is here (D-1097). 1.33: a final photo dropped here goes up whole too (D-1063). 1.31: its items can't be selected in Safari either (-webkit-user-select, D-456). 1.30: a Publicada is not loaded, applied, opened, reformatted, applied again nor retyped (D-370); the images it makes are given with whose they are (D-369). 1.29: the notice of a changed type no longer speaks of Notion (D-367). 1.28: «Espera a que termine la subida a Zernio» (Notion is off, D-361). 1.27: a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) is decoded at its real size, never enlarged, and the small-photo warning counts its real pixels; the final photo fixed from it is what it is, without the mark (D-259). 1.26: an open section with a double click folds 0.2 s after a mouse click (D-200). 1.25: the «Diseño» panel's titles without a datum, a double click on a title puts it back (D-197); <br> as line breaks in its fields (D-198); a section's inside never wider than the panel (D-195). 1.24: the editor's «Diseño» layer (D-193): a slide's free layers and one let go from the kit, drawn here; the panel shared with the editor; a design is no longer opened by «Editar …» to add a photo.   // 1.23: the panel folds as the editor's, one section open at a time and the last one remembered, with no grey explanations (D-177). 1.21: without _sustituir, which nothing used (D-167). 1.20: «+ Diapositiva» on one line at every width (D-166). 1.19: the panel's double clicks, without «Auto» and «Centrar»; the post view's reference after an apply (D-159, D-164, D-165)
   const FMTS = { v45: '4:5', v34: '3:4', h: 'Horizontal' };
   const TIPOS_CAR = ['portada', 'ficha', 'final'];
   const TIPO_LABEL = { portada: 'Portada', ficha: 'Ficha', final: 'Final', reel: 'Portada de reel' };
@@ -457,9 +457,10 @@
     ctx.fillStyle = fondoKit(kit); ctx.fillRect(0, 0, W, H);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     if (capa && capa.canvas) ctx.drawImage(capa.canvas, 0, 0, W, H);
-    if (lib && lib.abajo.length) await LB().pintarEls(ctx, lib.abajo, W, H);
+    const op = o.mide ? { copia: () => true } : undefined;   // only to measure: no original is brought for it (D-1097)
+    if (lib && lib.abajo.length) await LB().pintarEls(ctx, lib.abajo, W, H, op);
     const r = ENG().dibujar(ctx, kit, capa, slide, { W, H, factor: sz.factor, pagina: o.pagina, serie: o.serie, pos: o.pos, sinFoto: true });
-    if (lib && lib.arriba.length) await LB().pintarEls(ctx, lib.arriba, W, H);
+    if (lib && lib.arriba.length) await LB().pintarEls(ctx, lib.arriba, W, H, op);
     if (propia && capa.canvas) capa.canvas.width = capa.canvas.height = 0;
     return { canvas: cv, decision: r.decision, bloque: r.bloque, avisos: r.avisos, items: r.items };
   }
@@ -475,7 +476,7 @@
     const lib = libresDe(sl);
     need(!lib || (LB() && LB().pintarEls), 'El editor no está cargado: recarga la página para aplicar este diseño.');
     if (huecos && sl.tipo !== 'final' && !(src && M.files[src])) {   // applied from the editor with its photo still missing (D-035): over the kit's background
-      const o = { pagina: pageOf(s, i), serie: str(d.serie), pos: posOf(d) }, slide = slideAt(sl, sz), capa = capaPlana(kit, sz);
+      const o = { pagina: pageOf(s, i), serie: str(d.serie), pos: posOf(d), ...(noBlob ? { mide: true } : {}) }, slide = slideAt(sl, sz), capa = capaPlana(kit, sz);
       let res = await componer(kit, slide, capa, o, lib, sz);
       const adj = clampOv(sl, slide.ov, res, sz);
       if (adj) { res.canvas.width = res.canvas.height = 0; res = await componer(kit, { ...slide, ov: adj }, capa, o, lib, sz); }
@@ -485,15 +486,16 @@
       res.canvas.width = res.canvas.height = 0;
       return out;
     }
-    let blob0;
-    try { blob0 = await I().getBlob(src); } catch (e) { throw sl.tipo === 'final' ? new DzError(NO_FINAL, i) : faltaError(s, [i]); }
-    // the photo decoded at the px the slide uses, never more than the original (D-116): the same image, less memory
-    const r = rectOf(src, sz.W, sz.H), usa = Math.min(1, Math.max(sz.W / r.w, sz.H / r.h)), oo = { imageOrientation: 'from-image' }, rl = real(f);
-    if (usa < 1 && f.w * usa < rl.w) { oo.resizeQuality = 'high'; if (f.w >= f.h) oo.resizeWidth = Math.max(1, Math.round(f.w * usa)); else oo.resizeHeight = Math.max(1, Math.round(f.h * usa)); }   // a working copy is never enlarged (lot 4)
-    const bmp = await createImageBitmap(blob0, oo);
+    // the photo decoded at the px the slide uses, never more than the original (D-116): the same image, less memory. Only its copy
+    // here and the slide asks for more: its original is brought (D-1097); to measure (noBlob), the copy is enough
+    const noEsta = () => (sl.tipo === 'final' ? new DzError(NO_FINAL, i) : faltaError(s, [i])); if (!f) throw noEsta();
+    const r = rectOf(src, sz.W, sz.H), usa = Math.min(1, Math.max(sz.W / r.w, sz.H / r.h)), oo = { imageOrientation: 'from-image' }, L = Math.max(f.w, f.h);
+    let foto; try { foto = await I().fotoPara(src, noBlob ? 0 : usa * L); } catch (e) { throw noEsta(); }
+    if (usa < 1 && L * usa < foto.largo) { oo.resizeQuality = 'high'; if (f.w >= f.h) oo.resizeWidth = Math.max(1, Math.round(f.w * usa)); else oo.resizeHeight = Math.max(1, Math.round(f.h * usa)); }   // a working copy is never enlarged (lot 4)
+    const bmp = await createImageBitmap(foto.blob, oo);
     try {
       const k = bmp.width / f.w, rc = { x: r.x * k, y: r.y * k, w: r.w * k, h: r.h * k };
-      const o = { fmt: d.fmt, pagina: pageOf(s, i), serie: str(d.serie), srcW: sz.sw, srcH: sz.sh, pos: posOf(d) }, slide = slideAt(sl, sz);
+      const o = { fmt: d.fmt, pagina: pageOf(s, i), serie: str(d.serie), srcW: sz.sw, srcH: sz.sh, pos: posOf(d), ...(noBlob ? { mide: true } : {}) }, slide = slideAt(sl, sz);
       const pinta = sl2 => lib ? componer(kit, sl2, { bmp, rc }, o, lib, sz) : ENG().render(kit, sl2, bmp, rc, o);   // without free layers, the engine alone: the image of always
       let res = await pinta(slide);
       const adj = clampOv(sl, slide.ov, res, sz);

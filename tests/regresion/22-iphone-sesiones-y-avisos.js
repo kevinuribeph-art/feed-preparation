@@ -1481,7 +1481,7 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     finally { roto.fin(); }
   });
 
-  prueba('YG2', 'MESA.zernio.subir guarda como startZernio (D-488): sin sesión no llama (sesion), sin funcion() en supa.js (config), un 401 de la pasarela (sesion); una foto que no está en la publicación o con solo su copia de 2560 px (sin conCopia) no sale (otro mes de la skill: FM7)', async () => {
+  prueba('YG2', 'MESA.zernio.subir guarda como startZernio (D-488): sin sesión no llama (sesion), sin funcion() en supa.js (config), un 401 de la pasarela (sesion); una foto que no está en la publicación, o con solo su copia y sin que llegue su original (D-1094), no sale (otro mes de la skill: FM7)', async () => {
     await tablero([pub(1), pub(2)]);
     await hasta(() => M.zernio, 4000, 'MESA.zernio');
     const [a] = await poner('r1', [await foto('yg2a.jpg')]), [b] = await M.addFiles([await foto('yg2b.jpg')]);
@@ -1501,9 +1501,9 @@ await hasta(() => q('.pp-clientes .tj-n'), 3000, 'su tarjeta'); igual(qa('.pp .p
     try {
       let s = M.zernio.subir([{ fileId: b, slotId: 'r1' }])[b];
       ok(s.state === 'error' && /ninguna casilla/.test(s.err), 'una foto que no está en la publicación: ' + json(s));
-      M.files[a].copia = { w: 640, h: 800 };
+      await orMarca(a, 640, 800);
       try {
-        s = M.zernio.subir([{ fileId: a, slotId: 'r1' }])[a];
+        M.zernio.subir([{ fileId: a, slotId: 'r1' }]); s = (await M.waitZernio([a], 8000))[a];
         ok(s.state === 'error' && s.soloCopia, 'solo su copia, sin conCopia: ' + json(s));
       } finally { delete M.files[a].copia; }
       M.plan();   // una llamada de skill en este tablero: otra publicación de fuera del tablero abierto no sale

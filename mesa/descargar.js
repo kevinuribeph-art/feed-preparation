@@ -16,7 +16,7 @@
   'use strict';
   const M = window.MESA = window.MESA || {};
   const I = () => M._in;                       // read on every use: a reloaded mesa replaces the bridge
-  const VERSION = '1.15';   // 1.15: placed and measured inside the Mesa's own width (D-813, D-814). 1.13: the weight of what is downloaded with pesoTxt, base 1 000 000 (D-617). 1.12: ⌘+click chooses in a window that only looks too (varias ventanas, lote 3, D-553). 1.11: its choices can't be selected in Safari either (-webkit-user-select, D-456). 1.10: what is chosen with ⌘+click belongs to the client, kept across the months of the feed continuo; each photo cut with its own board (D-318). 1.9: the photos chosen with ⌘+click in the mesa's tray (and the chosen folders' with their subfolders') go out as they are: one, its own file; two or more, a ZIP with the folders inside; a working copy of 2560 asks first (D-281). 1.8: «Original» of a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) says so in a line and goes on with the copy or stops; never enlarged, never «the very file» (D-259). 1.7: Esc that closes a session's sheet over the board keeps the choice (D-219). 1.5: «Con textos / Solo la foto» only with a ticked piece with texts; no «Cancelar» nor help texts (D-155, D-156, D-162)
+  const VERSION = '1.16';   // 1.16: «Original» and the tray bring the original from the cloud (D-1095). 1.15: placed and measured inside the Mesa's own width (D-813, D-814). 1.13: the weight of what is downloaded with pesoTxt, base 1 000 000 (D-617). 1.12: ⌘+click chooses in a window that only looks too (varias ventanas, lote 3, D-553). 1.11: its choices can't be selected in Safari either (-webkit-user-select, D-456). 1.10: what is chosen with ⌘+click belongs to the client, kept across the months of the feed continuo; each photo cut with its own board (D-318). 1.9: the photos chosen with ⌘+click in the mesa's tray (and the chosen folders' with their subfolders') go out as they are: one, its own file; two or more, a ZIP with the folders inside; a working copy of 2560 asks first (D-281). 1.8: «Original» of a photo that is only a working copy of 2560 px here (lot 4 of the traspaso) says so in a line and goes on with the copy or stops; never enlarged, never «the very file» (D-259). 1.7: Esc that closes a session's sheet over the board keeps the choice (D-219). 1.5: «Con textos / Solo la foto» only with a ticked piece with texts; no «Cancelar» nor help texts (D-155, D-156, D-162)
   if (M.descargar && M.descargar._off) { try { M.descargar._off(); } catch (e) { /* */ } }   // a previous copy on this page
   const { esc, cssq, nOf } = M._in;   // the mesa's own helpers
   const MAX_PX = 36e6;                         // «Original» never goes over 36 MP (a canvas that big still draws everywhere)
@@ -107,10 +107,12 @@
   const tope = (W, r) => Math.max(1, Math.min(Math.round(W), Math.floor(Math.sqrt(MAX_PX / r))));   // r = height / width
   async function jpeg(c) { const b = await new Promise((res, rej) => c.toBlob(x => x ? res(x) : rej(new Error('no se pudo hacer el JPEG')), 'image/jpeg', 0.92)); c.width = c.height = 0; return b; }
   // a rectangle of a stored photo (in the mesa's measures), w px wide; the very file when nothing changes
-  async function recorte(fid, r, ancho) {
-    const X = I(), f = M.files[fid], blob = await X.getBlob(fid), kc = f.copia && f.copia.w ? f.copia.w / f.w : 1;   // a working copy (lot 4): its real pixels
+  // Only its copy here and the width asks for more than it has: its original is brought (D-1095). op: how (the core's fotoPara)
+  async function recorte(fid, r, ancho, op) {
+    const X = I(), f = M.files[fid], trae = !!f.copia && !X.bastaCopia(f, r.w, ancho === 'orig' ? Infinity : +ancho) && !(op && op.copia && op.copia(fid));
+    const blob = trae ? await X.getOriginal(fid, op && op.avanza) : await X.getBlob(fid), kc = trae ? 1 : X.kCopia(f);   // a working copy (lot 4): its real pixels
     const W = tope(ancho === 'orig' ? r.w * kc : +ancho, r.h / r.w), H = Math.max(1, Math.round(W * r.h / r.w));
-    if (!f.copia && r.x < 1 && r.y < 1 && Math.abs(r.w - f.w) < 1 && Math.abs(r.h - f.h) < 1 && W === f.w && blob.type === 'image/jpeg') return { blob, w: f.w, h: f.h };
+    if ((!f.copia || trae) && r.x < 1 && r.y < 1 && Math.abs(r.w - f.w) < 1 && Math.abs(r.h - f.h) < 1 && W === f.w && blob.type === 'image/jpeg') return { blob, w: f.w, h: f.h };
     const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
     try {
       const k = bmp.width / f.w, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -126,28 +128,28 @@
     return !!(M.files[fid] || {}).design;
   }
   const libreLista = () => I().esperar(() => M.libre && M.libre.pieza, 'libre');
-  // o: {textos, ancho: 'orig' | '1440' | '1080'} → {blob, w, h}
+  // o: {textos, ancho: 'orig' | '1440' | '1080', op?} → {blob, w, h}. It throws when an original doesn't come, unless op.copia(fid) says to go on with its copy
   async function pieza(s, fid, o) {
     const X = I(), f = M.files[fid]; if (!f) throw new Error('la foto no está en la mesa');
-    const comp = X.lComp(s, fid);
+    const comp = X.lComp(s, fid), op = { ...(o.op || {}), exige: true };
     if (comp) {                                 // drawn in the editor: drawn again at the size asked, with or without texts
       if (!await libreLista()) throw new Error('el editor no se ha cargado: recarga la mesa');
       const W0 = f.w || 1440, H0 = f.h || Math.round(W0 * 1.25), c = o.textos ? comp : sinTextos(comp);
       let W = +o.ancho;
       if (o.ancho === 'orig') {                 // the slide's width at which its smallest photo is drawn 1:1
         let px = Infinity;
-        for (const e of c.els || []) if (e && !e.oculto && e.t === 'foto' && e.src && M.files[e.src]) { const m = await M.libre.rev.medida(e, W0, H0); if (m && m.px) px = Math.min(px, m.px); }
+        for (const e of c.els || []) if (e && !e.oculto && e.t === 'foto' && e.src && M.files[e.src]) { const m = await M.libre.rev.medida(e, W0, H0, !!(op.copia && op.copia(e.src))); if (m && m.px) px = Math.min(px, m.px); }
         W = isFinite(px) ? px : W0;
       }
       W = tope(W, H0 / W0); const H = Math.max(1, Math.round(W * H0 / W0));
-      return { blob: await M.libre.pieza(c, W, H), w: W, h: H };
+      return { blob: await M.libre.pieza(c, W, H, op), w: W, h: H };
     }
     if (f.design) {                             // drawn by «Diseñar» (diseno.js): as it was drawn; without texts, its photo
       const d = s.design, k = d && d.out ? d.out.indexOf(fid) : -1, src = !o.textos && k >= 0 && d.slides[k] ? d.slides[k].src : null;
-      if (src && M.files[src]) { const p = M.files[src]; return recorte(src, X.rectFor(p.w, p.h, f.w / f.h, (tabDe(s).crops || {})[src] || { cx: 0.5, cy: 0.5, z: 1 }), o.ancho); }
-      return recorte(fid, { x: 0, y: 0, w: f.w, h: f.h }, o.ancho);
+      if (src && M.files[src]) { const p = M.files[src]; return recorte(src, X.rectFor(p.w, p.h, f.w / f.h, (tabDe(s).crops || {})[src] || { cx: 0.5, cy: 0.5, z: 1 }), o.ancho, op); }
+      return recorte(fid, { x: 0, y: 0, w: f.w, h: f.h }, o.ancho, op);
     }
-    return recorte(fid, X.postRect(fid, s, tabDe(s)), o.ancho);   // a photo with the mesa's crop
+    return recorte(fid, X.postRect(fid, s, tabDe(s)), o.ancho, op);   // a photo with the mesa's crop
   }
 
   // ---------- the ZIP: stored entries, CRC-32, UTF-8 names ----------
@@ -186,13 +188,17 @@
     setTimeout(() => URL.revokeObjectURL(u), 120000);
   }
 
-  // the photos a piece is made of: a working copy only here (lot 4, D-259) changes what «Original» can give
-  function fotosDe(s, fid) {
-    const X = I(), comp = X.lComp(s, fid), f = M.files[fid] || {};
-    if (comp) return (comp.els || []).filter(e => e && !e.oculto && e.t === 'foto' && e.src).map(e => e.src);
-    if (f.design) { const d = s.design, k = d && d.out ? d.out.indexOf(fid) : -1; return k >= 0 && d.slides[k] && d.slides[k].src ? [d.slides[k].src] : []; }
-    return [fid];
+  // ---------- the originals that are not here (varios-aparatos · lot 11, D-1095) ----------
+  // Of a photo of which here there is only its copy of 2560 px, «Original» brings its original from the cloud, with its wait in sight.
+  // One that doesn't come stops the download and says why; going on with the copy, the ones that come go whole and the ones that
+  // don't, with their copy, and the end says how many.
+  function traedor(conCopia, di) {             // di('…' | ' · 40 %' | ''): one is being brought, how far, and that it came
+    const sin = new Set(), op = { copia: fid => sin.has(fid), avanza: x => di(x >= 1 ? '' : x > 0 ? ` · ${Math.round(x * 100)} %` : '…') };
+    return { op, async con(fn) {               // the same piece again with one copy more, until it comes out
+      for (;;) { try { return await fn(); } catch (e) { if (!conCopia || !e || !e.original || sin.has(e.fid)) throw e; sin.add(e.fid); } }
+    }, nota: () => (sin.size ? ` ${sin.size === 1 ? 'Una foto va' : `${sin.size} fotos van`} con su copia de 2560 px.` : '') };
   }
+  const noLlega = (e, que) => `No ha llegado ${que}: ${String((e && e.message) || e)}.`;
   // ---------- the download: one piece at a time ----------
   let job = null;
   async function ir(card) {
@@ -200,24 +206,22 @@
     const sel = [...card.querySelectorAll('.dl-pz input:checked')].map(i => ({ s: slotDe(i.dataset.slot), f: i.dataset.f, i: +i.dataset.i })).filter(x => x.s);
     if (!sel.length) return;
     const tg = card.querySelector('.dl-op[aria-label="Textos"]'), o = { textos: !tg || tg.hidden || val(card, 'dl-txt') !== 'sin', ancho: val(card, 'dl-res') || 'orig' };
-    if (o.ancho === 'orig' && card.dataset.conCopia !== '1') {   // one line, and go on with the copy or stop
-      const n = sel.filter(x => fotosDe(x.s, x.f).some(id => (M.files[id] || {}).copia)).length, er = card.querySelector('.dl-err');
-      if (n) { er.style.color = 'var(--ink-2)'; er.innerHTML = `${n === 1 ? 'Una pieza usa' : n + ' piezas usan'} una foto de la que aquí solo está la copia de 2560 px: «Original» sale a ese tamaño (el original está en otro ordenador). <button type="button" class="lnk" data-dl="concopia">Seguir con la copia</button>`; er.hidden = false; return; }
-    }
     const det = X.root().querySelector('.detail'), mio = job = { card };
     const parar = () => job !== mio || !card.isConnected || det.hidden || det.dataset.dlg !== 'descargar';
     const prog = card.querySelector('.dl-prog'), bar = prog.querySelector('i'), pt = prog.querySelector('.dl-pt'), err = card.querySelector('.dl-err'); err.style.color = '';   // an error again in its colour (the copy's line was a notice)
     const paso = (k, t) => { bar.style.width = (100 * k / (sel.length + (sel.length > 1 ? 1 : 0))).toFixed(1) + '%'; pt.textContent = t; };
     card.querySelectorAll('input, [data-dl]').forEach(x => { x.disabled = true; });
     prog.hidden = false; err.hidden = true; card.classList.add('dl-run');
-    const files = [], usados = new Set();
+    const files = [], usados = new Set(); let va = '', k = 0;
+    const tr = traedor(card.dataset.conCopia === '1', p => { if (job === mio) paso(k, p ? `${va} · trayendo el original${p}` : va); });
+    delete card.dataset.conCopia;
     try {
-      for (let k = 0; k < sel.length; k++) {
+      for (; k < sel.length; k++) {
         if (parar()) throw new Error(CANCELADA);
         const { s, f, i } = sel[k];
-        paso(k, `Pieza ${k + 1} de ${sel.length} · ${s.name}`);
+        va = `Pieza ${k + 1} de ${sel.length} · ${s.name}`; paso(k, va);
         await pausa();
-        const r = await pieza(s, f, o);
+        const r = await tr.con(() => pieza(s, f, { ...o, op: tr.op }));
         let nm = nombre(s, i); for (let j = 2; usados.has(nm); j++) nm = nombre(s, i).replace(/\.jpg$/, `-${j}.jpg`);
         usados.add(nm); files.push({ name: nm, blob: r.blob, w: r.w, h: r.h, slotId: s.id });
       }
@@ -229,11 +233,13 @@
       bajar(blob, name);
       M.descargar.ultimo = { name, bytes: blob.size, piezas: files.map(x => ({ name: x.name, w: x.w, h: x.h, slotId: x.slotId })) };
       X.closeDetail();
-      X.toast(`Descargado ${name}: ${nOf(files.length, 'pieza', 'piezas')}, ${I().pesoTxt(blob.size)}. Está en Descargas.`, { ms: 7000 });
+      X.toast(`Descargado ${name}: ${nOf(files.length, 'pieza', 'piezas')}, ${I().pesoTxt(blob.size)}.${tr.nota()} Está en Descargas.`, { ms: 7000 });
     } catch (e) {
-      const msg = String((e && e.message) || e);
-      if (msg === CANCELADA) { if (det.hidden || det.dataset.dlg !== 'descargar') X.toast('Descarga cancelada: no se ha guardado nada.'); }
-      else if (card.isConnected) { err.textContent = 'No se pudo descargar: ' + msg + '.'; err.hidden = false; prog.hidden = true; card.querySelectorAll('input, [data-dl]').forEach(x => { x.disabled = false; }); card.classList.remove('dl-run'); }
+      const msg = String((e && e.message) || e), libre = () => { err.hidden = false; prog.hidden = true; card.querySelectorAll('input, [data-dl]').forEach(x => { x.disabled = false; }); card.classList.remove('dl-run'); };
+      if (e && e.original && card.isConnected && !parar()) {   // why, and what can be done: the copy (D-1095)
+        err.style.color = 'var(--ink-2)'; err.innerHTML = `${esc(noLlega(e, `el original de «${sel[k].s.name}»`))} <button type="button" class="lnk" data-dl="concopia">Seguir con la copia de 2560 px</button>`; libre();
+      } else if (msg === CANCELADA) { if (det.hidden || det.dataset.dlg !== 'descargar') X.toast('Descarga cancelada: no se ha guardado nada.'); }
+      else if (card.isConnected) { err.textContent = 'No se pudo descargar: ' + msg + '.'; libre(); }
       else X.toast('No se pudo descargar: ' + msg + '.');
     } finally { if (job === mio) job = null; if (card.isConnected) resumen(card); }
   }
@@ -241,8 +247,8 @@
   // ---------- the tray's photos (D-281): what is chosen with ⌘+click in the mesa's tray (never the editor's), as it is ----------
   // A chosen folder brings its photos and its subfolders', each in its path; a photo chosen loose that is also in a chosen
   // folder goes only there. One photo: its own file. Two or more: one ZIP «cliente-bandeja-AAAA-MM-DD.zip». Nothing is
-  // compressed again nor resized, so there is no window of options; only a photo of which here there is only the cloud's
-  // working copy of 2560 px asks first (D-259).
+  // compressed again nor resized, so there is no window of options. A photo of which here there is only its copy of 2560 px brings
+  // its original (D-1095); only if it doesn't come there is a question: its copy, or stop.
   const dirNom = t => String(t || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').trim() || 'carpeta';
   function deBandeja() {
     const X = I(), S = X && X.S; if (!S || !X.trayLote) return [];
@@ -261,49 +267,48 @@
   const MAX_ZIP = 0xFFFFFFFF;
   const EXT = { 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/heic': ['.heic'], 'image/gif': ['.gif'] };
   const conTipo = (n, b) => { const e = EXT[b && b.type]; return !e || e.some(x => n.toLowerCase().endsWith(x)) ? n : n.replace(/(\.[^./]*)?$/, e[0]); };   // its name with the extension of its bytes
-  async function blobDe(X, id) { try { return await X.getBlob(id); } catch (e) { throw new Error(`«${(M.files[id] || {}).name || 'una foto'}»: ${String((e && e.message) || e).replace(/\.$/, '')}`); } }
+  async function blobDe(X, id, op) { try { return op && op.copia(id) ? await X.getBlob(id) : await X.getOriginal(id, op && op.avanza); } catch (e) { if (e && e.original) throw e; throw new Error(`«${(M.files[id] || {}).name || 'una foto'}»: ${String((e && e.message) || e).replace(/\.$/, '')}`); } }
   let jobB = null;
   async function bandeja(conCopia) {
     const X = I(); if (!X || !X.S || jobB) return;
     const l = deBandeja(); if (!l.length) return;
-    const n = l.length, enc = new TextEncoder();
+    const n = l.length, enc = new TextEncoder(), di = (txt, ms) => X.toast(txt, { key: 'dl-bandeja', ms: ms || 600000 });
     // past 4 GB a ZIP can't be made: said before reading anything (the sizes the mesa keeps)
-    if (n > 1 && (n > 65535 || l.reduce((t, x) => t + ((M.files[x.id] || {}).copia ? 0 : (M.files[x.id] || {}).size || 0) + 76 + 2 * enc.encode(x.dir + (M.files[x.id] || {}).name).length, 22) > MAX_ZIP)) {
+    if (n > 1 && (n > 65535 || l.reduce((t, x) => t + ((M.files[x.id] || {}).size || 0) + 76 + 2 * enc.encode(x.dir + (M.files[x.id] || {}).name).length, 22) > MAX_ZIP)) {
       X.toast('Pasa de 4 GB y no cabe en un ZIP: elige menos fotos.', { ms: 7000 }); return;
     }
-    const nc = l.filter(x => (M.files[x.id] || {}).copia).length;
-    if (nc && !conCopia) { preguntarCopia(nc); return; }
-    const mio = jobB = {};
+    const mio = jobB = {}; let k = 0;
+    const tr = traedor(!!conCopia, p => { if (p) di(`Trayendo el original${n > 1 ? ` de la ${k + 1} de ${n}` : ''}${p}`); }), trae = id => tr.con(() => blobDe(X, id, tr.op));
     try {
       if (n === 1) {
-        const f = M.files[l[0].id], blob = await blobDe(X, l[0].id), nm = conTipo(f.name || 'foto.jpg', blob);
+        const id = l[0].id, f = M.files[id], blob = await trae(id), nm = conTipo(f.name || 'foto.jpg', blob);
         bajar(blob, nm);
         M.descargar.ultimo = { name: nm, bytes: blob.size, fotos: 1 };
-        X.toast(`Descargada «${nm}»${f.copia ? ', su copia de 2560' : ', tal cual'}. Está en Descargas.`, { ms: 6000 });
+        di(`Descargada «${nm}»${tr.op.copia(id) ? ', su copia de 2560 px' : ', tal cual'}. Está en Descargas.`, 6000);
         return;
       }
       const c = X.CL.find(x => x.id === X.curClient), name = `${(limpio(c ? c.name : X.S.client) || 'cliente').toLowerCase()}-bandeja-${X.hoy()}.zip`;
-      X.toast(`Bajando ${n} fotos en un ZIP: «${name}», cada foto tal cual.`, { key: 'dl-bandeja', ms: 600000 });
+      di(`Bajando ${n} fotos en un ZIP: «${name}», cada foto tal cual.`);
       const files = [], usados = new Set();
-      for (const x of l) {
-        const f = M.files[x.id], blob = await blobDe(X, x.id), base = conTipo(f.name || 'foto.jpg', blob);
+      for (; k < n; k++) {
+        const x = l[k], f = M.files[x.id], blob = await trae(x.id), base = conTipo(f.name || 'foto.jpg', blob);
         let nm = x.dir + base; for (let j = 2; usados.has(nm); j++) nm = x.dir + base.replace(/(\.[^.]*)?$/, m => `-${j}${m}`);
         usados.add(nm); files.push({ name: nm, blob });
       }
       let blob;
       try { blob = await zip(files, () => jobB !== mio); }
-      catch (e) { if (/4 GB/.test(String(e && e.message))) { X.toast('Pasa de 4 GB y no cabe en un ZIP: elige menos fotos.', { key: 'dl-bandeja', ms: 7000 }); return; } throw e; }
+      catch (e) { if (/4 GB/.test(String(e && e.message))) { di('Pasa de 4 GB y no cabe en un ZIP: elige menos fotos.', 7000); return; } throw e; }
       bajar(blob, name);
       M.descargar.ultimo = { name, bytes: blob.size, fotos: n, entradas: files.map(x => x.name) };
-      X.toast(`Descargado «${name}»: ${nOf(n, 'foto', 'fotos')}, ${I().pesoTxt(blob.size)}. Está en Descargas.`, { key: 'dl-bandeja', ms: 7000 });
+      di(`Descargado «${name}»: ${nOf(n, 'foto', 'fotos')}, ${I().pesoTxt(blob.size)}.${tr.nota()} Está en Descargas.`, 7000);
     } catch (e) {
-      X.toast('No se pudo descargar: ' + String((e && e.message) || e) + '.', { key: 'dl-bandeja', ms: 7000 });
+      if (e && e.original) preguntarCopia(e); else di('No se pudo descargar: ' + String((e && e.message) || e) + '.', 7000);
     } finally { if (jobB === mio) jobB = null; }
   }
-  // a short question, as the mesa's «1 / 2» (D-194): «Bajar la copia» or «Parar»
-  function preguntarCopia(n) {
+  // the original of one doesn't come: why, and a short question, as the mesa's «1 / 2» (D-194): «Bajar la copia» or «Parar»
+  function preguntarCopia(e) {
     const X = I();
-    X.showDialog('dlcopia', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>${n === 1 ? 'Una foto solo está' : `${n} fotos solo están`} aquí en su copia de 2560</h3>`
+    X.showDialog('dlcopia', `<button class="x" data-act="close" aria-label="Cerrar">×</button><h3>${esc(noLlega(e, `el original de «${(M.files[e.fid] || {}).name || 'una foto'}»`))}</h3>`
       + '<div class="amode"><button type="button" class="btn2" data-dlb="copia"><kbd>1</kbd><b>Bajar la copia</b></button><button type="button" class="btn2" data-dlb="parar"><kbd>2</kbd><b>Parar</b></button></div>');
     const b = X.root().querySelector('.detail[data-dlg="dlcopia"] [data-dlb]'); if (b) b.focus();   // the focus in the question, not on the page behind
   }

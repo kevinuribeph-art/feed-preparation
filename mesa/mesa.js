@@ -2388,9 +2388,9 @@
     suCopiaT = setTimeout(() => { const n = SUCOPIA.size, x = M.files[[...SUCOPIA][0]] || {}; SUCOPIA = new Set();
       toast(`${n === 1 ? `«${x.name || 'Una foto'}» sale` : `${n} fotos salen`} con su copia de 2560 px. No ha llegado ${n === 1 ? 'su original' : 'el original'}: ${e.message}.`, { key: 'con-su-copia', ms: 9000 }); }, 400);
   }
-  async function cropBlob(blob, fid, r, max = MAX_UPLOAD, shrink = false, entera = false) {   // entera: blob is the original, though only its copy is kept here
+  async function cropBlob(blob, fid, r, max = MAX_UPLOAD, shrink = false) {
     const f = M.files[fid];
-    if ((!f.copia || entera) && r.x < 1 && r.y < 1 && Math.abs(r.w - f.w) < 1 && Math.abs(r.h - f.h) < 1 && blob.type === 'image/jpeg' && blob.size <= max) return { blob, w: f.w, h: f.h, original: true };   // a working copy is never «the original» (lot 4)
+    if (!f.copia && r.x < 1 && r.y < 1 && Math.abs(r.w - f.w) < 1 && Math.abs(r.h - f.h) < 1 && blob.type === 'image/jpeg' && blob.size <= max) return { blob, w: f.w, h: f.h, original: true };   // a working copy is never «the original» (lot 4)
     const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
     const k = bmp.width / f.w;
     const c = document.createElement('canvas'); c.width = Math.round(r.w * k); c.height = Math.round(r.h * k);
@@ -12324,7 +12324,7 @@ ${TK_FUENTES}
       if (j.trae && ctrl.reason) throw new Error('aborted');
       let name = j.name || (M.files[j.fid] || {}).name || 'foto.jpg';
       let reencoded = false, cropped = null;
-      if (j.rect) { const cb = await cropBlob(blob, j.fid, j.rect, D.max, D.shrink, j.trae); if (!cb.original) { blob = cb.blob; cropped = cb.w + 'x' + cb.h; name = name.replace(/\.[^.]+$/, '') + '.jpg'; } }
+      if (j.rect) { const cb = await cropBlob(blob, j.fid, j.rect, D.max, D.shrink); if (!cb.original) { blob = cb.blob; cropped = cb.w + 'x' + cb.h; name = name.replace(/\.[^.]+$/, '') + '.jpg'; } }
       else if (blob.size > D.max || (D.jpegOnly && blob.type !== 'image/jpeg')) { blob = await reencode(blob, D.max, D.shrink); reencoded = true; name = name.replace(/\.[^.]+$/, '') + '.jpg'; }
       if (ctrl.reason) throw new Error('aborted');
       name = safeName(name);

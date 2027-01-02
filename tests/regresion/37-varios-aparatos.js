@@ -511,6 +511,7 @@
       const comp = src => ({ els: [{ id: 'f', t: 'foto', src, x: 0, y: 0, w: 1, h: 1, cx: 0.5, cy: 0.5, z: 1, op: 1, rot: 0 }], bg: '#ffffff' }), dib = async (src, op) => ftHuella(await M.libre.pieza(comp(src), 1440, 1800, op));
       await dib('orc'); igual(O.pedidos(), 0, 'una que cabe en la copia'); const a = await dib('ora'); igual(O.pedidos(), 1, 'una que no cabe'); const c = await dib('ora', { copia: () => true });
       await abrirEditor('r1'); accion('add-forma', { v: 'rect' }); await aplicarEditor(); const out = slot('r1').photos[0]; ok(out !== 'ora' && M.files[out].design, 'no aplicó'); const e1 = await ftHuella(await M._in.getBlob(out)), c1 = M._in.lComp(slot('r1'), out), { w: w1, h: h1 } = M.files[out]; await O.limpio('ora', 'tras aplicar');
+      O.hecho(); O.red = false; M.nube._trae().red(); let no = null; try { await M.descargar._pieza(slot('r1'), out, { textos: true, ancho: 'orig' }); } catch (e) { no = e; } O.red = true; igual([no && no.original, no && no.codigo, no && no.fid], [true, 'red', 'ora'], '«Descargar» un diseño sin su original no lo dice');
       await conKitPrueba(async () => { const k = await M.diseno.cargar('r2', { slides: [{ tipo: 'portada', titulo: 'Portada' }] }); ok(k && !k.error, 'cargar: ' + json(k)); const ap = async () => { const z = await M.diseno.aplicar('r2'); ok(z && z.ok, 'aplicar: ' + json(z)); return ftHuella(await M._in.getBlob(salida('r2')[0])); };
         M._test.setCrop('ora', 'r2', { z: 1.6 }); O.hecho(); const d1 = await ap(); igual(O.pedidos(), 1, '«Diseñar» no lo pide'); await O.limpio('ora', 'tras «Diseñar»'); O.hecho(); O.red = false; M.nube._trae().red(); M._in.clearToasts(); const d3 = await ap(); await hasta(() => toasts().includes('«ora.jpg» sale con su copia de 2560 px. No ha llegado su original: sin conexión.'), 8000, 'el aviso: ' + toasts());
         O.red = true; await O.mac('ora'); const d2 = await ap(); igual([d1 === d2, d3 === d2], [true, false], '«Diseñar» no da lo del Mac (o da lo mismo con la copia, y la prueba no prueba nada)'); });
@@ -523,6 +524,7 @@
     try {
       await O.pone('orr', 4500, 3000); M._test.setSlot('r1', { photos: ['orr'] }); M._test.setFmt('r1', 'v45'); M._test.setCrop('orr', 'r1', { z: 1.6 }); await M.flush(); await M._in.esperar(() => M.libre && M.libre.rev, 'libre');
       const el = { t: 'foto', src: 'orr', x: 0, y: 0, w: 1, h: 1, cx: 0.5, cy: 0.5, z: 1 }, a = await M.libre.rev.medida(el, 1440, 1800), c = await M.libre.rev.medida(el, 1440, 1800, true); cerca(c.px / a.px, 2560 / 4500, 0.01, 'la medida del original y la de la copia');
+      const v = (await M.revisar()).puntos.filter(z => z.tipo === 'resolución' || /1080 px/.test(z.texto)); igual(v.map(z => z.texto), [], '«Revisar» mide la copia (853 px)');
       for (const f of ['mesa.js', 'libre.js', 'descargar.js', 'revisar.js', 'historias.js', 'diseno.js', 'nube.js']) { const t = await (await W.fetch('../mesa/' + f + '?or=' + Date.now())).text(); ok(!/original,? (está )?en otro ordenador/.test(t), f + ' aún dice que el original está en otro ordenador'); }
     } finally { await O.fin(); }
   });

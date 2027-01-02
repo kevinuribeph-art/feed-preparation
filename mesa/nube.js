@@ -2191,9 +2191,10 @@
     REPON.set(id, (REPON.get(id) || 0) + 1);
     MINIS.set(id, (async () => {
       const rec = await X().idbGet('files', id), t = rec && rec.thumb, falta = X().esRefNube(t); if (!falta && !(t instanceof Blob)) return;
-      if (!falta && await t.arrayBuffer().then(x => x.byteLength === t.size, () => false)) return;   // it can be read: it isn't this
-      const ref = falta ? t : await X().nubeAlmacen.refDe('files', id, 'el valor.thumb', t, rec); if (!ref || !ref.ruta) return;
-      const b = await contarBajada(bajarArchivo(ref)), n = await X().nubeAlmacen.ponerArchivo('files', id, 'el valor.thumb', ref.sha256, b, null, falta ? null : t);
+      if (!falta && await t.arrayBuffer().then(x => x.byteLength === t.size, () => false)) { if (MOVIL_G) X().fotoLlego(id, { ...rec, blob: undefined }); return; }   // what is stored can be read: on the phone, the one in memory was the old one
+      const ref = falta ? t : await X().nubeAlmacen.refDe('files', id, 'el valor.thumb', t, rec, true); if (!ref || !ref.ruta) return;
+      const b = await contarBajada(bajarArchivo(ref)); if (!falta && b.size !== t.size) return;   // another photo's
+      const n = await X().nubeAlmacen.ponerArchivo('files', id, 'el valor.thumb', ref.sha256, b, null, falta ? null : t);
       if (n) X().fotoLlego(id, (await X().idbGet('files', id)) || n);
     })().catch(() => { /* the next time it is left grey */ }).finally(() => MINIS.delete(id)));
     return true;

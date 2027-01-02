@@ -1414,29 +1414,39 @@
   const propia = b => {
     let p = PROPIA.get(b); if (p) return p;
     let t = 0; const o = { type: b.type }, tope = new Promise(r => { t = setTimeout(r, 15000, null); });   // never a write waiting for good
-    p = Promise.race([b.arrayBuffer().then(x => (x.byteLength !== b.size ? null : b instanceof File ? new File([x], b.name, { ...o, lastModified: b.lastModified }) : new Blob([x], o)), () => null), tope]).then(n => { clearTimeout(t); return n; });
+    TXV++;   // a write on its way: losing the turn waits for it (D-558)
+    p = Promise.race([b.arrayBuffer().then(x => (x.byteLength !== b.size ? null : b instanceof File ? new File([x], b.name, { ...o, lastModified: b.lastModified }) : new Blob([x], o)), () => null), tope]).then(n => { clearTimeout(t); TXV--; return n; });
     PROPIA.set(b, p); p.then(n => { if (!n) PROPIA.delete(b); }); return p;
   };
   const suyos = (v, todos) => { const l = []; if (copiaBytes) blobsCon(v, 'el valor', (r, b) => { if (todos || DISCO.has(b)) l.push([r, b]); }); return l; };
   async function propias(v, l = suyos(v)) { for (const [r, b] of l) { const n = await propia(b); if (n) v = ponerEnRuta(v, r, n); } return v; }   // one that can't be read stays as it was
-  const alGuardar = (st, v, f) => { const l = CON_BLOBS.has(st) ? suyos(v) : []; return l.length ? propias(v, l).then(f) : f(v); };   // nothing to copy: at once, as always
-  // in place, for what a module keeps in memory (the photos of a task, shared by its steps of ⌘Z): a promise, or null if there is nothing to copy
-  function propiasEn(objs, campos) {
+  const GUARDA = new Map(), trasDe = (st, k) => GUARDA.get(st + '|' + k);   // a write still copying → the next one (or the deletion) of the same record goes behind it
+  const alGuardar = (st, k, v, f) => {   // nothing to copy and nothing ahead: at once, as always
+    const l = CON_BLOBS.has(st) ? suyos(v) : [], c = st + '|' + k, antes = GUARDA.get(c); if (!l.length && !antes) return f(v);
+    const p = Promise.resolve(antes).catch(() => null).then(() => propias(v, l)).then(f), fin = () => { if (GUARDA.get(c) === p) GUARDA.delete(c); };
+    GUARDA.set(c, p); p.then(fin, fin); return p;
+  };
+  // in place, for what a module keeps in memory (the photos of a task, shared by its steps of ⌘Z): a promise, or null if there is nothing to copy.
+  // otra(o, k): where else to take one that can't be read any more (its record was written again behind it)
+  function propiasEn(objs, campos, otra) {
     const l = []; for (const o of new Set(objs)) for (const k of campos || Object.keys(o || {})) if (copiaBytes && o && o[k] instanceof Blob && DISCO.has(o[k])) l.push([o, k, o[k]]);
-    return l.length ? Promise.all(l.map(async ([o, k, b]) => { const n = await propia(b); if (n && o[k] === b) o[k] = n; })) : null;
+    return l.length ? Promise.all(l.map(async ([o, k, b]) => { let n = await propia(b); if (!n && otra) { const x = await otra(o, k); n = x instanceof Blob && x.size === b.size && x.type === b.type ? await propia(x) : null; } if (n && o[k] === b) o[k] = n; })) : null;
   }
   // For a record read and written in one transaction: its copies, made before. Inside, con(v) gives v with them, or null if the record is
   // no longer the one they were made from (asked again). salvo: the place that gets another file. One that can't be read any more
   // leaves its reference of the cloud, if it is up there: it comes down again when it is seen
+  const conRefDe = (v, r, ref) => { v = ponerEnRuta(v, r, ref); if (r === 'el valor.blob' && v.copia) { const { copia, ...x } = v; v = x; } return v; };   // a place gets its reference back
   const fichaTxt = v => JSON.stringify(v, (k, x) => (x instanceof Blob ? ['blob', x.size, x.type, x.name || ''] : x));
   async function propiasDe(a, k, salvo) {
     if (!copiaBytes || !CON_BLOBS.has(a)) return v => v;
-    const v0 = await txSinDiario(a, 'readonly', s => s.get(k)), l = (v0 ? suyos(v0, true) : []).filter(([r]) => r !== salvo), txt = fichaTxt(v0), m = [];
+    const v0 = await tx(a, 'readonly', s => s.get(k)), l = (v0 ? suyos(v0, true) : []).filter(([r]) => r !== salvo), txt = fichaTxt(v0), m = [];
     for (const [r, b] of l) m.push([r, (await propia(b)) || (await nubeAlmacen.refDe(a, k, r, b, v0).catch(() => null))]);
-    return v => { if (fichaTxt(v) !== txt) return null; for (const [r, n] of m) if (n) { v = ponerEnRuta(v, r, n); if (esRefNube(n) && r === 'el valor.blob' && v.copia) { const { copia, ...x } = v; v = x; } } return v; };
+    return v => { if (fichaTxt(v) !== txt) return null; for (const [r, n] of m) if (n) v = esRefNube(n) ? conRefDe(v, r, n) : ponerEnRuta(v, r, n); return v; };
   }
-  // how much is copied to memory at once: beyond it, as before (it comes back with a reload), never the page out of memory
-  const COPIA_TOPE = 3e8, cabe = (l, queda) => { const n = l.reduce((s, [, b]) => s + b.size, 0); if (n > queda.n) return false; queda.n -= n; return true; };
+  // how much is copied to memory at once, and for how long: beyond it, as before (it comes back with a reload), never the page out of
+  // memory nor what Kevin writes waiting for minutes
+  const copiaTope = () => ({ n: MOVIL ? 1e8 : 3e8, t: performance.now() + 15000 });
+  const cabe = (l, queda) => { const n = l.reduce((s, [, b]) => s + b.size, 0); if (n > queda.n || performance.now() > queda.t) return false; queda.n -= n; return true; };
   let PREPARA = null;                  // the cloud copies the bytes of what it is about to write: what is written here waits for it (as for NUBE.bajando)
   const AV_ALMS = ['boards', 'tareas', 'entregas', 'campanas', 'cobros', 'acuerdos', 'avisos', 'clients'];   // what changes the list of avisos (D-471; its agreements, D-538)
   const tx = (store, mode, fn) => txCon(store, mode, fn, mode === 'readwrite');
@@ -1445,14 +1455,14 @@
   // key] in `nube`), so neither goes without the other. Only where a photo comes in: writing again one that was here queues nothing.
   // fn gets `entra(store, key, value)` too: called next to its put. nube.js says what the entry is, or null (the cloud off, the iPhone).
   const txEntra = (store, fn) => txCon(store, 'readwrite', fn, true, true);
-  const idbEntra = (st, k, v) => alGuardar(st, v, x => txEntra(st, (s, entra) => { const r = s.put(x, k); entra(st, k, x); return r; }));
+  const idbEntra = (st, k, v) => alGuardar(st, k, v, x => txEntra(st, (s, entra) => { const r = s.put(x, k); entra(st, k, x); return r; }));
   async function txCon(store, mode, fn, diario, conCola) {   // store: a name, or several (fn gets {name: objectStore}: one transaction for all)
     if (mira && diario && mode === 'readwrite') {   // the belt (D-554): a window that looks writes nothing of its own, whatever asked for it (a timer, a skill, a channel)
       const ns = [].concat(store).join(', '); CINT.n++; CINT.ult = ns;
       const e = new Error(`Esta ventana solo mira: no se escribe (${ns}).`); e.name = 'MesaMira'; console.warn('mira:', e.message); throw e;
     }
     if (diario && NUBE.bajando) await NUBE.bajando;   // nothing writes while the server's data comes down (D-253): it would be pisado
-    if (diario && mode === 'readwrite' && PREPARA) await PREPARA;
+    if (diario && mode === 'readwrite') while (PREPARA) await PREPARA;   // and another that began meanwhile
     if (mode === 'readwrite' && [].concat(store).includes('boards')) tablerosP = null;   // a write: the boards read for an opening go (A4)
     const d = await db();
     return new Promise((res, rej) => {
@@ -1494,8 +1504,9 @@
     });
   }
   const idbGet = (st, k) => tx(st, 'readonly', s => s.get(k));
-  const idbPut = (st, k, v) => alGuardar(st, v, x => tx(st, 'readwrite', s => s.put(x, k)));
-  const idbDel = (st, k) => BLOBS.includes(st) ? borrarBlobs(st, [k]) : tx(st, 'readwrite', s => s.delete(k));
+  const idbPut = (st, k, v) => alGuardar(st, k, v, x => tx(st, 'readwrite', s => s.put(x, k)));
+  const idbBorra = (st, k) => BLOBS.includes(st) ? borrarBlobs(st, [k]) : tx(st, 'readwrite', s => s.delete(k));
+  const idbDel = (st, k) => { const antes = trasDe(st, k); return antes ? antes.catch(() => null).then(() => idbBorra(st, k)) : idbBorra(st, k); };
   // Deleting a photo, a session's photo or an invoice's PDF (D-256): never one that hasn't arrived from the server (a reference
   // «pendiente»); and, with the cloud on, only here: what used it changes and that goes up, but the record of the file stays on
   // the server (no cleanup of this browser goes up as a deletion: lot 4 sorts the files up there). Off, as always.
@@ -2473,7 +2484,7 @@
     const { copia, ...resto } = r, n = { ...resto, blob: f };
     if (esRefNube(r.thumb)) { try { n.thumb = (await makeThumb(f)).thumb; } catch (e) { return; } }
     try { await idbEntra('files', id, n); } catch (e) { return; }   // sin sitio: se queda la copia (las demás fotos siguen)
-    fotoLlego(id, n); delete x.copia; delete x.pendiente; M.blobs[id] = f;
+    fotoLlego(id, copiaBytes ? (await idbGet('files', id).catch(() => null)) || n : n); delete x.copia; delete x.pendiente; M.blobs[id] = f;   // read again: its thumbnail of before can't be (D-1212)
   }
   // ---------- what hasn't arrived from the server (D-256) ----------
   // A record that came down from the server holds, where a photo goes, a reference «pendiente» ({__blob, sha256, tam, tipo}: lot 4
@@ -14012,16 +14023,37 @@ ${TK_FUENTES}
   // written over. con: of the photos whose working copy stays (see `aplicar`), its copies
   const conBytes = aplicar => async p => {
     const { escribir = [], aparte = [] } = p; if (!copiaBytes || ![...escribir, ...aparte].some(x => CON_BLOBS.has(x.a) && x.valor)) return aplicar(p);
-    let abre = null; const yo = new Promise(r => { abre = r; }), turno = PREPARA ? Promise.all([PREPARA, yo]) : yo, con = new Map(), queda = { n: COPIA_TOPE }; PREPARA = turno;
+    let abre = null; const yo = new Promise(r => { abre = r; }), turno = PREPARA ? Promise.all([PREPARA, yo]) : yo, con = new Map(), queda = copiaTope(); PREPARA = turno;
+    turno.then(() => { if (PREPARA === turno) PREPARA = null; });   // not before the one ahead ends too
     try {
-      const suya = async x => { const l = CON_BLOBS.has(x.a) && x.valor ? suyos(x.valor) : []; return l.length && cabe(l, queda) ? { ...x, valor: await propias(x.valor, l) } : x; };
-      const todas = async q => { const l = []; for (const x of q) l.push(await suya(x)); return l; };   // one by one: a page can bring many
-      const e2 = await todas(escribir), a2 = await todas(aparte), ver = e2.filter(x => x.a === 'files' && x.valor && esRefNube(x.valor.blob)), hay = [];
-      if (ver.length) await txSinDiario('files', 'readonly', s => { for (const x of ver) { const g = s.get(x.k); g.onsuccess = () => { const c = g.result; if (c && c.copia && !esRefNube(c.blob)) hay.push([x.k, c]); }; } });
+      // one that can't be read any more: what came down in its place (the page brought its reference), or what is known to be up there
+      const arriba = (x, r) => { const e = (p.refs || []).find(z => z && z.a === x.a && z.k === x.k && z.donde === r); return e && !e.trabajo ? { __blob: 'pendiente', sha256: e.sha256, tam: e.tam, tipo: e.tipo, ruta: e.ruta } : null; };
+      const suya = async (x, baja) => {
+        const l = CON_BLOBS.has(x.a) && x.valor ? suyos(x.valor) : []; if (!l.length || !cabe(l, queda)) return x;
+        let valor = await propias(x.valor, l);
+        for (const [r, b] of l) if (enRuta(valor, r) === b) { const e = baja ? arriba(x, r) : await nubeAlmacen.refDe(x.a, x.k, r, b, x.valor).catch(() => null); if (e) valor = conRefDe(valor, r, e); }
+        return { ...x, valor };
+      };
+      const todas = async (q, baja) => { const l = []; for (const x of q) l.push(await suya(x, baja)); return l; };   // one by one: a page can bring many
+      const e2 = await todas(escribir, true), a2 = await todas(aparte), ver = e2.filter(x => x.a === 'files' && x.valor && esRefNube(x.valor.blob)), hay = [];
+      if (ver.length) await tx('files', 'readonly', s => { for (const x of ver) { const g = s.get(x.k); g.onsuccess = () => { const c = g.result; if (c && c.copia && !esRefNube(c.blob)) hay.push([x.k, c]); }; } });
       for (const [k, c] of hay) if (cabe(suyos(c, true), queda)) con.set(k, await propiasDe('files', k));
       return await aplicar({ ...p, escribir: e2, aparte: a2, con });
-    } finally { abre(); if (PREPARA === turno) PREPARA = null; }
+    } finally { abre(); }
   };
+  const PONEN = new Map();   // 'store|key' → the last file being put in that record
+  async function ponerUno(a, k, ruta, sha, blob, marca, roto) {
+    let out = null;
+    for (let i = 0, otra = true; otra; i++) {
+      const con = await propiasDe(a, k, ruta); otra = false;   // its other photos, with their own bytes (D-1212)
+      await txSinDiario(a, 'readwrite', st => { const g = st.get(k); g.onsuccess = () => {
+        const v0 = g.result, r = v0 && enRuta(v0, ruta); if (roto ? !(r instanceof Blob) || r.size !== roto.size || r.type !== roto.type : !esRefNube(r) || r.sha256 !== sha) return;
+        const v = con(v0) || (i < 4 ? null : v0); if (!v) { otra = true; return; }   // it changed while they were copied: again
+        let n = ponerEnRuta(v, ruta, blob); if (marca) n = { ...n, copia: { w: marca.w, h: marca.h, ref: { ...r } } };
+        st.put(n, k); out = n; }; });
+    }
+    return out;
+  }
   const nubeAlmacen = {
     almacenes: () => ALMACENES.slice(),
     meta: async () => ({ epoca: null, cursor: 0, turno: null, actividad: null, ...((await txSinDiario(NUBE_ST, 'readonly', s => s.get('estado'))) || {}) }),
@@ -14048,7 +14080,7 @@ ${TK_FUENTES}
       await txSinDiario([...ns, DIARIO, NUBE_ST], 'readwrite', o => {
         for (const r of refs) if (r && r.sha256 && r.ruta) {
           o[NUBE_ST].put({ ruta: r.ruta, ...(r.trabajo ? { trabajo: r.trabajo } : {}) }, ['s', r.sha256]);   // already up: never again (lot 4)
-          if (r.a && r.k != null && r.donde) o[NUBE_ST].put({ sha256: r.sha256 }, ['r', r.a, r.k, r.donde]);   // what is up there in that place (to check a Blob kept here)
+          if (r.a && r.k != null && r.donde) o[NUBE_ST].put({ sha256: r.sha256, tam: r.tam, tipo: r.tipo }, ['r', r.a, r.k, r.donde]);   // what is up there in that place (to check a Blob kept here)
         }
         for (const x of aparte) {   // this browser's value, kept before what came down replaces it; its note goes (it's in the list)
           o[NUBE_ST].put(nubeAparte(x, x.valor), NX(x.a, x.k));
@@ -14074,8 +14106,8 @@ ${TK_FUENTES}
     }),
     apartar: async lista => {
       if (!lista.length) return;
-      const ns = [...new Set(lista.map(x => x.a))].filter(n => ALMACENES.includes(n)), con = new Map(), queda = { n: COPIA_TOPE };
-      if (copiaBytes) for (const x of lista) if (CON_BLOBS.has(x.a) && queda.n > 0) { const v = await txSinDiario(x.a, 'readonly', s => s.get(x.k)); if (v && cabe(suyos(v, true), queda)) con.set(x, await propiasDe(x.a, x.k)); }   // D-1212: its photos outlive the record they leave
+      const ns = [...new Set(lista.map(x => x.a))].filter(n => ALMACENES.includes(n)), con = new Map(), queda = copiaTope();
+      if (copiaBytes) for (const x of lista) if (CON_BLOBS.has(x.a) && queda.n > 0) { const v = await tx(x.a, 'readonly', s => s.get(x.k)); if (v && cabe(suyos(v, true), queda)) con.set(x, await propiasDe(x.a, x.k)); }   // D-1212: its photos outlive the record they leave
       await txSinDiario([...ns, DIARIO, NUBE_ST], 'readwrite', o => lista.forEach(x => {
         const poner = v => o[NUBE_ST].put(nubeAparte(x, (con.has(x) && con.get(x)(v)) || v), NX(x.a, x.k));
         if (o[x.a]) { const g = o[x.a].get(x.k); g.onsuccess = () => { poner(g.result); if (x.quitar && g.result !== undefined) o[x.a].delete(x.k); }; } else poner(undefined);   // quitar: aside and out of the Mesa (lot 4, «antes»)
@@ -14135,24 +14167,21 @@ ${TK_FUENTES}
     // A file that came down: in its place in the record, if the record still has the same reference there (no journal: it is
     // already up). marca: a working copy's mark {w, h} (only a files record's photo). Gives the record written, or null.
     // roto: the Blob that was there and can no longer be read, whose place this one takes (D-1213).
-    ponerArchivo: async (a, k, ruta, sha, blob, marca, roto) => {
-      let out = null;
-      for (let i = 0, otra = true; otra; i++) {
-        const con = await propiasDe(a, k, ruta); otra = false;   // its other photos, with their own bytes (D-1212)
-        await txSinDiario(a, 'readwrite', st => { const g = st.get(k); g.onsuccess = () => {
-          const v0 = g.result, r = v0 && enRuta(v0, ruta); if (roto ? !(r instanceof Blob) || r.size !== roto.size || r.type !== roto.type : !esRefNube(r) || r.sha256 !== sha) return;
-          const v = con(v0) || (i < 4 ? null : v0); if (!v) { otra = true; return; }   // it changed while they were copied: again
-          let n = ponerEnRuta(v, ruta, blob); if (marca) n = { ...n, copia: { w: marca.w, h: marca.h, ref: { ...r } } };
-          st.put(n, k); out = n; }; });
-      }
-      return out;
+    // The ones of the same record, one behind another where they are copied: each write leaves the copies of the others behind (D-1212).
+    ponerArchivo: (a, k, ...x) => {
+      if (!copiaBytes) return ponerUno(a, k, ...x);
+      const c = a + '|' + k, p = (PONEN.get(c) || Promise.resolve()).then(() => ponerUno(a, k, ...x)), q = p.catch(() => null).then(() => { if (PONEN.get(c) === q) PONEN.delete(c); });
+      PONEN.set(c, q); return p;
     },
     // the reference of the cloud of a file that is here, by what this browser knows is up there in that place, or null (D-1213)
-    refDe: async (a, k, ruta, b, v) => {
+    // Never another photo's: the hash taken here only for one of its size and type, and the last download's only if nothing of that record
+    // waits to go up. mini: a thumbnail, whose download is measured against the one it replaces (the rows of before the 5.59 keep no size).
+    refDe: async (a, k, ruta, b, v, mini) => {
       if (ruta === 'el valor.blob' && v && v.copia && v.copia.ref) return { ...v.copia.ref };
-      let sha = '', s = null;
-      await txSinDiario(NUBE_ST, 'readonly', o => { const r = o.get(['r', a, k, ruta]), h = o.get(['h', a, k, ruta]), ver = x => { if (!x || sha) return; sha = x; const q = o.get(['s', x]); q.onsuccess = () => { s = q.result; }; };
-        h.onsuccess = () => { const x = h.result; ver(x && x.tam === b.size && (x.tipo || '') === b.type ? x.sha256 : r.result && r.result.sha256); }; });
+      const sube = await nubeAlmacen.enDiario(a, k), es = z => !!z && z.tam === b.size && (z.tipo || '') === b.type; let sha = '', s = null;
+      await tx(NUBE_ST, 'readonly', o => { const r = o.get(['r', a, k, ruta]), h = o.get(['h', a, k, ruta]); h.onsuccess = () => {
+        const x = h.result, y = r.result; sha = es(x) ? x.sha256 : !sube && (es(y) || (mini && !x && y && y.tam == null)) ? y.sha256 : '';
+        if (sha) { const q = o.get(['s', sha]); q.onsuccess = () => { s = q.result; }; } }; });
       return s && s.ruta && !s.trabajo ? { __blob: 'pendiente', sha256: sha, tam: b.size, tipo: b.type, ruta: s.ruta } : null;
     },
     // what of a store still waits up there: [[key, path, reference]]

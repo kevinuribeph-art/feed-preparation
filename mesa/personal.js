@@ -1358,7 +1358,11 @@ ${r} .tje-c.on .tje-x>b{color:var(--mute)}
     for (const c of cambios) { TOCADA.set(c.id, gen); PEND.set(c.id, c.despues || null); if (c.despues) TK.set(c.id, c.despues); else TK.delete(c.id); }
     let bien = true;
     // its photos' bytes, before they are written again or go (D-1212), in the order of the changes; the same photo object is in every step of ⌘Z
-    const pf = X.propiasEn(cambios.flatMap(c => [c.despues, antes.get(c.id)]).flatMap(r => (r && r.fotos) || []), ['blob', 'mini']);
+    let disco = null; const otra = async (f, k) => {   // one that came down behind left the one here unreadable: the one stored, read once
+      disco = disco || Promise.all(cambios.map(c => X.idbGet('tareas', c.id).catch(() => null)));
+      for (const r of await disco) { const x = ((r && r.fotos) || []).find(y => y && y.id === f.id); if (x && x[k]) return x[k]; } return null;
+    };
+    const pf = X.propiasEn(cambios.flatMap(c => [c.despues, antes.get(c.id)]).flatMap(r => (r && r.fotos) || []), ['blob', 'mini'], otra);
     if (pf || prepara) { const q = Promise.all([prepara, pf]).catch(() => {}); prepara = q; await q; if (prepara === q) prepara = null; }
     try { await X.xfer.tx('tareas', 'readwrite', st => { for (const c of cambios) { if (c.despues) st.put(c.despues, c.id); else st.delete(c.id); } }); }   // one transaction: all or nothing (D-681)
     catch (e) {

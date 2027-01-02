@@ -892,7 +892,14 @@ línea es el principio de su regla; el texto entero (su porqué, sus pruebas, lo
 - D-1111 · 02/01/2027 · Las tarjetas del inicio: al cobrar o marcar algo, ruedan solo los dígitos que cambian y la barra crece en 0,5 s
 - D-1112 · 02/01/2027 · El envío a la web, en la ventana de los avisos: un botón que se llena con lo que de verdad ha subido y acaba en un tic, «Enviado», un momento
 - D-1113 · 02/01/2027 · La pastilla de un selector se desliza a la opción elegida en 0,22 s: «Feed · Historias» en el Mac y los del iPhone; con el teclado, al momento
-- D-1114 · 02/01/2027 · iPhone: al marcar una tarea, la casilla se llena en 0,12 s y su tic crece en 0,22 s; al desmarcarla, 0,1 s
+- D-1114 · 02/01/2027 · iPhone: al marcar una tarea, la casilla se llena en 0,12 s y su tic crece en 0,22 s; al desmarcarla, 0,1 s → D-1194
+- D-1192 · 02/01/2027 · El botón del filtro: al abrirse, sus tres rayas se vuelven tres mandos (0,22 s) y se queda así mientras está abierto; al cerrarse, también pulsando fuera, vuelven
+- D-1193 · 02/01/2027 · El + de un botón da un cuarto de vuelta al pulsarlo (0,26 s), en el Mac y en el iPhone
+- D-1194 · 02/01/2027 · Al marcar algo como hecho, cobrado o entregado, su visto se dibuja de izquierda a derecha (0,32 s); lo guardado no espera, y la fila que se va espera a que se acabe de ver. Al desmarcarlo, al momento
+- D-1195 · 02/01/2027 · El ojo de «lo ve el cliente» se tacha con una raya que lo cruza (0,24 s), y al destaparlo la raya se recoge
+- D-1196 · 02/01/2027 · La campana de un aviso lleva dos ondas a los lados cuando hay aviso y ninguna cuando no; al ponerlo, las ondas salen (0,24 s)
+- D-1197 · 02/01/2027 · Al copiar, el visto se dibuja en el propio botón y a los dos segundos vuelve el de antes: en «Copiar recordatorio», delante del texto y sin cambiar de ancho; en el caption del iPhone, en lugar de las hojas
+- D-1198 · 02/01/2027 · En el iPhone todo botón se hunde igual al pulsarlo, a 0,96; las filas, las pestañas y los interruptores, no. En el Mac se hunden también los que no lo hacían
 - D-1212 · 02/01/2027 · Safari: una foto leída del disco se copia a memoria antes de volver a guardar su ficha (si no, se queda en gris o se pierde); en Chrome no se copia nada
 - D-1213 · 02/01/2027 · Una miniatura guardada que ya no se puede leer vuelve a bajar de la nube en vez de quedarse en gris, tres veces como mucho
 - D-1214 · 02/01/2027 · Safari: una tarea con foto se cambia, se borra y vuelve con ⌘Z sin perder la foto ni el cambio

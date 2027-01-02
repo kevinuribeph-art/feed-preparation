@@ -8,7 +8,7 @@
 (function campanasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.12';   // 1.12: a campaign's line, under the clients (D-952). 1.11: placed and measured inside the Mesa's own width (D-813, D-814). 1.10: a client's line under its card leaves no empty one in the others (D-768). 1.9: the dialog of a payment saves only what was changed in it, over the payment as it is now (D-757). 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
+  const VERSION = '1.13';   // 1.13: a row waits for its tick (D-1194) and its round buttons sink (D-1198). 1.12: a campaign's line, under the clients (D-952). 1.11: placed and measured inside the Mesa's own width (D-813, D-814). 1.10: a client's line under its card leaves no empty one in the others (D-768). 1.9: the dialog of a payment saves only what was changed in it, over the payment as it is now (D-757). 1.7: a day of its calendar makes from its window and its right click; a deliverable with that day fixed (D-584, D-585). 1.6: «La mesa está abierta en otra pestaña» goes to the one notice of a window that looks, «Esta ventana solo mira…» with «Usar aquí» (X.avisoTurno; varias ventanas, lot 4, D-559). 1.5: its boards open through MESA._in.ir: in a window that only looks, without the turn (varias ventanas, lote 3, D-553). 1.4: a campaign's date with its aviso; one Zernio said failed isn't counted as published (D-472, D-475). 1.3: the iPhone gets all the brief's questions by groups (D-462). 1.2: what the iPhone's sheets edit (editar, cuandoTxt), its ideas with their ids and its creators' part always (D-423); the other client's name, the core's. 1.1: a post of its feed with its month for Kevin, without it in its «Vista cliente» (D-415)
   const MOVIL = document.documentElement.hasAttribute('data-movil');   // the iPhone (D-394): nothing mounts, only M.campanasUI.movil
   const I = () => M._in, K = () => M._in && M._in.camp, P = () => M.personal && M.personal._p;
   const irOpen = k => (I().ir ? I().ir.open(k) : M.open(k));   // navigation (D-553): in a window that only looks, without the turn
@@ -1103,7 +1103,7 @@
   let listoP = null;
   const listo = () => listoP || (listoP = new Promise((res, rej) => { const t0 = Date.now(), t = setInterval(() => { if (I() && I().camp && I().estilo && I().showDialog && P() && P().EXT) { clearInterval(t); res(); } else if (Date.now() - t0 > 30000) { clearInterval(t); rej(new Error('sin núcleo')); } }, 50); }));
   // its line and its page follow its campaigns: drawn again, in place (D-223)
-  const repintar = () => { const p = P(); if (p && M.personal.abierta && M.personal.abierta()) p.pintar(); else { barra(); if (M.entregasUI && M.entregasUI.pintar && I().contCli && I().contCli()) M.entregasUI.pintar(); } };
+  const repintar = () => { const p = P(); if (p && M.personal.abierta && M.personal.abierta()) { if (p.viendo) p.repasar(); else p.pintar(); } else { barra(); if (M.entregasUI && M.entregasUI.pintar && I().contCli && I().contCli()) M.entregasUI.pintar(); } };
   // the board's bar: its pill or its way back (a span of its own at the start of the bar, never written over by the bar's drawing)
   let NODO = null;
   function barraNodo() {
@@ -1259,7 +1259,7 @@
 #mesa .pp-ep.cmp .cmp-lk{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--acc-ink);display:inline-flex;align-items:center;gap:2px;white-space:nowrap;border-radius:var(--r-sm);padding:2px 4px}
 #mesa .pp-ep.cmp .cmp-lk:hover{background:var(--bg-2)}
 #mesa .pp-ep.cmp .cmp-lk svg{width:14px;height:14px}
-#mesa .pp-ep.cmp .cmp-oc{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:var(--mute);opacity:0;transition:opacity var(--d1) ease-out}
+#mesa .pp-ep.cmp .cmp-oc{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:var(--mute);opacity:0;transition:opacity var(--d1) ease-out,transform var(--d1) var(--ease)}#mesa .pp-ep.cmp .cmp-oc:active{transform:scale(.96)}
 #mesa .pp-ep.cmp .cmp-oc.on{opacity:1}
 #mesa .pp-ep.cmp .cmp-oc svg{width:14px;height:14px}
 #mesa .pp-ep.cmp .cmp-k:hover .cmp-oc,#mesa .pp-ep.cmp .cmp-met:hover .cmp-oc,#mesa .pp-ep.cmp .cmp-an:hover .cmp-oc,#mesa .pp-ep.cmp .cmp-oc:focus-visible{opacity:1}
@@ -1437,6 +1437,6 @@
   #mesa .cmp-tl{height:120px}
 }
 @media (max-width:720px){#mesa .cmp-cab{flex-wrap:wrap}#mesa .cmp-t p{white-space:normal}}
-@media (prefers-reduced-motion:reduce){#mesa .cmp-linea,#mesa .cmp-pill,#mesa .cmp-vuelta,#mesa .cmp-bl,#mesa .pp-ep.cmp .cmp-oc,#mesa .cmp-pl .cmp-chv{transition:none}}
+@media (prefers-reduced-motion:reduce){#mesa .cmp-linea,#mesa .cmp-pill,#mesa .cmp-vuelta,#mesa .cmp-bl,#mesa .pp-ep.cmp .cmp-oc,#mesa .cmp-pl .cmp-chv{transition:none}#mesa .pp-ep.cmp .cmp-oc:active{transform:none}}
 `;
 })();

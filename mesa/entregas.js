@@ -8,7 +8,7 @@
 (function entregasBoot() {
   'use strict';
   const M = window.MESA = window.MESA || {};
-  const VERSION = '1.9';   // 1.8: a new delivery from a day of its calendar (nueva(dia), D-584). 1.7: a delivery's deadline with its aviso (D-475). 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
+  const VERSION = '1.10';   // 1.10: its + sinks when pressed (D-1198). 1.8: a new delivery from a day of its calendar (nueva(dia), D-584). 1.7: a delivery's deadline with its aviso (D-475). 1.6: in its «Vista cliente», a session's kind and times, as its web (D-429). 1.5: a «Solo contenido» client's campaigns, one line each at the top of its page (D-392), that open it also in its «Vista cliente» (D-393). 1.4: the agreement's amount with its IVA (D-374). 1.3: the client's page without months: all its deliveries and its sessions, its vista cliente as its web, «caduca» (D-312). 1.2: an invoice not issued whose day passed, «con retraso» (D-304). 1.1: the vista cliente — its deliveries as the client's web shows them, only to look (D-297)
   const I = () => M._in, E = () => M._in.ent, C = () => M._in.cob;
   if (M.entregasUI && M.entregasUI._off) { try { M.entregasUI._off(); } catch (e) { /* */ } }
   const OFF = [];
@@ -310,7 +310,7 @@
 #mesa .en-ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px 12px;margin:0 0 10px 32px;padding:12px;border-radius:var(--r-md);background:var(--bg-2)}
 #mesa .en-ed .en-w{grid-column:span 1}#mesa .en-ed .mx-f{display:flex;width:100%}#mesa .en-ed .mx-f .mx-in{flex:1;min-width:0}#mesa .en-ed label{display:block;margin:0 0 5px;font-size:12px;font-weight:400;color:var(--ink-2)}
 #mesa .en-acc{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:8px}
-#mesa .en-mas{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0;padding:6px 8px 6px 4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:400;color:var(--acc-ink);cursor:pointer}
+#mesa .en-mas{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0;padding:6px 8px 6px 4px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:400;color:var(--acc-ink);cursor:pointer;transition:transform var(--d1) var(--ease)}#mesa .en-mas:active{transform:scale(.96)}
 #mesa .en-mas:hover{background:var(--acc-soft)}#mesa .en-mas svg{width:16px;height:16px}
 #mesa .en-acu{display:block;width:100%;margin:2px 0 10px;padding:4px 0;border:0;background:none;font:inherit;font-size:13px;line-height:1.45;text-align:left;color:var(--ink-2);cursor:pointer}
 #mesa .en-acu:hover{color:var(--ink)}
@@ -319,6 +319,6 @@
 #mesa .en-q svg :is(path,circle),#mesa .en-mas svg path,#mesa .en-l svg path,#mesa .en-s svg :is(path,circle){vector-effect:non-scaling-stroke}
 #mesa .en-f .en-t span.en-cad{display:inline;color:var(--chg);font-weight:400}#mesa .en-f .en-t span.en-sc{white-space:normal}   /* its line goes on below: «caduca», the last, is never the one lost (second round) */   /* a WeTransfer link expires: only Kevin sees it (D-312) */
 #mesa .cont>.cont-der .en-t b,#mesa .cont>.cont-der .en-t span{white-space:normal;overflow:visible;text-overflow:clip}   /* the agreement's column, 280–340 px: its lines go on below, never cut (D-312) */
-@media (prefers-reduced-motion:reduce){#mesa .en-q:hover,#mesa .en-s:hover,#mesa .en-p:hover{transition:none}}
+@media (prefers-reduced-motion:reduce){#mesa .en-q:hover,#mesa .en-s:hover,#mesa .en-p:hover{transition:none}#mesa .en-mas:active{transform:none}}
 `;
 })();
